@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmware · espsdr-web</title>
 <meta name="description" content="Put firmware on an ESP32 board from the browser: the images espsdr-web builds, what each is and where it comes from.">
-<link rel="stylesheet" href="css/style.css?v=1.18.0">
+<link rel="stylesheet" href="css/style.css?v=1.19.0">
 </head>
 <body>
 <header>
@@ -30,6 +30,28 @@
     <p id="fwStatus" class="hint" role="status">Loading the list of images…</p>
   </section>
   <div id="fwCards" class="fwcards"></div>
+  <section class="panel" id="diagnostics">
+    <h2>Firmware diagnostics</h2>
+    <p>Not sure what a board is running, or whether a flash worked? This connects to it, works out which image it has, asks that image its own questions,
+      and says what is right and what is not. It only asks questions, with one exception: a sniffer that is idle is told to listen for BLE for three seconds.
+      Close the main tool's connection and the other panels' connections to that board first.</p>
+    <div class="logrow">
+      <button id="diagRun" class="small primary">Connect and check a board…</button>
+      <button id="diagAgain" class="small" hidden>Check again</button>
+      <button id="diagDisconnect" class="small" hidden>Disconnect</button>
+      <button id="diagDownload" class="small" disabled title="Commands, replies, timings and findings. No device addresses.">Download report (JSON)</button>
+      <span id="diagState" class="recstatus" role="status">Not connected.</span>
+    </div>
+    <ul id="diagFindings" class="diagfindings"></ul>
+    <div class="snfwrap" id="diagStepsWrap" hidden>
+      <table class="snftable"><thead><tr><th>asked</th><th>answered in</th><th>length</th><th>reply</th></tr></thead><tbody id="diagSteps"></tbody></table>
+    </div>
+    <div class="logrow">
+      <input type="text" id="diagCmd" placeholder="Any command, e.g. STATUS? or VERSION?" aria-label="Command for the connected board" size="50">
+      <button id="diagSend" class="small">Send</button>
+    </div>
+    <details class="fwlog"><summary>Serial log</summary><pre id="diagLog"></pre></details>
+  </section>
   <section class="panel" id="source">
     <h2>Signal source control</h2>
     <p>For a board running the <em>Signal source</em> image: see what it is sending and change it. Changes take effect at once and are lost at the next
@@ -96,7 +118,7 @@
     </div>
     <div class="logrow" id="snfButtons">
       <button class="small" id="snfBle">Listen: BLE</button>
-      <span class="inline"><button class="small" id="snfZ154">Listen: 802.15.4</button> <label>channel <select id="snfZCh"><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15" selected>15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option></select></label></span>
+      <span class="inline"><button class="small" id="snfZ154" title="ESP32-C5 and ESP32-C6">Listen: 802.15.4</button> <label>channel <select id="snfZCh"><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15" selected>15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option></select></label></span>
       <span class="inline"><button class="small" id="snfWifi">Listen: Wi‑Fi</button> <label>channel <select id="snfWifiCh"><optgroup label="2.4 GHz"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6" selected>6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option></optgroup><optgroup label="5 GHz (ESP32-C5)"><option value="36" data-band="5">36</option><option value="40" data-band="5">40</option><option value="44" data-band="5">44</option><option value="48" data-band="5">48</option><option value="52" data-band="5">52</option><option value="56" data-band="5">56</option><option value="60" data-band="5">60</option><option value="64" data-band="5">64</option><option value="100" data-band="5">100</option><option value="104" data-band="5">104</option><option value="108" data-band="5">108</option><option value="112" data-band="5">112</option><option value="116" data-band="5">116</option><option value="120" data-band="5">120</option><option value="124" data-band="5">124</option><option value="128" data-band="5">128</option><option value="132" data-band="5">132</option><option value="136" data-band="5">136</option><option value="140" data-band="5">140</option><option value="144" data-band="5">144</option><option value="149" data-band="5">149</option><option value="153" data-band="5">153</option><option value="157" data-band="5">157</option><option value="161" data-band="5">161</option><option value="165" data-band="5">165</option></optgroup></select></label></span>
       <button class="small" id="snfOff">Stop listening</button>
       <label class="inline check" title="Report only packets from an espsdr-web signal source. Use on a busy channel, where the USB link cannot carry every frame."><input type="checkbox" id="snfFilter"> signal source only</label>
@@ -129,6 +151,6 @@
 <footer>
   <p>espsdr-web · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">licences</a></p>
 </footer>
-<script type="module" src="js/firmware-page.js?v=1.18.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.19.0"></script>
 </body>
 </html>

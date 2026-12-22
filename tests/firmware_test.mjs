@@ -16,7 +16,7 @@ const pin = JSON.parse(readFileSync(new URL('../tools/upstream_watch.json', impo
 const image = index.images.find(i => i.id === 'sdr-stock');
 assert.equal(image.source.commit, pin.commit, 'the firmware is built from the same commit the protocol baseline is pinned to');
 assert.equal(image.source.repo, pin.repo); assert.equal(image.source.modified, false); assert.equal(image.licence, 'GPL-3.0-or-later');
-assert.equal(image.release_tag, 'firmware-sdr-stock-' + pin.commit.slice(0, 7)); assert.deepEqual(image.profiles, ['esp32c3', 'esp32c5', 'esp32s3']);
+assert.equal(image.release_tag, 'firmware-sdr-stock-' + pin.commit.slice(0, 7)); assert.deepEqual(image.profiles, ['esp32c3', 'esp32c5', 'esp32c6', 'esp32s3']);
 assert.equal(readFileSync(new URL('../web/flasher/vendor/esptool-js/VERSION', import.meta.url), 'utf8').trim(), ESPTOOL_VERSION);
 assert.ok(readFileSync(new URL('../firmware/PROVENANCE.md', import.meta.url), 'utf8').includes(pin.commit));
 assert.ok(readFileSync(new URL('../.github/workflows/upstream-watch.yml', import.meta.url), 'utf8').includes("cron: '17 7 1 * *'"), 'the watch is monthly');
@@ -69,8 +69,8 @@ for (const id of image.profiles) {
 writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest));
 
 assert.deepEqual(manifestProblems(manifest, image), []);
-assert.equal(variantFor(manifest, 'esp32c5').id, 'esp32c5'); assert.equal(variantFor(manifest, 'esp32c6'), null);
-assert.equal(chipNames(image.profiles), 'ESP32-C3, ESP32-C5 and ESP32-S3'); assert.equal(chipNames(['esp32']), 'ESP32');
+assert.equal(variantFor(manifest, 'esp32c5').id, 'esp32c5'); assert.equal(variantFor(manifest, 'esp32h2'), null);
+assert.equal(chipNames(image.profiles), 'ESP32-C3, ESP32-C5, ESP32-C6 and ESP32-S3'); assert.equal(chipNames(['esp32']), 'ESP32');
 assert.deepEqual(checkSet(image, dir).problems, []);
 assert.equal(await sha256(files['esp32s3/2-esp-sdr.bin']), manifest.variants.esp32s3.parts[2].sha256);
 assert.equal(sourceLinks(image, { idf: { esp32c3: 'a'.repeat(40), esp32s3: 'a'.repeat(40) }, run_url: 'https://x/run' }).length, 3, 'source, one ESP-IDF commit, the run');
@@ -114,8 +114,8 @@ function fakeEsptool(chip) {
   assert.ok(progress.at(-1) > 0.99 && progress.every((p, i) => !i || p >= progress[i - 1]), 'progress runs to 1 across all parts');
 }
 { // a chip with no build: stopped before anything is erased
-  const { lib, calls } = fakeEsptool('ESP32-C6 (revision v0.1)');
-  await assert.rejects(flash(async target => { if (!variantFor(manifest, target)) throw new Error('no build for ' + target); }, { impl: lib }), e => /no build for esp32c6/.test(e.message) && e.facts.erase_ok === '' && e.facts.flash_ok === 'no');
+  const { lib, calls } = fakeEsptool('ESP32-H2 (revision v0.1)');
+  await assert.rejects(flash(async target => { if (!variantFor(manifest, target)) throw new Error('no build for ' + target); }, { impl: lib }), e => /no build for esp32h2/.test(e.message) && e.facts.erase_ok === '' && e.facts.flash_ok === 'no');
   assert.deepEqual(calls, ['connect', 'disconnect']);
 }
 { // erase off: nothing erased

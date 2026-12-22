@@ -137,6 +137,20 @@ export const PROTOCOL_BASELINE = 6;
 // Rate code table from the firmware protocol doc.
 export const RATE_CODES = [80000000, 40000000, 20000000, 10000000, 8000000, 4000000, 16000000, 32000000, 10666667, 6400000];
 
+/**
+ * The gain part of an extended DATA line. Bits 20..26 of each sample are the gain index; bit 27 is a flag the
+ * chip sets on some samples while a signal arrives. Version 2 of the line reports them apart. Version 1 reported
+ * the whole byte, so its values are 128 too high wherever the flag was set: the index is recovered by dropping
+ * that bit, the flag is known only as seen or not, and `changes` also counted the flag turning on and off.
+ */
+export function gainFromHeader(version, [first, min, max, changes, flagged]) {
+  if (version >= 2) return { first, min, max, changes, flagged };
+  const seen = first >= 128 || max >= 128;
+  // v1 min/max were taken over the whole byte: with the flag in play the true lowest index is still min (flagged
+  // values are larger), but the true highest is only known to be at most max & 127.
+  return { first: first & 127, min: min & 127, max: max & 127, changes, flagged: null, flagSeen: seen, approximate: seen };
+}
+
 export class EspSdr {
   constructor() {
     this.port = null; this.reader = null; this.writer = null;
@@ -533,13 +547,13 @@ export class EspSdr {
         const header = await this._line();
         const answered = performance.now();
         if (header.startsWith('ERR')) throw new Error(header);
-        const h = /^DATA (\d+) ([0-9a-fA-F]{1,8}) (\d+)(?: XW1 (\d+) (\d+) (\d+) (\d+) (\d+))?$/.exec(header);
+        const h = /^DATA (\d+) ([0-9a-fA-F]{1,8}) (\d+)(?: XW([12]) (\d+) (\d+) (\d+) (\d+) (\d+)(?: (\d+))?)?$/.exec(header);
         if (!h || Number(h[1]) !== n) throw Object.assign(new Error('Bad capture header'), { code: 'DAMAGED' });
         const need = Math.ceil(n * bits * 2 / 8);
         bytes = await this._read(need, performance.now() + 5000, 500);
         if (crc32(bytes) !== parseInt(h[2], 16)) throw Object.assign(new Error('Capture CRC mismatch'), { code: 'DAMAGED' });
         captureUs = Number(h[3]); retries = attempt;
-        details = h[4] ? { boardUs: Number(h[4]), gainUsed: { first: Number(h[5]), min: Number(h[6]), max: Number(h[7]), changes: Number(h[8]) } } : null;
+        details = h[4] ? { boardUs: Number(h[5]), gainUsed: gainFromHeader(Number(h[4]), h.slice(6, 11).map(x => x == null ? null : Number(x))) } : null;
         timing.waitMs = answered - sent; timing.readMs = performance.now() - answered;
         break;
       } catch (e) {

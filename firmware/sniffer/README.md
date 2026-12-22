@@ -20,7 +20,7 @@ good checksum is one line:
 |---|---|---|---|
 | `W` | Wi-Fi, one channel (1-14; 36-177 on the ESP32-C5) | PHY rate code, receive state (0 = good) | the frame from its first byte |
 | `B` | BLE advertising, channels 37-39 | advertising event type, address type | address (6 bytes), then advertising data. The radio does not say which channel, so `channel` is 0 |
-| `Z` | 802.15.4, one channel 11-26, ESP32-C5 only | link quality, 0 | the frame without its 2-byte checksum |
+| `Z` | 802.15.4, one channel 11-26, ESP32-C5 and ESP32-C6 only | link quality, 0 | the frame without its 2-byte checksum |
 
 `t_us` is this board's clock (microseconds since power-up) when the frame
 was handed over. `hex` is cut to the `SNAP` length.

@@ -15,3 +15,10 @@ ${CC:-cc} $flags $caps -I "$here/../sigsrc/main" "$here/sniffer_host.c" "$here/.
 "$out/sniffer_host"
 ${CC:-cc} $flags "$here/tone_host.c" "$here/fake_idf/fake_idf.c" -o "$out/tone_host"
 "$out/tone_host"
+# The same sources must also compile for chips with fewer radios: the C6 (802.15.4, no 5 GHz) and the C3 and S3 (neither).
+for caps_other in "-DSOC_IEEE802154_SUPPORTED=1 -DCONFIG_ESP_COEX_SW_COEXIST_ENABLE=1" ""; do
+  for image in sigsrc sniffer; do
+    ${CC:-cc} -fsyntax-only -std=gnu17 -Wall -Wextra -Werror -Wno-unused-function -I "$here/fake_idf" -I "$here/../sigsrc/main" $caps_other "$here/../$image/main/main.c"
+  done
+done
+echo "capability variants ok: sigsrc and sniffer compile with and without 802.15.4 and 5 GHz"

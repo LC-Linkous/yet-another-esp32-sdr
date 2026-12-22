@@ -1,0 +1,107 @@
+// Firmware diagnostics (web/js/ui/fwdiag.js) against scripted boards: each
+// image healthy, and the faults seen or expected on real ones. The first case
+// is the exact exchange an ESP32-C3 gave on 22 December 2026.
+//   node tests/fwdiag_test.mjs
+import assert from 'node:assert/strict';
+import { identify, imageIdOf, runDiagnostics, judge } from '../web/js/ui/fwdiag.js';
+import { publishedFrom } from '../web/js/ui/fwdiagpanel.js';
+
+// A board that answers from a table: a string, a list used in turn, a function, or nothing (no answer).
+function board(table) {
+  const used = {};
+  return { asked: [], ask(cmd) {
+    this.asked.push(cmd);
+    const key = cmd.startsWith('SYNC ') ? 'SYNC' : cmd; let r = table[key];
+    if (Array.isArray(r)) { r = r[Math.min(used[key] || 0, r.length - 1)]; used[key] = (used[key] || 0) + 1; }
+    if (typeof r === 'function') r = r(cmd);
+    return r == null ? Promise.reject(new Error(`no answer to ${cmd}`)) : Promise.resolve(r);
+  } };
+}
+const echo = cmd => cmd, quick = { wait: async () => {} };
+const levels = v => v.findings.map(f => f.level), text = v => v.findings.map(f => f.text).join('\n');
+const SRC = (o = {}) => 'STATUS ' + JSON.stringify({ running: true, autostart: true, cycle: false, dwell_ms: 2000, now: 'all', id: 1, power: 0, country: '01', uptime_ms: 10000,
+  ble: { on: true, ready: true, interval: 100, sent: 100, failed: 0, err: 0 }, z154: { supported: true, on: true, ready: true, interval: 50, sent: 200, failed: 0, err: 0, channels: [15, 20, 25, 26] },
+  wifi: { on: false, ready: false, interval: 50, sent: 0, failed: 0, err: 0, rate: '1', channels: [1, 6, 11], channels5: [0, 0, 0, 0] }, ...o });
+const later = (o = {}) => { const s = JSON.parse(SRC(o).slice(7)); s.uptime_ms += 2000; s.ble.sent += o.bleSent ?? 20; s.z154.sent += o.zSent ?? 40; s.z154.failed += o.zFailed ?? 0; if (o.zFailed) s.z154.err = 3; return 'STATUS ' + JSON.stringify(s); };
+const REV = 'a'.repeat(40);
+const index = { images: ['sdr-stock', 'sdr-xw', 'sigsrc', 'sniffer', 'tone'].map(id => ({ id, path: id })) };
+const published = publishedFrom(index, { sigsrc: { version: REV, variants: { esp32c3: { target: 'esp32c3' }, esp32c5: { target: 'esp32c5' } } },
+  'sdr-xw': { version: 'x', variants: { esp32c5: { target: 'esp32c5', git_revision: 'b'.repeat(40) + '-dirty', build_timestamp: '2026-12-16T00:59:17Z' } } } });
+
+// ---- identify ----
+assert.deepEqual(identify('C3SDR 6 burst 16380'), { kind: 'sdr', chip: 'ESP32-C3', target: 'esp32c3', protocol: 6 });
+assert.deepEqual(identify('XWSRC 1 esp32c3 1'), { kind: 'sigsrc', chip: 'ESP32-C3', target: 'esp32c3', protocol: 1, sourceId: 1 });
+assert.equal(identify('XWSNF 1 esp32c6').chip, 'ESP32-C6'); assert.equal(identify('XWTONE 1 esp32s3').kind, 'tone');
+assert.equal(identify('C6SDR 6 burst 16380').target, 'esp32c6'); assert.equal(identify('ESP32SDR 6 burst 16380').target, 'esp32');
+assert.equal(identify('hello').kind, 'unknown'); assert.equal(identify(null).kind, 'silent');
+assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 'sdr-xw'); assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['GAIN']), 'sdr-stock');
+
+// ---- the C3 on 22 December: INFO answered, STATUS? never did (a 500-byte line into a 256-byte buffer) ----
+{
+  const b = board({ SYNC: echo, INFO: 'XWSRC 1 esp32c3 1', CAPS: 'CAPS BLE WIFI24', 'VERSION?': `VERSION {"image":"sigsrc","revision":"${REV}","profile":"esp32c3","proto":1}` });
+  const run = await runDiagnostics(b, { ...quick, stray: ['ESP-ROM:esp32c3-api1-20210207', 'XWSRC 1 esp32c3 1 settings=stored'] });
+  const v = judge(run, published);
+  assert.equal(v.image, 'sigsrc'); assert.equal(v.findings[0].level, 'ok'); assert.match(v.findings[0].text, /Signal source on an ESP32-C3/);
+  assert.equal(levels(v).filter(l => l === 'fail').length, 1, 'the two unanswered STATUS? questions are one finding');
+  assert.match(text(v), /No answer to STATUS\? within \d+ ms \(asked twice\).* dropped any reply over 256 bytes\. Flash the current build/);
+  assert.match(text(v), /This is the build currently published/); assert.match(text(v), /boot messages.*ESP-ROM/);
+  assert.equal(run.steps.find(s => s.cmd === 'STATUS?').reply, null);
+}
+
+// ---- signal source, healthy; then one radio failing; then silent by command ----
+{
+  let v = judge(await runDiagnostics(board({ SYNC: echo, INFO: 'XWSRC 1 esp32c5 1', CAPS: 'CAPS BLE Z154 WIFI24 WIFI5', 'VERSION?': `VERSION {"image":"sigsrc","revision":"${REV}","profile":"esp32c5","proto":1}`, 'STATUS?': [SRC(), later()] }), quick), published);
+  assert.ok(!levels(v).includes('fail') && !levels(v).includes('warn'), text(v));
+  assert.match(text(v), /BLE: 10\.0 packets a second \(every 100 ms asked\), none failed/); assert.match(text(v), /802\.15\.4: 20\.0 packets a second/); assert.match(text(v), /Wi‑Fi: off/);
+  v = judge(await runDiagnostics(board({ SYNC: echo, INFO: 'XWSRC 1 esp32c5 1', CAPS: 'CAPS', 'VERSION?': 'VERSION {"image":"sigsrc","revision":"old"}', 'STATUS?': [SRC(), later({ zSent: 5, zFailed: 35 })] }), quick), published);
+  assert.match(text(v), /802\.15\.4: 2\.5 packets a second .* 35 failed \(last error 3\): try "One at a time"/); assert.match(text(v), /not the build currently on the site/);
+  v = judge(await runDiagnostics(board({ SYNC: echo, INFO: 'XWSRC 1 esp32c5 1', CAPS: 'CAPS', 'VERSION?': 'VERSION {"revision":"unknown"}', 'STATUS?': [SRC(), later({ bleSent: 0, zSent: 0 })] }), quick), published);
+  assert.match(text(v), /BLE: on, but nothing was sent in 2\.0 s/); assert.match(text(v), /does not know its own revision/);
+  v = judge(await runDiagnostics(board({ SYNC: echo, INFO: 'XWSRC 1 esp32c3 1', CAPS: 'CAPS', 'VERSION?': 'VERSION {}', 'STATUS?': SRC({ running: false, autostart: false, z154: { supported: false, on: true, sent: 0, failed: 0 } }) }), quick), published);
+  assert.match(text(v), /Not transmitting: it is waiting for START \(starts on command\)/); assert.match(text(v), /no 802\.15\.4 radio/);
+}
+
+// ---- receiver: the replies the boards gave on 22 December ----
+{
+  const c5 = { SYNC: echo, INFO: 'C5SDR 6 burst 16380', CAPS: 'CAPS XW_META VERSION GPIO GAIN HWAGC IQ8', 'VERSION?': `VERSION {"revision":"${'b'.repeat(40)}-dirty","build_date":"2026-12-16","build_timestamp":"2026-12-16T00:59:17Z","profile":"esp32c5"}`,
+    'LIMITS?': 'LIMITS {"gain":[0,80,1],"bandwidth":[11,48,1,0],"rates":[80000000,40000000,20000000,10000000,8000000,4000000],"bits":[8,10]}', 'GAIN?': 'GAIN HARDWARE -1 0 80 0', 'XW_META?': 'XW_META 0 1', 'XW_TIME?': 'XW_TIME 13999433' };
+  let b = board(c5), v = judge(await runDiagnostics(b, quick), published);
+  assert.equal(v.image, 'sdr-xw'); assert.match(text(v), /espsdr-web build on an ESP32-C5/); assert.match(text(v), /currently published/); assert.match(text(v), /rates 80, 40, 20, 10, 8, 4 MS\/s/);
+  assert.match(text(v), /version 1, which reports the gain 128 too high/); assert.ok(!levels(v).includes('fail'));
+  assert.ok(!b.asked.some(c => /^(CAP\d|CAP |RX|FREQ|GAIN [A-Z])/.test(c)), 'nothing that changes the receiver is sent');
+  v = judge(await runDiagnostics(board({ ...c5, 'XW_META?': 'XW_META 0 2' }), quick), published); assert.match(text(v), /Capture details: version 2/); assert.ok(!levels(v).includes('warn'));
+  b = board({ ...c5, CAPS: 'CAPS VERSION GPIO GAIN', INFO: 'C3SDR 6 burst 16380' }); v = judge(await runDiagnostics(b, quick), published);
+  assert.equal(v.image, 'sdr-stock'); assert.ok(!b.asked.includes('XW_META?'), 'a stock board is not asked XW_ commands'); assert.match(text(v), /Stock build: no capture details/);
+}
+
+// ---- sniffer: idle (asked to listen for three seconds, then stopped), and already listening (left alone) ----
+{
+  const st = o => 'STATUS ' + JSON.stringify({ mode: 'off', channel: 0, snap: 64, filter: 'all', seen: 0, reported: 0, dropped: 0, filtered: 0, err: 0, z154: true, wifi5: true, ...o });
+  let frames = 0, b = board({ SYNC: echo, INFO: 'XWSNF 1 esp32c5', CAPS: 'CAPS WIFI24 BLE Z154', 'VERSION?': 'VERSION {"image":"sniffer","revision":"r"}', 'STATUS?': [st(), st({ mode: 'ble', seen: 41, reported: 41 })], BLE: () => { frames = 41; return 'OK BLE'; }, OFF: 'OK OFF' });
+  let v = judge(await runDiagnostics(b, { ...quick, frames: () => frames }), published);
+  assert.deepEqual(b.asked.slice(-4), ['STATUS?', 'BLE', 'STATUS?', 'OFF'], 'it is put back to idle'); assert.match(text(v), /heard 41 advertisements and 41 lines reached this page.*idle again/);
+  frames = 0; b = board({ SYNC: echo, INFO: 'XWSNF 1 esp32c3', CAPS: 'CAPS', 'VERSION?': 'VERSION {}', 'STATUS?': [st(), st({ mode: 'ble', seen: 12 })], BLE: 'OK BLE', OFF: 'OK OFF' });
+  assert.match(text(judge(await runDiagnostics(b, { ...quick, frames: () => 0 }), published)), /counted frames but none of their lines arrived/);
+  b = board({ SYNC: echo, INFO: 'XWSNF 1 esp32c5', CAPS: 'CAPS', 'VERSION?': 'VERSION {}', 'STATUS?': st({ mode: 'z154', channel: 15, seen: 300, dropped: 2 }) });
+  v = judge(await runDiagnostics(b, quick), published);
+  assert.ok(!b.asked.includes('BLE') && !b.asked.includes('OFF'), 'a sniffer already listening is left alone'); assert.match(text(v), /already listening \(z154 channel 15\).*300 heard, 2 dropped/);
+}
+
+// ---- test tone: never told to transmit ----
+{
+  const b = board({ SYNC: echo, INFO: 'XWTONE 1 esp32s3', CAPS: 'CAPS TONE_WIFI', 'VERSION?': 'VERSION {"image":"tone","revision":"r"}', 'STATUS?': 'STATUS {"output":"off","channel":0,"mhz":0,"atten_qdb":0,"rate":"","hold_s":60,"left_s":0,"starts":0,"auto_stops":0}' });
+  const v = judge(await runDiagnostics(b, quick), published);
+  assert.ok(!b.asked.some(c => /^(TONE|PKT)/.test(c))); assert.match(text(v), /Nothing on the air/);
+}
+
+// ---- nothing sensible on the port ----
+{
+  let v = judge(await runDiagnostics(board({}), { ...quick, stray: ['ESP-ROM:esp32c3-api1-20210207', 'waiting for download'] }), published);
+  assert.equal(v.image, null); assert.match(text(v), /did not answer at all/); assert.match(text(v), /ROM bootloader/);
+  v = judge(await runDiagnostics(board({}), quick), published); assert.match(text(v), /another cable/);
+  v = judge(await runDiagnostics(board({}), { ...quick, stray: ['ESP-ROM:esp32c3-api1-20210207', 'rst:0x15 (USB_UART_CHIP_RESET),boot:0xd (SPI_FAST_FLASH_BOOT)'] }), published); assert.match(text(v), /not one of this project's images, or it is crashing/);
+  v = judge(await runDiagnostics(board({ SYNC: echo, INFO: '>>> ' }), quick), published); assert.match(text(v), /INFO said ">>> "/);
+  v = judge(await runDiagnostics(board({ SYNC: 'garbage', INFO: 'XWTONE 1 esp32c3', CAPS: 'CAPS', 'VERSION?': 'VERSION {', 'STATUS?': 'STATUS {' }), quick), published);
+  assert.match(text(v), /SYNC came back changed/); assert.match(text(v), /VERSION\? answered, but not with readable JSON/);
+}
+console.log('fwdiag_test: every image recognised and judged, the 22 December STATUS fault explained, silent and foreign boards told apart');

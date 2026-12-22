@@ -21,7 +21,8 @@ import { receives, supports5GHz, rangeText } from '../device/ranges.js';
 import { preferredRate, hopPlan, hopOffset } from './packets.js';
 import { sourceOf, sequenceStats } from '../decode/xwsource.js';
 
-export const SELFTEST_FORMAT = 7;      // 6: signal source packets counted by sequence number. 7: gain used per step, on the espsdr-web receiver build      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
+export const SELFTEST_FORMAT = 8;      // 6: signal source packets counted by sequence number. 7: gain used per step, on the espsdr-web receiver build.
+// 8: gain index is 7 bits (format 7 reported values 128 too high on flagged samples); flaggedCaptures added      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
 const REFERENCE_24 = [{ ch: 1, mhz: 2412 }, { ch: 6, mhz: 2437 }, { ch: 11, mhz: 2462 }];
 // The decoder check: how long each checksum-protected decoder listens per channel. The channels and the
@@ -87,7 +88,9 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   const gainSummary = () => {
     const g = gainLog; gainLog = null;
     if (!g || !g.length) return undefined;
-    return { captures: g.length, min: Math.min(...g.map(x => x.min)), max: Math.max(...g.map(x => x.max)), medianFirst: median(g.map(x => x.first)), changedWithin: g.filter(x => x.changes > 0).length };
+    return { captures: g.length, min: Math.min(...g.map(x => x.min)), max: Math.max(...g.map(x => x.max)), medianFirst: median(g.map(x => x.first)), changedWithin: g.filter(x => x.changes > 0).length,
+      // captures in which the chip set its "signal arriving" flag (bit 27) on any sample
+      flaggedCaptures: g.filter(x => x.flagged > 0 || x.flagSeen).length };
   };
 
   // ---- 1. who is answering ----

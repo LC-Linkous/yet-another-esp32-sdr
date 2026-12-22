@@ -2,6 +2,34 @@
 
 ## [Unreleased] — task-first layout
 
+### First hardware results: a serial fix, a gain fix, the C6, and firmware diagnostics
+
+- **Fixed: the signal source never answered `STATUS?`** (seen on an ESP32-C3).
+  ESP-IDF's USB serial driver refuses, whole, any write larger than its
+  transmit buffer, and the default buffer is 256 bytes; the status reply is
+  about 500. The signal source and test tone now use a 4096-byte buffer and
+  all three images write lines in pieces. The PC test's stand-in driver now
+  refuses over-long writes the way the real one does, and fails on the old
+  source.
+- **Fixed: reported gain was 128 too high while a signal arrived.** The first
+  runs of the espsdr-web receiver build on the C3, S3 and C5 showed that the
+  gain index is 7 bits and the eighth is a flag. The patch now reports the
+  index and counts flagged samples separately (`XW2`); the page corrects
+  values from boards still on the first build and marks them approximate.
+  Self-test report format 8 adds `flaggedCaptures`.
+- **Firmware diagnostics** on the Firmware page: connect to any board and it
+  works out which image is running (stock or espsdr-web receiver, signal
+  source, sniffer, test tone, nothing, or something else), asks that image
+  its own questions, compares its build with the one on the site, and lists
+  what is right and wrong in plain words, with every exchange, a command box
+  and a downloadable report. It only asks questions, except that an idle
+  sniffer listens for BLE for three seconds.
+- **ESP32-C6** added to the stock receiver, the espsdr-web receiver, the
+  signal source and the sniffer (not yet the test tone). It has an 802.15.4
+  radio, so it can be a second 802.15.4 source or sniffer. Each image now has
+  its own chip list in the build workflow.
+- Hardware log: the four self-tests of 22 December.
+
 ### Test tone image, and firmware research (not yet run on hardware)
 
 - **Test tone** (`firmware/tone/`): this project's own firmware

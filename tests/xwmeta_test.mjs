@@ -4,7 +4,7 @@
 //   node tests/xwmeta_test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EspSdr, crc32 } from '../web/js/device/espsdr.js';
+import { EspSdr, crc32, gainFromHeader } from '../web/js/device/espsdr.js';
 import { SigmfRecorder, parseRecording } from '../web/js/record/sigmf.js';
 
 const fx = JSON.parse(readFileSync(new URL('../fixtures/protocol_baseline.json', import.meta.url), 'utf8'));
@@ -25,7 +25,7 @@ function board(r, { xw }) {
       if (!step) { push(enc.encode('ERR command\n')); continue; }
       if (step.binary) {
         const data = Uint8Array.from({ length: step.binary.bytes }, (_, i) => (i * 37 + 11) & 255);
-        push(enc.encode(`DATA 16380 ${crc32(data).toString(16)} 205` + (b.meta ? ` XW1 ${b.clockUs} 43 41 44 3` : '') + '\n')); push(data);
+        push(enc.encode(`DATA 16380 ${crc32(data).toString(16)} 205` + (b.meta ? (xw === 1 ? ` XW1 ${b.clockUs} 43 41 207 9` : ` XW2 ${b.clockUs} 43 41 44 3 120`) : '') + '\n')); push(data);
       } else push(enc.encode(step.example + (xw && step.id === 'caps' ? ' XW_META' : '') + '\n'));
     }
   } };
@@ -40,7 +40,7 @@ const info = await r._negotiate();
 assert.equal(r.xwMeta, true); assert.equal(info.capture_details, true);
 assert.ok(r.clock && r.clock.boardUs > 5_000_000 && r.clock.roundTripMs >= 0, 'the board clock is read once, with the round trip it took');
 let cap = await r.capture(ask);
-assert.deepEqual(cap.gainUsed, { first: 43, min: 41, max: 44, changes: 3 }); assert.equal(cap.boardUs, b.clockUs);
+assert.deepEqual(cap.gainUsed, { first: 43, min: 41, max: 44, changes: 3, flagged: 120 }); assert.equal(cap.boardUs, b.clockUs);
 assert.equal(cap.iq.length, 16380 * 2, 'the samples are read as before');
 
 // something sends INFO (the serial log, the self-test): details go off, one capture comes without, and they are back
@@ -56,6 +56,18 @@ const rec = new SigmfRecorder(); rec.start(); rec.push(cap); rec.stop();
 const back = parseRecording([rec.toArchive('x')]).bursts[0];
 assert.deepEqual(back.gainUsed, cap.gainUsed); assert.equal(back.boardUs, cap.boardUs);
 await r.disconnect();
+
+// ---- a board still on the first version of the build: values over 127 carry the flag, which is taken off ----
+{
+  const old = new EspSdr(); board(old, { xw: 1 });
+  await old._sync(); await old._negotiate();
+  const c = await old.capture(ask);
+  assert.deepEqual(c.gainUsed, { first: 43, min: 41, max: 79, changes: 9, flagged: null, flagSeen: true, approximate: true });   // 207 - 128
+  await old.disconnect();
+  assert.deepEqual(gainFromHeader(1, [76, 76, 76, 0, null]), { first: 76, min: 76, max: 76, changes: 0, flagged: null, flagSeen: false, approximate: false });
+  // the values the C3, S3 and C5 reported on 22 December: every one over 127 is a valid index once the flag is off
+  for (const [limit, values] of [[79, [192, 199, 206, 207]], [82, [195, 206, 210]], [80, [187, 201, 203, 208]]]) for (const v of values) assert.ok(gainFromHeader(1, [76, 70, v, 5, null]).max <= limit);
+}
 
 // ---- stock ESP-SDR: not asked, captures unchanged ----
 const s = new EspSdr(), sb = board(s, { xw: false });

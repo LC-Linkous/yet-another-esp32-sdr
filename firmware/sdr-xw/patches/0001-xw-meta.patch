@@ -1,8 +1,8 @@
 diff --git a/docs/protocol.md b/docs/protocol.md
-index 49215bd..cbd78ae 100644
+index 49215bd..f2749d3 100644
 --- a/docs/protocol.md
 +++ b/docs/protocol.md
-@@ -77,3 +77,28 @@ The separate [S31 streaming firmware](s31-streaming.md#iq-packets) sends
+@@ -77,3 +77,33 @@ The separate [S31 streaming firmware](s31-streaming.md#iq-packets) sends
  - On-chip spectra (`SPEC`, all chips): [spectrum.md](spectrum.md)
  - Continuous decimated I/Q on the S3 (`IQS`): [iq-stream.md](iq-stream.md)
  - Continuous I/Q over Ethernet/USB on the S31 (separate firmware): [s31-streaming.md](s31-streaming.md)
@@ -24,18 +24,23 @@ index 49215bd..cbd78ae 100644
 +
 +While on, every capture's header line is
 +
-+    DATA <n> <crc32> <us> XW1 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes>
++    DATA <n> <crc32> <us> XW2 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes> <flagged>
 +
 +`done_us` is read right after the capture completed and was checked (the
 +capture started about `us` earlier, plus the time to check the buffer).
-+The gain values are the receiver gain index of bits 20..27 of the captured
++The gain values are the receiver gain index, bits 20..26 of the captured
 +words: of the first sample, the lowest and highest in the capture, and how
-+many times it changed from one sample to the next. The payload is unchanged.
++many times it changed from one sample to the next. `flagged` is the number
++of samples with bit 27 set, which was seen only while a signal was arriving;
++its meaning is not documented. The payload is unchanged.
++
++Version 1 of this line (`XW1`, without `flagged`) reported bits 20..27
++together, so its gain values were 128 too high on flagged samples.
 diff --git a/main/common/burst_capture.h b/main/common/burst_capture.h
-index 2a9facc..f90dfae 100644
+index 2a9facc..3a12ef6 100644
 --- a/main/common/burst_capture.h
 +++ b/main/common/burst_capture.h
-@@ -42,15 +42,42 @@ static size_t wire_size(unsigned n, unsigned format) {
+@@ -42,15 +42,46 @@ static size_t wire_size(unsigned n, unsigned format) {
      return format == 16 ? n * 2 : format == 20 ? packed_size(n) : n * 4;
  }
  
@@ -44,20 +49,24 @@ index 2a9facc..f90dfae 100644
 + * at. Off after power-up and after INFO, so a client that does not know about
 + * it sees exactly the upstream protocol. See docs/protocol.md. */
 +#include "esp_timer.h"
-+#define XW_META_VERSION 1
++#define XW_META_VERSION 2
 +static bool xw_meta;
 +
  /* Pack n captured samples and send "DATA <n> <crc32> <us>" plus the payload. */
  static bool burst_send_capture(unsigned n, unsigned format, uint32_t elapsed_us) {
-+    /* Taken before packing: the IQ8 and IQ10 formats drop bits 20..27, the gain
-+     * index that was active for each sample. */
++    /* Taken before packing: the IQ8 and IQ10 formats drop bits 20..27 of each
++     * word. Bits 20..26 are the gain index that was active for the sample.
++     * Bit 27 is set on some samples while a signal is arriving (measured on
++     * the C3, C5 and S3: never in a quiet capture, and the other seven bits
++     * then still read as a valid index); it is counted, not interpreted. */
 +    int64_t xw_done_us = esp_timer_get_time();
-+    unsigned xw_first = 0, xw_min = 255, xw_max = 0, xw_changes = 0;
++    unsigned xw_first = 0, xw_min = 127, xw_max = 0, xw_changes = 0, xw_flagged = 0;
 +    if (xw_meta) {
-+        unsigned previous = (IQ_BUFFER[0] >> 20) & 255u;
++        unsigned previous = (IQ_BUFFER[0] >> 20) & 127u;
 +        xw_first = previous;
 +        for (unsigned j = 0; j < n; j++) {
-+            unsigned g = (IQ_BUFFER[j] >> 20) & 255u;
++            unsigned b = (IQ_BUFFER[j] >> 20) & 255u, g = b & 127u;
++            if (b & 128u) xw_flagged++;
 +            if (g < xw_min) xw_min = g;
 +            if (g > xw_max) xw_max = g;
 +            if (g != previous) xw_changes++;
@@ -74,8 +83,8 @@ index 2a9facc..f90dfae 100644
 -    snprintf(h, sizeof(h), "DATA %u %08" PRIx32 " %" PRIu32 "\n", n, crc, elapsed_us);
 +    char h[160];
 +    if (xw_meta)
-+        snprintf(h, sizeof(h), "DATA %u %08" PRIx32 " %" PRIu32 " XW%u %" PRId64 " %u %u %u %u\n", n, crc, elapsed_us,
-+                 (unsigned)XW_META_VERSION, xw_done_us, xw_first, xw_min, xw_max, xw_changes);
++        snprintf(h, sizeof(h), "DATA %u %08" PRIx32 " %" PRIu32 " XW%u %" PRId64 " %u %u %u %u %u\n", n, crc, elapsed_us,
++                 (unsigned)XW_META_VERSION, xw_done_us, xw_first, xw_min, xw_max, xw_changes, xw_flagged);
 +    else
 +        snprintf(h, sizeof(h), "DATA %u %08" PRIx32 " %" PRIu32 "\n", n, crc, elapsed_us);
      return send_bytes(h, strlen(h)) && send_bytes(IQ_BUFFER, bytes);

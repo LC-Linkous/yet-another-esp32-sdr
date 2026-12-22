@@ -1,0 +1,1393 @@
+{
+ "tool": "espsdr-web",
+ "kind": "self-test",
+ "format": 7,
+ "version": "1.0.0",
+ "generated": "2026-12-22T19:34:00.620Z",
+ "label": null,
+ "scope": "full",
+ "page": "https://lc-linkous.github.io/espsdr-web/",
+ "browser": {
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "hardwareConcurrency": 8
+ },
+ "board": {
+  "device": "ESP32-S3",
+  "family": "S3",
+  "protocol": 6,
+  "build": {
+   "revision": "3ab3b65bb62f2d9427ee33c2c3b627427e729294-dirty",
+   "build_date": "2026-12-16",
+   "build_timestamp": "2026-12-16T00:59:22Z",
+   "profile": "esp32s3"
+  },
+  "captureDetails": true,
+  "clock": {
+   "boardUs": 2952985,
+   "hostMs": 1797968037984,
+   "roundTripMs": 2
+  },
+  "caps": [
+   "XW_META",
+   "VERSION",
+   "GPIO",
+   "UARTBAUD",
+   "RXLIMITS",
+   "SERIALLEASE",
+   "DUALSERIAL",
+   "TUNEEXT",
+   "RX40",
+   "RX16",
+   "LPFANA",
+   "GAIN",
+   "HWAGC",
+   "IQ8",
+   "RING",
+   "SPEC",
+   "SPECN",
+   "SPECCAPS",
+   "SPECSTAT",
+   "DCT"
+  ],
+  "rates": [
+   80000000,
+   40000000,
+   16000000
+  ],
+  "simulated": false,
+  "supports5GHz": false,
+  "measuredRange": "1850 to 2750 MHz"
+ },
+ "expected": {
+  "apChannel": null,
+  "apWidthMHz": null,
+  "decoderScale": 1
+ },
+ "settings": {
+  "frequency": 2414,
+  "rate": 80000000,
+  "bandwidth": "auto",
+  "bits": 8,
+  "fft": 2048,
+  "window": "hann",
+  "iqCorrect": false,
+  "gainMode": "HARDWARE",
+  "gain": 40
+ },
+ "steps": {
+  "identity": [
+   {
+    "cmd": "INFO",
+    "ms": 164,
+    "lines": [
+     "S3SDR 6 burst 16380"
+    ]
+   },
+   {
+    "cmd": "CAPS",
+    "ms": 165.2,
+    "lines": [
+     "CAPS XW_META VERSION GPIO UARTBAUD RXLIMITS SERIALLEASE DUALSERIAL TUNEEXT RX40 RX16 LPFANA GAIN HWAGC IQ8 RING SPEC SPECN SPECCAPS SPECSTAT DCT"
+    ]
+   },
+   {
+    "cmd": "VERSION?",
+    "ms": 156,
+    "lines": [
+     "VERSION {\"revision\":\"3ab3b65bb62f2d9427ee33c2c3b627427e729294-dirty\",\"build_date\":\"2026-12-16\",\"build_timestamp\":\"2026-12-16T00:59:22Z\",\"profile\":\"esp32s3\"}"
+    ]
+   },
+   {
+    "cmd": "LIMITS?",
+    "ms": 158.2,
+    "lines": [
+     "LIMITS {\"gain\":[0,82,1],\"bandwidth\":[13,69,1,0],\"rates\":[80000000,40000000,16000000],\"bits\":[8,10]}"
+    ]
+   },
+   {
+    "cmd": "GAIN?",
+    "ms": 158.3,
+    "lines": [
+     "GAIN HARDWARE -1 0 82 0"
+    ]
+   }
+  ],
+  "rates": [
+   {
+    "rate": 16000000,
+    "bits": 8,
+    "captures": 58,
+    "errors": 0,
+    "retries": 0,
+    "gainUsed": {
+     "captures": 57,
+     "min": 54,
+     "max": 210,
+     "medianFirst": 79,
+     "changedWithin": 28
+    },
+    "seconds": 3.01,
+    "perSecond": 19.3,
+    "medianMs": {
+     "setup": 0,
+     "wait": 5.9,
+     "read": 44.4,
+     "dsp": 1.5,
+     "total": 52
+    },
+    "medianCaptureUs": 1026,
+    "bytesPerCapture": 32760
+   },
+   {
+    "rate": 40000000,
+    "bits": 8,
+    "captures": 59,
+    "errors": 0,
+    "retries": 0,
+    "gainUsed": {
+     "captures": 59,
+     "min": 53,
+     "max": 210,
+     "medianFirst": 76,
+     "changedWithin": 14
+    },
+    "seconds": 3.03,
+    "perSecond": 19.5,
+    "medianMs": {
+     "setup": 0,
+     "wait": 5.4,
+     "read": 44.4,
+     "dsp": 1.5,
+     "total": 51.4
+    },
+    "medianCaptureUs": 412,
+    "bytesPerCapture": 32760
+   },
+   {
+    "rate": 80000000,
+    "bits": 8,
+    "captures": 59,
+    "errors": 0,
+    "retries": 0,
+    "gainUsed": {
+     "captures": 59,
+     "min": 28,
+     "max": 210,
+     "medianFirst": 76,
+     "changedWithin": 9
+    },
+    "seconds": 3.02,
+    "perSecond": 19.6,
+    "medianMs": {
+     "setup": 0,
+     "wait": 5.3,
+     "read": 44.4,
+     "dsp": 1.6,
+     "total": 51.1
+    },
+    "medianCaptureUs": 207,
+    "bytesPerCapture": 32760
+   },
+   {
+    "rate": 16000000,
+    "bits": 10,
+    "captures": 47,
+    "errors": 0,
+    "retries": 0,
+    "gainUsed": {
+     "captures": 47,
+     "min": 59,
+     "max": 210,
+     "medianFirst": 73,
+     "changedWithin": 25
+    },
+    "seconds": 3.06,
+    "perSecond": 15.3,
+    "medianMs": {
+     "setup": 0,
+     "wait": 6.5,
+     "read": 57,
+     "dsp": 1.9,
+     "total": 65.2
+    },
+    "medianCaptureUs": 1026,
+    "bytesPerCapture": 40950
+   },
+   {
+    "rate": 40000000,
+    "bits": 10,
+    "captures": 47,
+    "errors": 0,
+    "retries": 0,
+    "gainUsed": {
+     "captures": 47,
+     "min": 73,
+     "max": 210,
+     "medianFirst": 73,
+     "changedWithin": 14
+    },
+    "seconds": 3.03,
+    "perSecond": 15.5,
+    "medianMs": {
+     "setup": 0,
+     "wait": 5.9,
+     "read": 57,
+     "dsp": 1.7,
+     "total": 64.6
+    },
+    "medianCaptureUs": 411,
+    "bytesPerCapture": 40950
+   },
+   {
+    "rate": 80000000,
+    "bits": 10,
+    "captures": 47,
+    "errors": 0,
+    "retries": 0,
+    "gainUsed": {
+     "captures": 47,
+     "min": 59,
+     "max": 210,
+     "medianFirst": 73,
+     "changedWithin": 5
+    },
+    "seconds": 3.03,
+    "perSecond": 15.5,
+    "medianMs": {
+     "setup": 0,
+     "wait": 5.7,
+     "read": 57.2,
+     "dsp": 2,
+     "total": 64.6
+    },
+    "medianCaptureUs": 207,
+    "bytesPerCapture": 40950
+   }
+  ],
+  "pageLoop": {
+   "captures": 97,
+   "seconds": 5,
+   "decoder": "wifi-dsss",
+   "windows": 4,
+   "perSecond": 19.4,
+   "rate": 80000000,
+   "bits": 8
+  },
+  "sweep": {
+   "rate": 40000000,
+   "bits": 8,
+   "capturesPerChannel": 8,
+   "channels": [
+    {
+     "band": "2.4",
+     "ch": 1,
+     "mhz": 2412,
+     "inMeasuredRange": true,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 2412,
+     "gainUsed": {
+      "captures": 8,
+      "min": 65,
+      "max": 210,
+      "medianFirst": 82,
+      "changedWithin": 4
+     },
+     "floorDb": -49.9,
+     "peakDb": -25.8,
+     "overFloorDb": 24.6,
+     "busyPct": 10.8,
+     "medianMs": 52.4
+    },
+    {
+     "band": "2.4",
+     "ch": 6,
+     "mhz": 2437,
+     "inMeasuredRange": true,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 2437,
+     "gainUsed": {
+      "captures": 8,
+      "min": 73,
+      "max": 210,
+      "medianFirst": 76,
+      "changedWithin": 1
+     },
+     "floorDb": -55.7,
+     "peakDb": -26.6,
+     "overFloorDb": 23.4,
+     "busyPct": 23.6,
+     "medianMs": 53.9
+    },
+    {
+     "band": "2.4",
+     "ch": 11,
+     "mhz": 2462,
+     "inMeasuredRange": true,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 2462,
+     "gainUsed": {
+      "captures": 8,
+      "min": 73,
+      "max": 82,
+      "medianFirst": 73,
+      "changedWithin": 0
+     },
+     "floorDb": -56.8,
+     "peakDb": -30.3,
+     "overFloorDb": 19.2,
+     "busyPct": 5.1,
+     "medianMs": 53.6
+    },
+    {
+     "band": "5",
+     "ch": 36,
+     "mhz": 5180,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5180,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -62.9,
+     "peakDb": -52.5,
+     "overFloorDb": 10.7,
+     "busyPct": 0,
+     "medianMs": 52.9
+    },
+    {
+     "band": "5",
+     "ch": 40,
+     "mhz": 5200,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5200,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.3,
+     "peakDb": -51.6,
+     "overFloorDb": 11.6,
+     "busyPct": 0.1,
+     "medianMs": 52.3
+    },
+    {
+     "band": "5",
+     "ch": 44,
+     "mhz": 5220,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5220,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.7,
+     "peakDb": -53.2,
+     "overFloorDb": 10.4,
+     "busyPct": 0.1,
+     "medianMs": 52.5
+    },
+    {
+     "band": "5",
+     "ch": 48,
+     "mhz": 5240,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5240,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.8,
+     "peakDb": -54.6,
+     "overFloorDb": 9.6,
+     "busyPct": 0,
+     "medianMs": 53.6
+    },
+    {
+     "band": "5",
+     "ch": 52,
+     "mhz": 5260,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5260,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.9,
+     "peakDb": -51.6,
+     "overFloorDb": 12.6,
+     "busyPct": 0.1,
+     "medianMs": 51.9
+    },
+    {
+     "band": "5",
+     "ch": 56,
+     "mhz": 5280,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5280,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.7,
+     "peakDb": -53.2,
+     "overFloorDb": 10.4,
+     "busyPct": 0,
+     "medianMs": 52.7
+    },
+    {
+     "band": "5",
+     "ch": 60,
+     "mhz": 5300,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5300,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.6,
+     "peakDb": -52.5,
+     "overFloorDb": 11.3,
+     "busyPct": 0.1,
+     "medianMs": 53.1
+    },
+    {
+     "band": "5",
+     "ch": 64,
+     "mhz": 5320,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5320,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.9,
+     "peakDb": -53.4,
+     "overFloorDb": 10.3,
+     "busyPct": 0,
+     "medianMs": 52.7
+    },
+    {
+     "band": "5",
+     "ch": 100,
+     "mhz": 5500,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5500,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -64,
+     "peakDb": -45.2,
+     "overFloorDb": 18.8,
+     "busyPct": 0.2,
+     "medianMs": 53.4
+    },
+    {
+     "band": "5",
+     "ch": 104,
+     "mhz": 5520,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5520,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.8,
+     "peakDb": -52.7,
+     "overFloorDb": 11.1,
+     "busyPct": 0.1,
+     "medianMs": 53.3
+    },
+    {
+     "band": "5",
+     "ch": 108,
+     "mhz": 5540,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5540,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.8,
+     "peakDb": -52.6,
+     "overFloorDb": 11.2,
+     "busyPct": 0.1,
+     "medianMs": 52.9
+    },
+    {
+     "band": "5",
+     "ch": 112,
+     "mhz": 5560,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5560,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.6,
+     "peakDb": -53,
+     "overFloorDb": 10.6,
+     "busyPct": 0,
+     "medianMs": 52.8
+    },
+    {
+     "band": "5",
+     "ch": 116,
+     "mhz": 5580,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5580,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.8,
+     "peakDb": -52.6,
+     "overFloorDb": 11.2,
+     "busyPct": 0.1,
+     "medianMs": 52.5
+    },
+    {
+     "band": "5",
+     "ch": 120,
+     "mhz": 5600,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5600,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.6,
+     "peakDb": -53.4,
+     "overFloorDb": 10.3,
+     "busyPct": 0,
+     "medianMs": 51.9
+    },
+    {
+     "band": "5",
+     "ch": 124,
+     "mhz": 5620,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5620,
+     "gainUsed": {
+      "captures": 8,
+      "min": 46,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 1
+     },
+     "floorDb": -64,
+     "peakDb": -53.1,
+     "overFloorDb": 11,
+     "busyPct": 0.1,
+     "medianMs": 49.6
+    },
+    {
+     "band": "5",
+     "ch": 128,
+     "mhz": 5640,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5640,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.4,
+     "peakDb": -53.3,
+     "overFloorDb": 10.1,
+     "busyPct": 0,
+     "medianMs": 49.9
+    },
+    {
+     "band": "5",
+     "ch": 132,
+     "mhz": 5660,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5660,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.7,
+     "peakDb": -53.1,
+     "overFloorDb": 10.7,
+     "busyPct": 0.1,
+     "medianMs": 49.6
+    },
+    {
+     "band": "5",
+     "ch": 136,
+     "mhz": 5680,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5680,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -64,
+     "peakDb": -52.9,
+     "overFloorDb": 11.2,
+     "busyPct": 0,
+     "medianMs": 49.4
+    },
+    {
+     "band": "5",
+     "ch": 140,
+     "mhz": 5700,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5700,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.6,
+     "peakDb": -51.9,
+     "overFloorDb": 12,
+     "busyPct": 0.1,
+     "medianMs": 49.3
+    },
+    {
+     "band": "5",
+     "ch": 144,
+     "mhz": 5720,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 1,
+     "tunedMHz": 5720,
+     "gainUsed": {
+      "captures": 8,
+      "min": 46,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 1
+     },
+     "floorDb": -63.9,
+     "peakDb": -52.2,
+     "overFloorDb": 11.6,
+     "busyPct": 0.1,
+     "medianMs": 49.4
+    },
+    {
+     "band": "5",
+     "ch": 149,
+     "mhz": 5745,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5745,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.8,
+     "peakDb": -52.4,
+     "overFloorDb": 11.6,
+     "busyPct": 0.1,
+     "medianMs": 49.3
+    },
+    {
+     "band": "5",
+     "ch": 153,
+     "mhz": 5765,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5765,
+     "gainUsed": {
+      "captures": 8,
+      "min": 46,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 1
+     },
+     "floorDb": -64.1,
+     "peakDb": -52.5,
+     "overFloorDb": 15.4,
+     "busyPct": 0.3,
+     "medianMs": 49.5
+    },
+    {
+     "band": "5",
+     "ch": 157,
+     "mhz": 5785,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5785,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.9,
+     "peakDb": -52.2,
+     "overFloorDb": 11.6,
+     "busyPct": 0.1,
+     "medianMs": 49.1
+    },
+    {
+     "band": "5",
+     "ch": 161,
+     "mhz": 5805,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5805,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.8,
+     "peakDb": -51.1,
+     "overFloorDb": 12.7,
+     "busyPct": 0.2,
+     "medianMs": 49.4
+    },
+    {
+     "band": "5",
+     "ch": 165,
+     "mhz": 5825,
+     "inMeasuredRange": false,
+     "ok": 8,
+     "errors": 0,
+     "frames": 0,
+     "tunedMHz": 5825,
+     "gainUsed": {
+      "captures": 8,
+      "min": 76,
+      "max": 76,
+      "medianFirst": 76,
+      "changedWithin": 0
+     },
+     "floorDb": -63.7,
+     "peakDb": -52.5,
+     "overFloorDb": 11.4,
+     "busyPct": 0.1,
+     "medianMs": 49.4
+    }
+   ],
+   "decodable": true,
+   "busiest5": 144,
+   "frames5": 1
+  },
+  "decode5": {
+   "ch": 144,
+   "mhz": 5720,
+   "chosenBy": "most active in the sweep",
+   "seconds": 8,
+   "rate": 40000000,
+   "captures": 154,
+   "errors": 0,
+   "detections": 0,
+   "frames": 0,
+   "byRateMbps": {},
+   "byWidthMHz": {},
+   "airtimeUs": 0,
+   "decodeMs": 0.9,
+   "recording": {
+    "name": "espsdr-selftest-5ghz-ch144-s3.sigmf",
+    "captures": 50
+   }
+  },
+  "decoders": {
+   "ble-adv": {
+    "name": "BLE advertising",
+    "rate": 16000000,
+    "seconds": 10.6,
+    "captures": 183,
+    "errors": 0,
+    "found": 4,
+    "good": 1,
+    "bad": 3,
+    "cutOff": 0,
+    "devices": 1,
+    "types": {
+     "ADV_NONCONN_IND": 1
+    },
+    "channels": [
+     {
+      "ch": 37,
+      "mhz": 2402,
+      "captures": 61,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 61,
+       "min": 46,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 21
+      }
+     },
+     {
+      "ch": 38,
+      "mhz": 2426,
+      "captures": 61,
+      "found": 2,
+      "good": 1,
+      "bad": 1,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 61,
+       "min": 22,
+       "max": 210,
+       "medianFirst": 76,
+       "changedWithin": 28
+      }
+     },
+     {
+      "ch": 39,
+      "mhz": 2480,
+      "captures": 61,
+      "found": 2,
+      "good": 0,
+      "bad": 2,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 61,
+       "min": 71,
+       "max": 199,
+       "medianFirst": 76,
+       "changedWithin": 1
+      }
+     }
+    ],
+    "tunedOffsetMHz": 2,
+    "captureMs": 1.02,
+    "sources": [],
+    "recording": {
+     "name": "espsdr-selftest-ble-s3.sigmf",
+     "captures": 10,
+     "withSignal": 4
+    }
+   },
+   "wifi-dsss": {
+    "name": "Wi‑Fi 802.11b",
+    "rate": 16000000,
+    "seconds": 10.6,
+    "captures": 190,
+    "errors": 0,
+    "found": 6,
+    "good": 1,
+    "bad": 0,
+    "cutOff": 5,
+    "devices": 1,
+    "types": {
+     "Ctrl 13": 1
+    },
+    "channels": [
+     {
+      "ch": 1,
+      "mhz": 2412,
+      "captures": 64,
+      "found": 3,
+      "good": 1,
+      "bad": 0,
+      "cutOff": 2,
+      "gainUsed": {
+       "captures": 64,
+       "min": 49,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 31
+      }
+     },
+     {
+      "ch": 6,
+      "mhz": 2437,
+      "captures": 63,
+      "found": 2,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 2,
+      "gainUsed": {
+       "captures": 63,
+       "min": 34,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 17
+      }
+     },
+     {
+      "ch": 11,
+      "mhz": 2462,
+      "captures": 63,
+      "found": 1,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 1,
+      "gainUsed": {
+       "captures": 63,
+       "min": 28,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 16
+      }
+     }
+    ],
+    "tunedOffsetMHz": 2,
+    "captureMs": 1.02,
+    "sources": [],
+    "recording": {
+     "name": "espsdr-selftest-wifi-b-s3.sigmf",
+     "captures": 11,
+     "withSignal": 5
+    }
+   },
+   "ieee802154": {
+    "name": "802.15.4 (Zigbee / Thread)",
+    "rate": 16000000,
+    "seconds": 11.8,
+    "captures": 189,
+    "errors": 0,
+    "found": 0,
+    "good": 0,
+    "bad": 0,
+    "cutOff": 0,
+    "devices": 0,
+    "types": {},
+    "channels": [
+     {
+      "ch": 11,
+      "mhz": 2405,
+      "captures": 11,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 11,
+       "min": 52,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 9
+      }
+     },
+     {
+      "ch": 12,
+      "mhz": 2410,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 73,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 7
+      }
+     },
+     {
+      "ch": 13,
+      "mhz": 2415,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 41,
+       "max": 210,
+       "medianFirst": 77,
+       "changedWithin": 8
+      }
+     },
+     {
+      "ch": 14,
+      "mhz": 2420,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 46,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 3
+      }
+     },
+     {
+      "ch": 15,
+      "mhz": 2425,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 49,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 4
+      }
+     },
+     {
+      "ch": 16,
+      "mhz": 2430,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 47,
+       "max": 210,
+       "medianFirst": 75,
+       "changedWithin": 6
+      }
+     },
+     {
+      "ch": 17,
+      "mhz": 2435,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 43,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 5
+      }
+     },
+     {
+      "ch": 18,
+      "mhz": 2440,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 70,
+       "max": 209,
+       "medianFirst": 73,
+       "changedWithin": 4
+      }
+     },
+     {
+      "ch": 19,
+      "mhz": 2445,
+      "captures": 11,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 11,
+       "min": 58,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 5
+      }
+     },
+     {
+      "ch": 20,
+      "mhz": 2450,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 46,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 7
+      }
+     },
+     {
+      "ch": 21,
+      "mhz": 2455,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 64,
+       "max": 210,
+       "medianFirst": 82,
+       "changedWithin": 4
+      }
+     },
+     {
+      "ch": 22,
+      "mhz": 2460,
+      "captures": 11,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 11,
+       "min": 73,
+       "max": 210,
+       "medianFirst": 73,
+       "changedWithin": 6
+      }
+     },
+     {
+      "ch": 23,
+      "mhz": 2465,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 73,
+       "max": 82,
+       "medianFirst": 82,
+       "changedWithin": 1
+      }
+     },
+     {
+      "ch": 24,
+      "mhz": 2470,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 73,
+       "max": 82,
+       "medianFirst": 73,
+       "changedWithin": 2
+      }
+     },
+     {
+      "ch": 25,
+      "mhz": 2475,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 73,
+       "max": 76,
+       "medianFirst": 73,
+       "changedWithin": 0
+      }
+     },
+     {
+      "ch": 26,
+      "mhz": 2480,
+      "captures": 12,
+      "found": 0,
+      "good": 0,
+      "bad": 0,
+      "cutOff": 0,
+      "gainUsed": {
+       "captures": 12,
+       "min": 73,
+       "max": 76,
+       "medianFirst": 76,
+       "changedWithin": 0
+      }
+     }
+    ],
+    "tunedOffsetMHz": 2,
+    "captureMs": 1.02,
+    "sources": [],
+    "recording": {
+     "name": "espsdr-selftest-802154-s3.sigmf",
+     "captures": 6,
+     "withSignal": 0
+    }
+   }
+  },
+  "interrupt": {
+   "resyncMs": 25,
+   "ok": true,
+   "captureInFlight": "INTERRUPTED",
+   "infoAfter": [
+    "S3SDR 6 burst 16380"
+   ],
+   "infoMs": 154,
+   "captureAfter": true
+  },
+  "reset": {
+   "ok": true,
+   "backMs": 1651.4,
+   "identity": "S3SDR 6 burst 16380",
+   "portStayed": true,
+   "captureAfter": true
+  }
+ },
+ "summary": [
+  "Capture rate with nothing drawn: 15.3/s at 16 MS/s 10-bit to 19.6/s at 80 MS/s 8-bit.",
+  "Through the page's loop: 19.4/s at 80 MS/s 8-bit (19.6/s with nothing drawn).",
+  "5 GHz sweep: 25 of 25 channels captured without error; 1 OFDM frame headers in passing; most active is channel 144 (1 frame header, 0.1 % of the span busy). 2.4 GHz reference: channel 6 (0 frame headers, 23.6 % of the span busy). This chip is not known to receive at 5 GHz, so only \"no errors\" is expected here.",
+  "Decode on 5 GHz channel 144: 0 OFDM frame headers in 154 captures.",
+  "BLE advertising: 1 packet with a good checksum from 1 address, 3 failed it, 0 ran past the end of the 1.02 ms capture, in 183 captures (channel 38: 1).",
+  "Wi‑Fi 802.11b: 1 packet with a good checksum from 1 address, 0 failed it, 5 ran past the end of the 1.02 ms capture, in 190 captures (channel 1: 1).",
+  "802.15.4 (Zigbee / Thread): 0 packets with a good checksum, 0 failed it, 0 ran past the end of the 1.02 ms capture, in 189 captures. Nothing with a good checksum: this needs a Zigbee or Thread device that is talking; without one this result means nothing.",
+  "Interrupt: resynced in 25 ms and the board answered and captured afterwards.",
+  "Reset: the board was back in 1651.4 ms on the same port and captured afterwards."
+ ],
+ "cancelled": false,
+ "health": {
+  "timeouts": 0,
+  "damaged": 0,
+  "resyncs": 0,
+  "interrupts": 1,
+  "resets": 1,
+  "lastError": null,
+  "lastErrorAt": null
+ },
+ "recordings": [
+  "espsdr-selftest-5ghz-ch144-s3.sigmf",
+  "espsdr-selftest-ble-s3.sigmf",
+  "espsdr-selftest-wifi-b-s3.sigmf",
+  "espsdr-selftest-802154-s3.sigmf"
+ ]
+}

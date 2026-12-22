@@ -65,10 +65,14 @@ BaseType_t xSemaphoreTake(SemaphoreHandle_t s, TickType_t t) { (void)s; (void)t;
 BaseType_t xSemaphoreGive(SemaphoreHandle_t s) { (void)s; return pdTRUE; }
 
 // ---- serial ----
-esp_err_t usb_serial_jtag_driver_install(usb_serial_jtag_driver_config_t *c) { (void)c; return ESP_OK; }
+static size_t tx_buffer = 256;
+esp_err_t usb_serial_jtag_driver_install(usb_serial_jtag_driver_config_t *c) { tx_buffer = c->tx_buffer_size; return ESP_OK; }
 int usb_serial_jtag_write_bytes(const void *d, size_t n, TickType_t t)
 {
     (void)t;
+    // The real driver queues a write as one item in a ring buffer of the configured size: an item that does not
+    // fit is refused whole and nothing is sent. (Found on a board: a 500-byte STATUS reply into the default 256.)
+    if (n > tx_buffer) return 0;
     if (fake_out_len + n >= sizeof fake_out) { fprintf(stderr, "fake_idf: serial output full\n"); exit(2); }
     memcpy(fake_out + fake_out_len, d, n); fake_out_len += n; fake_out[fake_out_len] = 0;
     return (int)n;

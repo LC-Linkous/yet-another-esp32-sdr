@@ -48,6 +48,18 @@ static int64_t stop_at_us;                // when the current output stops by it
 static uint32_t starts, auto_stops;
 static const char *rate_text = "";
 
+// The driver queues each write as one item in a ring buffer and refuses, whole, an item larger than the buffer
+// (ESP-IDF's default buffer is 256 bytes). So: a buffer big enough for any line here, and lines written in pieces.
+#define SERIAL_TX_BUFFER 4096
+#define SERIAL_PIECE 256
+static void serial_write(const char *data, int n)
+{
+    while (n > 0) {
+        const int piece = n > SERIAL_PIECE ? SERIAL_PIECE : n;
+        if (usb_serial_jtag_write_bytes(data, piece, pdMS_TO_TICKS(200)) != piece) return;   // nobody is reading: drop the rest of the line
+        data += piece; n -= piece;
+    }
+}
 static void say(const char *fmt, ...)
 {
     char line[400];
@@ -57,7 +69,7 @@ static void say(const char *fmt, ...)
     if (n < 0) return;
     if (n > (int)sizeof line - 2) n = sizeof line - 2;
     line[n++] = '\n';
-    usb_serial_jtag_write_bytes(line, n, pdMS_TO_TICKS(200));
+    serial_write(line, n);
 }
 
 // Centre frequency of what is (or was last) being sent.
@@ -229,6 +241,7 @@ void app_main(void)
 {
     esp_log_level_set("*", ESP_LOG_NONE);                    // the serial port carries the command protocol, not logs
     usb_serial_jtag_driver_config_t uc = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+    uc.tx_buffer_size = SERIAL_TX_BUFFER;
     usb_serial_jtag_driver_install(&uc);
     esp_err_t e = nvs_flash_init();
     if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) { nvs_flash_erase(); nvs_flash_init(); }

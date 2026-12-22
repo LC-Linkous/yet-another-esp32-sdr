@@ -5,9 +5,9 @@
  * given prefix (a stream of events between replies) go to a handler instead.
  */
 export class LinePort {
-  /** @param o.onEvent(line) for lines matching o.eventPrefix; o.onClose() when the port goes away by itself */
-  constructor({ eventPrefix = null, onEvent = null, onClose = null, timeoutMs = 3000 } = {}) {
-    Object.assign(this, { eventPrefix, onEvent, onClose, timeoutMs });
+  /** @param o.onEvent(line) for lines matching o.eventPrefix; o.onStray(line) for a line nobody asked for (boot text); o.onClose() when the port goes away by itself */
+  constructor({ eventPrefix = null, onEvent = null, onStray = null, onClose = null, timeoutMs = 3000 } = {}) {
+    Object.assign(this, { eventPrefix, onEvent, onStray, onClose, timeoutMs });
     this.port = this.reader = this.writer = null; this.buffer = ''; this.waiting = null; this.open = false; this.chain = Promise.resolve();
     this.enc = new TextEncoder(); this.dec = new TextDecoder();
   }
@@ -26,16 +26,17 @@ export class LinePort {
           if (!line) continue;
           if (this.eventPrefix && line.startsWith(this.eventPrefix)) this.onEvent?.(line);
           else if (this.waiting) { const w = this.waiting; this.waiting = null; w(line); }
+          else this.onStray?.(line);
         }
       }
     } catch { /* closed or lost */ }
     if (this.open) { await this.close(); this.onClose?.(); }
   }
   /** Send a command and wait for its reply line. Commands queue: one at a time. */
-  ask(cmd) {
+  ask(cmd, timeoutMs = this.timeoutMs) {
     return (this.chain = this.chain.catch(() => {}).then(async () => {
       if (!this.writer) throw new Error('not connected');
-      const reply = new Promise((res, rej) => { this.waiting = res; setTimeout(() => { if (this.waiting === res) { this.waiting = null; rej(new Error(`no answer to ${cmd}`)); } }, this.timeoutMs); });
+      const reply = new Promise((res, rej) => { this.waiting = res; setTimeout(() => { if (this.waiting === res) { this.waiting = null; rej(new Error(`no answer to ${cmd}`)); } }, timeoutMs); });
       await this.writer.write(this.enc.encode(cmd + '\n'));
       return reply;
     }));

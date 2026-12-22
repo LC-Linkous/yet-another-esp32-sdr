@@ -9,6 +9,7 @@ import { flash } from '../flasher/flasher.js';
 import { settingsPart, DEFAULT_SETTINGS, WIFI5_ALLOWED } from './decode/xwsource.js';
 import { initSnifferPanel } from './ui/snifferpanel.js';
 import { initTonePanel } from './ui/tonepanel.js';
+import { initDiagPanel, publishedFrom } from './ui/fwdiagpanel.js';
 
 const byId = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -94,7 +95,7 @@ function settingsForm(image) {
   const d = DEFAULT_SETTINGS;
   const autostart = box('autostart', 'transmit from power-up', 'On: the board starts sending as soon as it has power, with no computer needed. Off: it stays silent until it is sent START, for tests that need to control the timing.', d.autostart);
   const ble = box('ble', 'BLE advertisements', 'On channels 37, 38 and 39, every 100 ms.', d.ble);
-  const z154 = box('z154', '802.15.4 frames (ESP32-C5 only)', 'On channels 15, 20, 25 and 26, every 50 ms. Ignored on chips without that radio.', d.z154);
+  const z154 = box('z154', '802.15.4 frames (ESP32-C5 and C6)', 'On channels 15, 20, 25 and 26, every 50 ms. Ignored on chips without that radio.', d.z154);
   const wifi = box('wifi', 'Wi‑Fi frames (experimental)', 'Raw frames on channels 1, 6 and 11 at 1 Mbit/s. Untested on real hardware: off unless you are testing it.', d.wifi);
   const cycle = box('cycle', 'one signal type at a time', 'On: each enabled signal type takes a 2 s turn. Off: all of them run at once and the radio arbitrates. Try on if the counters in STATUS? show failures.', d.cycle);
   const id = num('source ID', 'A number carried in every packet, to tell several sources apart.', d.id, 0, 65535);
@@ -185,3 +186,10 @@ try {
 
 initSnifferPanel({ canSerial: canFlash });
 initTonePanel({ canSerial: canFlash });
+// Diagnostics compares a board's build with what the site publishes: the index and each image's manifest, fetched when first needed.
+let publishedOnce = null;
+initDiagPanel({ canSerial: canFlash, loadPublished: () => (publishedOnce ??= (async () => {
+  const index = await getJson(new URL('index.json', BASE)), manifests = {};
+  await Promise.all(index.images.map(async i => { try { manifests[i.id] = await getJson(new URL(`${i.path}/manifest.json`, BASE)); } catch { /* not published yet */ } }));
+  return publishedFrom(index, manifests);
+})()) });

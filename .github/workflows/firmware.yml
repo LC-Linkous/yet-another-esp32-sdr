@@ -17,8 +17,8 @@ name: Build firmware
 # failing does not hold back the others.
 #
 # Runs by hand (Actions tab -> Build firmware -> Run workflow) and when the
-# index, a firmware source or this file changes. Fifteen builds (five images,
-# three chips), about 10 to 15 minutes each on a cold cache, run side by side.
+# index, a firmware source or this file changes. Nineteen builds (five images,
+# three or four chips each), about 10 to 15 minutes each on a cold cache, run side by side.
 
 on:
   workflow_dispatch:
@@ -47,7 +47,11 @@ jobs:
       commit: ${{ steps.plan.outputs.commit }}
       tag: ${{ steps.plan.outputs.tag }}
       xwtag: ${{ steps.plan.outputs.xwtag }}
-      matrix: ${{ steps.plan.outputs.matrix }}
+      matrix_sdr_stock: ${{ steps.plan.outputs.matrix_sdr_stock }}
+      matrix_sdr_xw: ${{ steps.plan.outputs.matrix_sdr_xw }}
+      matrix_sigsrc: ${{ steps.plan.outputs.matrix_sigsrc }}
+      matrix_sniffer: ${{ steps.plan.outputs.matrix_sniffer }}
+      matrix_tone: ${{ steps.plan.outputs.matrix_tone }}
     steps:
       - uses: actions/checkout@v4
       - id: pin
@@ -66,18 +70,22 @@ jobs:
           COMMIT: ${{ steps.pin.outputs.commit }}
         run: |
           test "$(git -C upstream rev-parse HEAD)" = "$COMMIT"
-          profiles=$(jq -c '.images[] | select(.id=="sdr-stock") | .profiles' firmware/index.json)
-          # upstream's own catalogue gives each profile its target and pinned ESP-IDF commit
-          matrix=$(python3 upstream/tools/build_firmware.py --matrix | jq -c --argjson want "$profiles" '{include: [.include[] | select(.id as $i | $want | index($i))]}')
-          test "$(echo "$matrix" | jq '.include | length')" = "$(echo "$profiles" | jq 'length')"
+          # Each image is built for the chips its own entry in firmware/index.json lists. Upstream's catalogue
+          # gives each of those profiles its target and pinned ESP-IDF commit.
+          catalogue=$(python3 upstream/tools/build_firmware.py --matrix)
           {
             echo "repo=$REPO"
             echo "commit=$COMMIT"
             echo "tag=$(jq -r '.images[] | select(.id=="sdr-stock") | .release_tag' firmware/index.json)"
             echo "xwtag=$(jq -r '.images[] | select(.id=="sdr-xw") | .release_tag' firmware/index.json)"
-            echo "matrix=$matrix"
           } >> "$GITHUB_OUTPUT"
-          echo "Building $REPO at $COMMIT for $profiles" >> "$GITHUB_STEP_SUMMARY"
+          for image in sdr-stock sdr-xw sigsrc sniffer tone; do
+            profiles=$(jq -c --arg id "$image" '.images[] | select(.id==$id) | .profiles' firmware/index.json)
+            matrix=$(echo "$catalogue" | jq -c --argjson want "$profiles" '{include: [.include[] | select(.id as $i | $want | index($i))]}')
+            test "$(echo "$matrix" | jq '.include | length')" = "$(echo "$profiles" | jq 'length')"
+            echo "matrix_$(echo "$image" | tr - _)=$matrix" >> "$GITHUB_OUTPUT"
+            echo "$image: $profiles" >> "$GITHUB_STEP_SUMMARY"
+          done
 
   build:
     needs: plan
@@ -85,7 +93,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix_sdr_stock) }}
     steps:
       - name: Check out upstream at the pinned commit
         uses: actions/checkout@v4
@@ -167,7 +175,7 @@ jobs:
       - name: Collect, check, describe
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          MATRIX: ${{ needs.plan.outputs.matrix }}
+          MATRIX: ${{ needs.plan.outputs.matrix_sdr_stock }}
         run: |
           python3 upstream/tools/collect_firmware.py --input downloaded --output out/sdr-stock
           idf=$(echo "$MATRIX" | jq -r '.include[] | "--idf \(.id)=\(.idf_ref)"' | tr '\n' ' ')
@@ -182,7 +190,7 @@ jobs:
           REPO: ${{ needs.plan.outputs.repo }}
           COMMIT: ${{ needs.plan.outputs.commit }}
         run: |
-          notes="Stock ESP-SDR, built unchanged from https://github.com/$REPO/tree/$COMMIT for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-or-later. build.json inside the archive names the ESP-IDF commit of each build; that, the commit above and this repository's firmware workflow are the complete corresponding source. Flash it from the project's Firmware page."
+          notes="Stock ESP-SDR, built unchanged from https://github.com/$REPO/tree/$COMMIT for the chips firmware/index.json lists for this image. Licence: GPL-3.0-or-later. build.json inside the archive names the ESP-IDF commit of each build; that, the commit above and this repository's firmware workflow are the complete corresponding source. Flash it from the project's Firmware page."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" firmware-sdr-stock.tar.gz firmware-sdr-stock.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
@@ -201,7 +209,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix_sigsrc) }}
     steps:
       - uses: actions/checkout@v4
       - name: Test the packet and settings formats on this machine
@@ -289,7 +297,7 @@ jobs:
       - name: Collect, check, describe
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          MATRIX: ${{ needs.plan.outputs.matrix }}
+          MATRIX: ${{ needs.plan.outputs.matrix_sigsrc }}
         run: |
           rm -rf downloaded/sigsrc-diagnostics-*
           python3 upstream/tools/collect_firmware.py --input downloaded --output out/sigsrc
@@ -303,7 +311,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: firmware-sigsrc
         run: |
-          notes="espsdr-web signal source, built from firmware/sigsrc at $GITHUB_SHA for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-only. It transmits: read the Firmware page before flashing. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
+          notes="espsdr-web signal source, built from firmware/sigsrc at $GITHUB_SHA for the chips firmware/index.json lists for this image. Licence: GPL-3.0-only. It transmits: read the Firmware page before flashing. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" firmware-sigsrc.tar.gz firmware-sigsrc.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
@@ -322,7 +330,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix_sdr_xw) }}
     steps:
       - name: Check out this repository (for the patches)
         uses: actions/checkout@v4
@@ -415,7 +423,7 @@ jobs:
       - name: Collect, check, describe
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          MATRIX: ${{ needs.plan.outputs.matrix }}
+          MATRIX: ${{ needs.plan.outputs.matrix_sdr_xw }}
         run: |
           rm -rf downloaded/sdrxw-diagnostics-*
           python3 upstream/tools/collect_firmware.py --input downloaded --output out/sdr-xw
@@ -431,7 +439,7 @@ jobs:
           REPO: ${{ needs.plan.outputs.repo }}
           COMMIT: ${{ needs.plan.outputs.commit }}
         run: |
-          notes="ESP-SDR from https://github.com/$REPO/tree/$COMMIT with the patches in firmware/sdr-xw/patches of this repository at $GITHUB_SHA applied (capture details: gain used and board time, off unless asked for), for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-or-later. build.json inside the archive names the ESP-IDF commit of each build; that, the upstream commit, the patches and this repository's firmware workflow are the complete corresponding source."
+          notes="ESP-SDR from https://github.com/$REPO/tree/$COMMIT with the patches in firmware/sdr-xw/patches of this repository at $GITHUB_SHA applied (capture details: gain used and board time, off unless asked for), for the chips firmware/index.json lists for this image. Licence: GPL-3.0-or-later. build.json inside the archive names the ESP-IDF commit of each build; that, the upstream commit, the patches and this repository's firmware workflow are the complete corresponding source."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" firmware-sdr-xw.tar.gz firmware-sdr-xw.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
@@ -450,7 +458,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix_sniffer) }}
     steps:
       - uses: actions/checkout@v4
       - name: Check out upstream (for its export tool only)
@@ -533,7 +541,7 @@ jobs:
       - name: Collect, check, describe
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          MATRIX: ${{ needs.plan.outputs.matrix }}
+          MATRIX: ${{ needs.plan.outputs.matrix_sniffer }}
         run: |
           rm -rf downloaded/sniffer-diagnostics-*
           python3 upstream/tools/collect_firmware.py --input downloaded --output out/sniffer
@@ -547,7 +555,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: firmware-sniffer
         run: |
-          notes="espsdr-web sniffer, built from firmware/sniffer at $GITHUB_SHA for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-only. It only receives. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
+          notes="espsdr-web sniffer, built from firmware/sniffer at $GITHUB_SHA for the chips firmware/index.json lists for this image. Licence: GPL-3.0-only. It only receives. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" firmware-sniffer.tar.gz firmware-sniffer.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
@@ -566,7 +574,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix_tone) }}
     steps:
       - uses: actions/checkout@v4
       - name: Check out upstream (for its export tool only)
@@ -649,7 +657,7 @@ jobs:
       - name: Collect, check, describe
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          MATRIX: ${{ needs.plan.outputs.matrix }}
+          MATRIX: ${{ needs.plan.outputs.matrix_tone }}
         run: |
           rm -rf downloaded/tone-diagnostics-*
           python3 upstream/tools/collect_firmware.py --input downloaded --output out/tone
@@ -663,7 +671,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: firmware-tone
         run: |
-          notes="espsdr-web test tone, built from firmware/tone at $GITHUB_SHA for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-only. It transmits an unmodulated carrier on command: read the Firmware page before using it. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
+          notes="espsdr-web test tone, built from firmware/tone at $GITHUB_SHA for the chips firmware/index.json lists for this image. Licence: GPL-3.0-only. It transmits an unmodulated carrier on command: read the Firmware page before using it. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" firmware-tone.tar.gz firmware-tone.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"

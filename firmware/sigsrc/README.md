@@ -14,7 +14,7 @@ using it within your local rules; set the Wi-Fi country code to yours.
 | Signal | Where | Default | Notes |
 |---|---|---|---|
 | BLE advertisement, non-connectable | channels 37, 38, 39 | on, every 100 ms | every chip |
-| 802.15.4 data frame, 15 bytes | channels 15, 20, 25, 26 | on, every 50 ms | ESP32-C5 only (the C3 and S3 have no such radio) |
+| 802.15.4 data frame, 15 bytes | channels 15, 20, 25, 26 | on, every 50 ms | ESP32-C5 and ESP32-C6 only (the C3 and S3 have no such radio) |
 | Raw Wi-Fi data frame, 40 bytes on the air | channels 1, 6, 11 at 1 Mbit/s | **off** | experimental; 6 / 24 / 54 Mbit/s and 5 GHz channels 36-48, 149-165 selectable |
 
 Every packet carries a record: a marker, the source's ID, a sequence number
@@ -48,6 +48,10 @@ USB Serial/JTAG, one command per line, one reply line each.
 | `SYNC <text>` | echoed, so an ESP-SDR client's resync succeeds and it then learns from `INFO` that this is a source |
 
 ## Known limits of this first version
+
+- Builds before 22 December 2026 never answer `STATUS?` (the reply was
+  longer than the serial driver's 256-byte buffer and was dropped whole).
+  Flash the current build.
 
 - **Never run on hardware yet** at the time of writing. It compiles against
   stand-in headers and its formats are tested on a PC; the first real build

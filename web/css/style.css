@@ -691,3 +691,14 @@ button.linklike:hover { text-decoration: underline; }
 #toneControls { flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 #toneControls select, #toneControls input[type="number"] { padding: 3px 6px; font-size: 13px; }
 #toneControls input[type="number"] { width: 5.5em; font-family: var(--mono); }
+
+/* firmware diagnostics */
+.diagfindings { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 4px; }
+.diagfindings li { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 14px; }
+.diagfindings .mark { display: inline-block; width: 1.2em; font-weight: 700; }
+.diagfindings .diag-ok .mark { color: #2e9e5b; }
+.diagfindings .diag-warn { border-color: #c98a1a; } .diagfindings .diag-warn .mark { color: #c98a1a; }
+.diagfindings .diag-fail { border-color: #cf4a4a; } .diagfindings .diag-fail .mark { color: #cf4a4a; }
+.diagfindings .diag-info { color: var(--muted); border-style: dashed; }
+.snftable tr.bad td { color: #cf4a4a; }
+#diagCmd { flex: 1 1 320px; padding: 6px 10px; font-family: var(--mono); font-size: 13px; }

@@ -17,6 +17,7 @@
    "profiles": [
     "esp32c3",
     "esp32c5",
+    "esp32c6",
     "esp32s3"
    ],
    "release_tag": "firmware-sdr-stock-3ab3b65",
@@ -38,6 +39,7 @@
    "profiles": [
     "esp32c3",
     "esp32c5",
+    "esp32c6",
     "esp32s3"
    ],
    "release_tag": "firmware-sdr-xw-3ab3b65",
@@ -47,7 +49,7 @@
    "id": "sigsrc",
    "name": "Signal source",
    "kind": "source",
-   "summary": "Turns a board into a transmitter of short, known test packets on a schedule: BLE advertisements on every chip, 802.15.4 frames on the ESP32-C5, and (experimental, off by default) raw Wi-Fi frames. Each packet carries a sequence number, so a receiver can tell what it missed. It cannot receive.",
+   "summary": "Turns a board into a transmitter of short, known test packets on a schedule: BLE advertisements on every chip, 802.15.4 frames on the ESP32-C5 and C6, and (experimental, off by default) raw Wi-Fi frames. Each packet carries a sequence number, so a receiver can tell what it missed. It cannot receive.",
    "licence": "GPL-3.0-only",
    "derived": false,
    "source": {
@@ -58,6 +60,7 @@
    "profiles": [
     "esp32c3",
     "esp32c5",
+    "esp32c6",
     "esp32s3"
    ],
    "release_tag": "firmware-sigsrc",
@@ -73,7 +76,7 @@
    "id": "sniffer",
    "name": "Sniffer",
    "kind": "sniffer",
-   "summary": "The chip's own radio as a reference receiver: it reports every Wi-Fi, BLE or 802.15.4 frame it receives with a good checksum, with signal strength in dBm, to compare with what the SDR receiver decodes. One radio at a time; it never transmits. 802.15.4 needs the ESP32-C5.",
+   "summary": "The chip's own radio as a reference receiver: it reports every Wi-Fi, BLE or 802.15.4 frame it receives with a good checksum, with signal strength in dBm, to compare with what the SDR receiver decodes. One radio at a time; it never transmits. 802.15.4 needs an ESP32-C5 or C6.",
    "licence": "GPL-3.0-only",
    "derived": false,
    "source": {
@@ -84,6 +87,7 @@
    "profiles": [
     "esp32c3",
     "esp32c5",
+    "esp32c6",
     "esp32s3"
    ],
    "release_tag": "firmware-sniffer",

@@ -83,7 +83,7 @@ export function initSnifferPanel({ canSerial }) {
   async function listen(cmd) {
     try {
       const line = await ask(cmd);
-      if (!line.startsWith('OK')) { ui.State.textContent = /unsupported/.test(line) ? 'This chip has no 802.15.4 radio (only the ESP32-C5 here does).' : `The board refused ${cmd}: ${line}` + (/^ERR WIFI \d/.test(line) ? ' (that channel may not be allowed by its Wi‑Fi country setting)' : ''); return; }
+      if (!line.startsWith('OK')) { ui.State.textContent = /unsupported/.test(line) ? 'This chip has no 802.15.4 radio (the ESP32-C5 and ESP32-C6 do).' : `The board refused ${cmd}: ${line}` + (/^ERR WIFI \d/.test(line) ? ' (that channel may not be allowed by its Wi‑Fi country setting)' : ''); return; }
       wipe(); await refresh();
     } catch (e) { ui.State.textContent = e.message; }
   }

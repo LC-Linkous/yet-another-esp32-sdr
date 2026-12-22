@@ -65,6 +65,12 @@ box, so files sort together.
 | `xiao-esp32-s3` | Seeed XIAO ESP32-S3 |
 | `xiao-esp32-c5-a` | Seeed XIAO ESP32-C5, the one used in every run so far |
 | `xiao-esp32-c5-b` | the second XIAO ESP32-C5 |
+| `esp32-c6` | the ESP32-C6 (added 22 December; 2.4 GHz, has an 802.15.4 radio) |
+
+**When a board does not behave after flashing**, run *Firmware diagnostics* on
+the Firmware page first and send its report: it says which image the board
+is really running, whether it is the build on the site, and which question
+went unanswered.
 
 ### What to keep
 
@@ -126,9 +132,12 @@ For each of `esp32-c3`, `xiao-esp32-s3`, `xiao-esp32-c5-a`:
 | Capture rate | within about 1 capture/s of the same board's earlier runs (19 to 20 at 8-bit) |
 | Everything else | as that board's last stock run |
 
-Decides: whether bits 20..27 hold the gain index on each chip (gap 3). If a
-chip shows a constant or implausible number, the patch needs a per-chip rule
-and that chip keeps the stock build meanwhile.
+Decides: whether bits 20..27 hold the gain index on each chip (gap 3).
+
+**Result, 22 December:** on the C3, S3 and C5 the index is bits 20..26 and
+bit 27 is a flag set while a signal arrives. Automatic gain idles near the
+top of the range and falls on busy channels. The patch was corrected. Still
+to do: item 4, manual gain against the slider.
 
 Send: three JSONs, and the four numbers from items 3 and 4 per board if they
 look wrong.

@@ -72,6 +72,9 @@ build whose stamped revision is not the pinned commit or is marked dirty.
 
 | Date | Image | What |
 |---|---|---|
+| 2026-12-22 | sigsrc, tone, sniffer | Serial output: transmit buffer raised to 4096 bytes and lines written in pieces of 256, after a board showed that replies over 256 bytes were dropped whole. |
+| 2026-12-22 | sdr-xw | Patch revised after its first run on three chips: the gain index is taken from bits 20..26; bit 27, a flag the chips set while a signal arrives, is counted separately (`XW2` line). |
+| 2026-12-22 | all but tone | ESP32-C6 added to the chips each image is built for. |
 | 2026-12-08 | tone | First version written: carrier by frequency or channel, Wi-Fi and BLE test packets, automatic stop. Run on a PC against a stand-in. Not yet built or run. |
 | 2026-12-08 | sdr-xw | Patch written against the pin: capture details (`XW_META`). Shared code compiled on a PC against stand-in headers. Not yet built or run. |
 | 2026-12-08 | sniffer | First version written: Wi-Fi monitor, passive BLE scan, 802.15.4 receive, one line per frame. Not yet built or run. |

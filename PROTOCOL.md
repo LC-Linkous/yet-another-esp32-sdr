@@ -46,10 +46,15 @@ stock ESP-SDR.
 **`XW_META`** (the espsdr-web build of the receiver, `firmware/sdr-xw/`). When
 `CAPS` lists it the page sends `XW_META ON` after the stock negotiation and
 `XW_TIME?` once. Each capture's header line then reads
-`DATA <n> <crc32> <us> XW1 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes>`:
-the board's clock (microseconds since power-up) when the capture finished,
-and the receiver gain index of the first sample, the lowest, the highest and
-how many times it changed within the capture. The board turns this off again
+`DATA <n> <crc32> <us> XW2 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes> <flagged>`:
+the board's clock (microseconds since power-up) when the capture finished;
+the receiver gain index (bits 20..26 of each sample) of the first sample, the
+lowest, the highest and how many times it changed within the capture; and
+how many samples had bit 27 set, a flag the chips raise on some samples
+while a signal arrives (measured 22 December 2026 on the C3, S3 and C5; its
+meaning is not documented). Builds before that date send `XW1` without
+`flagged` and with the flag left inside the gain values; the page takes it
+off and marks those values approximate. The board turns this off again
 at every `INFO`, so another client always starts with the stock protocol; the
 page turns it back on when a capture arrives without it.
 

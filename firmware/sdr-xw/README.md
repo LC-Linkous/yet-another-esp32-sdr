@@ -13,11 +13,12 @@ patches and builds with upstream's own build script.
   receivers.
 - `XW_META ON` / `OFF` / `?` and `XW_TIME?`.
 - While on, the header line of every capture gains
-  `XW1 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes>`: the
-  board's clock when the capture finished, and the receiver gain index
-  (bits 20..27 of each captured word, which the 8- and 10-bit formats
+  `XW2 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes> <flagged>`:
+  the board's clock when the capture finished; the receiver gain index
+  (bits 20..26 of each captured word, which the 8- and 10-bit formats
   drop) of the first sample, the lowest, the highest, and how many times
-  it changed. The samples are untouched.
+  it changed; and how many samples had bit 27 set. The samples are
+  untouched.
 - `INFO` turns it off, so any client that starts a session the usual way
   gets exactly the stock protocol.
 
