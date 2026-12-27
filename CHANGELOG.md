@@ -2,6 +2,41 @@
 
 ## [Unreleased] — task-first layout
 
+### Check hardware: does the radio hear, where, and does the antenna work
+
+- **New tab on the Firmware page**, for a board running either SDR receiver
+  image. It uses stock ESP-SDR commands only (`FREQ`, `GAIN`, `CAP`, `GPIO`),
+  so no board needs reflashing. Nothing is transmitted.
+- **Bands.** The board is stepped across each band and the level in every
+  megahertz is measured, giving a floor and a strongest signal per band.
+  The table is editable (any 100 to 6000 MHz, up to 400 MHz a row) and
+  remembered; presets cover 2.4 GHz, two cellular downlinks, 2.5 GHz and
+  5 GHz Wi-Fi, and each row says whether it lies inside the range that chip
+  has been seen to receive.
+- **Antenna check.** Readings alternate between two states; a band passes
+  when a signal is there in every first reading and gone in every second,
+  more often than luck allows. The luck is worked out, because traffic that
+  comes and goes passes a plain "every reading agrees" rule by itself: in
+  the first version of this check the simulated receiver, with nothing
+  changed, passed on two readings of each. On a XIAO ESP32-C6 the page can
+  flip the antenna switch itself; elsewhere you move the antenna.
+- **Tuning survey.** Floor and strongest signal at steps across any range,
+  to find what a board receives beyond the usual bands.
+- **Report** (JSON): levels and verdicts, no packets, safe to commit.
+- `capture()` takes `samples`, for shorter captures; the default is unchanged.
+- `firmware.html?sim=1` puts the simulated receiver behind the tab.
+- Written from the method, with this project's own band table and verdict
+  rule. Not yet run on a board.
+
+### Firmware page: the images are tabs too
+
+- **Flash a board** is one card with a tab for each image instead of a grid
+  of cards. A tab shows a dot while its image is being written, is dimmed
+  when there is nothing to flash yet, and is remembered for next time;
+  `firmware.html#img-<id>` opens one directly.
+- The stock ESP-SDR tab now names its version (commit `3ab3b65`, burst
+  protocol 6) and says the pin is this project's reference example.
+
 ### Test tone: answers before its radio is ready, and can run from a power supply alone
 
 - **A board flashed with the test tone answered nothing**, so diagnostics

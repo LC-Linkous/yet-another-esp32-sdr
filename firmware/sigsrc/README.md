@@ -24,7 +24,7 @@ exact bytes are in `main/xw_proto.h`.
 ## Settings
 
 Stored in the `xwcfg` flash partition (32 bytes, CRC-protected). The Firmware
-page writes it when flashing, from the boxes on the card; `SAVE` rewrites
+page writes it when flashing, from the boxes on its tab; `SAVE` rewrites
 it. With nothing stored the defaults above apply and the board transmits
 from power-up.
 

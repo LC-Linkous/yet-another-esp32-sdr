@@ -47,13 +47,13 @@ export class SimSdr {
   async tune(f) { this.frequency = f; }
   async setGain(mode = 'HARDWARE', index = 40) { return { mode, index: mode === 'MANUAL' ? index : null }; }
   async setBandwidth(mhz = 'auto') { this.bwSetting = mhz; return mhz; }
-  async capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gain = 40, gainMode = 'HARDWARE', bandwidth = null } = {}) {
+  async capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gain = 40, gainMode = 'HARDWARE', bandwidth = null, samples = null } = {}) {
     if (frequency != null) this.frequency = frequency;
     if (bandwidth != null) this.bwSetting = bandwidth;
     // The analog filter: 'auto'/0 behave as the widest setting (~62 MHz).
     const bwMHz = typeof this.bwSetting === 'number' && this.bwSetting > 0 ? this.bwSetting : 62;
     const filt = dfMHz => 1 / Math.sqrt(1 + (dfMHz / (bwMHz / 2)) ** 8);   // 4th-order Butterworth-ish
-    const f0 = this.frequency, n = Math.max(nfft, this.maxSamples);   // 16 380, like the real burst
+    const f0 = this.frequency, n = Math.max(nfft, Math.min(this.maxSamples, samples ?? this.maxSamples));   // 16 380, like the real burst
     const iq = new Float32Array(n * 2);
     const span = rate / 1e6; // MHz across the capture
     const perUs = rate / 1e6; // samples per microsecond

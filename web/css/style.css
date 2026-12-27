@@ -656,9 +656,7 @@ button.linklike:hover { text-decoration: underline; }
 .mktable td:nth-child(5) { white-space: nowrap; }
 
 /* ---- Firmware page ---- */
-.fwcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; margin: 14px 0; }
-.fwcard h2 { margin-top: 0; }
-.fwcard.planned { opacity: .72; border-style: dashed; }
+.fwcard.planned { opacity: .8; }
 .fwfacts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0; font-size: 14px; }
 .fwfacts dt { color: var(--muted); }
 .fwfacts dd { margin: 0; overflow-wrap: anywhere; }
@@ -718,3 +716,19 @@ button.linklike:hover { text-decoration: underline; }
 .fwmore > summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 details.fold > summary { cursor: pointer; font-weight: 600; font-size: 17px; }
 details.fold[open] > summary { margin-bottom: 8px; }
+
+/* firmware images as tabs */
+.tooltabs [role="tab"].unready { font-style: italic; opacity: .7; }
+#flash .fwsettings { max-width: 760px; }
+
+/* check hardware */
+.toolpane h3 { margin: 18px 0 4px; font-size: 15px; }
+.hwbands input[type="number"] { width: 84px; }
+.hwbar { display: inline-block; width: 120px; height: 9px; border-radius: 5px; background: var(--line); vertical-align: middle; overflow: hidden; }
+.hwbar i { display: block; height: 100%; background: var(--accent); }
+.hwverdict { margin: 10px 0; padding: 10px 12px; border-left: 4px solid var(--line); border-radius: 4px; }
+.hwverdict:empty { display: none; }
+.hwverdict.hw-pass { border-color: #2e9e5b; }
+.hwverdict.hw-fail { border-color: #d9534f; }
+.hwverdict.hw-unclear, .hwverdict.hw-more, .hwverdict.hw-quiet { border-color: #d39a1c; }
+tr.hwhit td:first-child { font-weight: 600; }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmware · espsdr-web</title>
 <meta name="description" content="Put firmware on an ESP32 board from the browser: the images espsdr-web builds, what each is and where it comes from.">
-<link rel="stylesheet" href="css/style.css?v=1.20.0">
+<link rel="stylesheet" href="css/style.css?v=1.22.0">
 </head>
 <body>
 <header>
@@ -20,21 +20,22 @@
 </header>
 
 <main class="about fwpage">
-  <section class="panel">
-    <h2>Firmware images</h2>
-    <p>Each card is one firmware image this project builds. A board runs one at a time; flashing another replaces it, and takes about half a minute.
-      Every image here is built by this repository's <em>Build firmware</em> workflow from the source named on its card, and each file is checked against its SHA-256 before it is written.</p>
-    <p class="hint">Flashing needs Chrome or Edge on a laptop or desktop. If the tool is open in another tab and connected to the board, press Disconnect there first: only one page can hold the port.
-      <strong>Flashing erases what is on the board.</strong></p>
-    <p id="fwNoSerial" class="warn" hidden>This browser has no Web Serial, so it cannot flash a board. The cards below still show what each image is.</p>
-    <p id="fwStatus" class="hint" role="status">Loading the list of images…</p>
+  <section class="panel toolcard" id="flash">
+    <h2>Flash a board</h2>
+    <p>One tab for each firmware image this project builds. A board runs one at a time; flashing another replaces it, and takes about half a minute.
+      Every image is built by this repository's <em>Build firmware</em> workflow from the source named on its tab, and each file is checked against its SHA-256 before it is written.</p>
+    <p class="hint">Flashing needs Chrome or Edge on a laptop or desktop. If the tool or a tab below is connected to the board, disconnect there first: only one connection can hold a port.
+      <strong>Flashing erases what is on the board.</strong> <span id="fwStatus" role="status">Loading the list of images…</span></p>
+    <p id="fwNoSerial" class="warn" hidden>This browser has no Web Serial, so it cannot flash a board. The tabs still show what each image is.</p>
+    <div class="tooltabs" role="tablist" aria-label="Firmware images" id="fwTabs"></div>
+    <div id="fwCards"></div>
   </section>
-  <div id="fwCards" class="fwcards"></div>
   <section class="panel toolcard" id="tools">
     <h2>Work with a flashed board</h2>
     <p class="hint">Each tab has its own connection, so several boards can be connected at once: a dot marks a tab that is connected. The main tool, in its own browser tab, can hold another board at the same time.</p>
     <div class="tooltabs" role="tablist" aria-label="Tools for a flashed board">
       <button type="button" role="tab" id="tab-diagnostics" data-pane="diagnostics" aria-controls="diagnostics" aria-selected="true">Check a board<span class="dot" hidden title="connected"></span></button>
+      <button type="button" role="tab" id="tab-hardware" data-pane="hardware" aria-controls="hardware" aria-selected="false" tabindex="-1">Check hardware<span class="dot" hidden title="connected"></span></button>
       <button type="button" role="tab" id="tab-source" data-pane="source" aria-controls="source" aria-selected="false" tabindex="-1">Signal source<span class="dot" hidden title="connected"></span></button>
       <button type="button" role="tab" id="tab-tone" data-pane="tone" aria-controls="tone" aria-selected="false" tabindex="-1">Test tone<span class="dot" hidden title="connected"></span></button>
       <button type="button" role="tab" id="tab-sniffer" data-pane="sniffer" aria-controls="sniffer" aria-selected="false" tabindex="-1">Sniffer<span class="dot" hidden title="connected"></span></button>
@@ -59,6 +60,49 @@
       <button id="diagSend" class="small">Send</button>
     </div>
     <details class="fwlog"><summary>Serial log</summary><pre id="diagLog"></pre></details>
+  </div>
+  <div class="toolpane" id="hardware" role="tabpanel" aria-labelledby="tab-hardware" hidden>
+    <p>For a board running either <em>SDR receiver</em> image: does the radio hear anything, where, and does the antenna do its work? The board is stepped across each band
+      and the level in every megahertz is measured. Nothing is transmitted. Levels are dB on the receiver's own scale, good for comparing, and are not dBm.</p>
+    <div class="logrow">
+      <button id="hwConnect" class="small primary">Connect to a receiver…</button>
+      <button id="hwDisconnect" class="small" hidden>Disconnect</button>
+      <button id="hwStop" class="small" hidden>Stop</button>
+      <button id="hwDownload" class="small" disabled title="Levels per megahertz, verdicts and the board's identity. No packets, so no device addresses.">Download report (JSON)</button>
+      <span id="hwState" class="recstatus" role="status">Not connected.</span>
+    </div>
+    <ul id="hwBoard" class="stsummary"></ul>
+    <h3>Bands</h3>
+    <p class="hint">Tick what to measure, change the edges, or add your own rows: anything from 100 to 6000 MHz is accepted by the firmware, though each chip only receives over part of that.
+      Gain is <em>mid</em>, <em>high</em> or a gain index of the board. Your table is remembered in this browser.</p>
+    <div class="snfwrap"><table class="snftable hwbands"><thead><tr><th></th><th>band</th><th>first MHz</th><th>last MHz</th><th>gain</th><th></th><th></th></tr></thead><tbody id="hwBands"></tbody></table></div>
+    <div class="logrow"><button id="hwAddBand" class="small" type="button">Add a band</button><button id="hwResetBands" class="small" type="button">Back to the presets</button></div>
+    <h3>Measure, and check the antenna</h3>
+    <p class="hint">One reading shows the noise floor and the strongest signal of each band. For the antenna check, alternate the two buttons, changing one thing in between (three or four rounds is usual; the page says when it is sure):
+      move the antenna next to a Wi-Fi router and away again, or to a window and back into the room. Leave the U.FL plug alone: those connectors are made for a few dozen matings.
+      A band passes when a signal is there in every first reading and gone in every second, more often than traffic that comes and goes would manage by luck.</p>
+    <p id="hwSwitchRow" hidden><label><input type="checkbox" id="hwSwitch"> This is a XIAO ESP32-C6: flip its antenna switch for me (pins 3 and 14). The first button then measures the U.FL connector, the second with the switch off,
+      and nothing needs moving. The pins are released again at Disconnect. Not yet tried on a board.</label></p>
+    <div class="logrow">
+      <button id="hwReadA" class="small primary" disabled>Measure: antenna in place</button>
+      <button id="hwReadB" class="small" disabled>Measure: after the change</button>
+      <button id="hwReadBoard" class="small" disabled hidden>Measure: antenna on the board</button>
+      <button id="hwClear" class="small" type="button">Clear</button>
+    </div>
+    <div id="hwWork" hidden>
+      <div id="hwVerdict" class="hwverdict" role="status"></div>
+      <div class="snfwrap"><table class="snftable"><thead><tr><th>reading</th><th>band</th><th>floor</th><th>strongest signal</th><th></th></tr></thead><tbody id="hwResults"></tbody></table></div>
+    </div>
+    <h3>Tuning survey</h3>
+    <p class="hint">Steps across a range and shows the floor and the strongest signal at each stop: a way to find what your board picks up beyond the usual bands.
+      A signal is proof the chip receives there. Only the floor proves nothing either way: there may be nothing on the air, or the synthesizer may not have locked.</p>
+    <div class="logrow">
+      <label>from <input type="number" id="hwSurveyFrom" value="1800" min="100" max="6000" step="1"> MHz</label>
+      <label>to <input type="number" id="hwSurveyTo" value="2800" min="100" max="6000" step="1"> MHz</label>
+      <label>every <input type="number" id="hwSurveyStep" value="20" min="1" max="500" step="1"> MHz</label>
+      <button id="hwSurvey" class="small" disabled>Run the survey</button>
+    </div>
+    <div class="snfwrap" id="hwSurveyWrap" hidden><table class="snftable"><thead><tr><th>tuned to</th><th>floor</th><th>strongest over the floor</th><th></th><th></th></tr></thead><tbody id="hwSurveyRows"></tbody></table></div>
   </div>
   <div class="toolpane" id="source" role="tabpanel" aria-labelledby="tab-source" hidden>
     <p>For a board running the <em>Signal source</em> image: see what it is sending and change it. Changes take effect at once and are lost at the next
@@ -164,6 +208,6 @@
 <footer>
   <p>espsdr-web · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">licences</a></p>
 </footer>
-<script type="module" src="js/firmware-page.js?v=1.20.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.22.0"></script>
 </body>
 </html>

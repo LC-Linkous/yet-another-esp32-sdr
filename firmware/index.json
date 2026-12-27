@@ -6,7 +6,7 @@
    "id": "sdr-stock",
    "name": "SDR receiver, stock ESP-SDR",
    "kind": "sdr",
-   "summary": "ESPARGOS's ESP-SDR, built without any change from the commit this project is pinned to. It is the firmware the page and its protocol baseline were written against.",
+   "summary": "ESPARGOS's ESP-SDR at commit 3ab3b65 (burst protocol 6), built without any change. That commit is pinned here only as this project's reference example: it is the version the page and its protocol baseline were written and tested against, not the only ESP-SDR the page talks to. Newer versions are in the ESPARGOS repository.",
    "licence": "GPL-3.0-or-later",
    "derived": false,
    "source": {

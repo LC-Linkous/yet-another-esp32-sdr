@@ -21,7 +21,7 @@ short range, and stay within your local rules.
 A measurement often needs the computer's attention on the receiver. The
 board can be told to transmit whenever it has power:
 
-- when flashing: tick *start by itself at power-up* on the Test tone card and
+- when flashing: tick *start by itself at power-up* on the Test tone image's tab and
   choose what it sends; or
 - later, from the Test tone panel: start the output you want, tick the box,
   *Save to the board*; or by hand: `TONE MHZ 2440 80`, `HOLD 60`, `REPEAT 5`,

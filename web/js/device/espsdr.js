@@ -524,9 +524,10 @@ export class EspSdr {
 
   // ---- one raw capture -> {iq, spectrum, peak} ----
   // bits: 8 or 10 ; fft: power of two <= samples ; rate in Hz
+  // samples: leave out for a full capture; a shorter one (256 or more) is quicker to fetch, for sweeps that want many looks
   capture(opts) { return this._exclusive(() => this._capture(opts)); }
 
-  async _capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gainMode = 'HARDWARE', gain = 40, bandwidth = null, window: win = 'hann', iqCorrect = false } = {}) {
+  async _capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gainMode = 'HARDWARE', gain = 40, bandwidth = null, window: win = 'hann', iqCorrect = false, samples = null } = {}) {
     if (!this.port) throw new Error('Connect the board first.');
     const divider = RATE_CODES.indexOf(rate);
     if (divider < 0) throw new Error('Unsupported sample rate.');
@@ -535,7 +536,7 @@ export class EspSdr {
     const g = await this.setGain(gainMode, gain);
     const bw = bandwidth == null ? this.bwSetting : await this.setBandwidth(bandwidth);
 
-    const n = Math.max(nfft, Math.min(this.maxSamples, 16380));
+    const n = Math.max(nfft, 256, Math.min(this.maxSamples, 16380, samples ?? 16380));
     let bytes, captureUs, retries = 0, details = null;
     // Where the time of one capture goes (ms), for the self-test: applying the controls, waiting
     // for the board to capture and answer, reading the samples off the link, and the page's own DSP.

@@ -11,6 +11,9 @@ import { initSnifferPanel } from './ui/snifferpanel.js';
 import { initTonePanel, toneSettingsPart, TONE_DEFAULTS, TONE_RATES } from './ui/tonepanel.js';
 import { initDiagPanel, publishedFrom } from './ui/fwdiagpanel.js';
 import { initToolTabs } from './ui/tooltabs.js';
+import { initHwPanel } from './ui/hwcheckpanel.js';
+import { EspSdr } from './device/espsdr.js';
+import { SimSdr } from './device/sim.js';
 
 const byId = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -29,8 +32,8 @@ function facts(rows) {
 }
 
 async function card(image) {
-  const root = el('section', 'panel fwcard'); root.dataset.image = image.id;
-  root.append(el('h2', null, image.name), el('p', null, image.summary));
+  const root = el('div', 'toolpane fwcard'); root.dataset.image = image.id; root.dataset.name = image.name;
+  root.append(el('p', null, image.summary));
   let manifest = null, build = null, problems = [];
   const dir = new URL(image.path + '/', BASE);
   try { manifest = await getJson(new URL('manifest.json', dir)); problems = manifestProblems(manifest, image); } catch { /* not built yet */ }
@@ -46,6 +49,7 @@ async function card(image) {
     ['Built', first ? `${first.build_timestamp || first.build_date || 'date not recorded'}` : null],
   ]));
   const state = el('p', 'fwstate'); root.append(state);
+  if (!manifest || problems.length) root.dataset.unready = '1';
   if (!manifest) { state.textContent = 'Not built yet: nothing to flash. Run the "Build firmware" workflow in the repository\'s Actions tab, then deploy the site.'; state.classList.add('warn'); return root; }
   if (problems.length) { state.textContent = 'This build does not pass its checks, so it is not offered: ' + problems.join('; ') + '.'; state.classList.add('warn'); return root; }
   state.textContent = `Ready${first?.build_timestamp || first?.build_date ? ', built ' + String(first.build_timestamp || first.build_date).slice(0, 10) : ''}. The chip on the port you choose is detected, and its build is the one written.`;
@@ -130,15 +134,26 @@ function toneSettingsForm() {
 }
 
 function planned(p) {
-  const root = el('section', 'panel fwcard planned');
-  root.append(el('h2', null, p.name), el('p', null, p.summary), facts([['Licence', p.licence], ['Status', 'planned, not built yet']]));
+  const root = el('div', 'toolpane fwcard planned'); root.dataset.image = 'planned-' + p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'); root.dataset.name = p.name + ' (planned)'; root.dataset.unready = '1';
+  root.append(el('p', null, p.summary), facts([['Licence', p.licence], ['Status', 'planned, not built yet']]));
   return root;
 }
 
 try {
   const index = await getJson(new URL('index.json', BASE));
   const cards = await Promise.all(index.images.map(card));
-  byId('fwCards').replaceChildren(...cards, ...(index.planned || []).map(planned));
+  // one tab per image; a tab is marked while its image is being written, and dimmed when there is nothing to flash
+  const panes = [...cards, ...(index.planned || []).map(planned)];
+  byId('fwTabs').replaceChildren(...panes.map((pane, k) => {
+    pane.id = 'img-' + pane.dataset.image; pane.setAttribute('role', 'tabpanel'); pane.hidden = k > 0;
+    const tab = el('button', pane.dataset.unready ? 'unready' : null, pane.dataset.name); tab.type = 'button'; tab.setAttribute('role', 'tab'); tab.id = 'tab-' + pane.id; tab.dataset.pane = pane.id;
+    tab.setAttribute('aria-controls', pane.id); tab.setAttribute('aria-selected', String(k === 0)); if (k) tab.tabIndex = -1;
+    if (pane.dataset.unready) tab.title = 'Nothing to flash yet: open the tab for why';
+    const dot = el('span', 'dot'); dot.hidden = true; dot.title = 'writing'; tab.append(dot); pane.setAttribute('aria-labelledby', tab.id);
+    return tab;
+  }));
+  byId('fwCards').replaceChildren(...panes);
+  initToolTabs(byId('flash'), { key: 'espsdr.fwimage', busy: 'progress.fwbar' });
   byId('fwStatus').textContent = `${index.images.length} image${index.images.length === 1 ? '' : 's'} available, ${(index.planned || []).length} planned.`;
 } catch (e) {
   byId('fwStatus').textContent = 'The list of images is not on this copy of the site (firmware/index.json did not load). On a local copy, run "node tools/firmware_fetch.mjs" once; on the published site it is added when the site is deployed.';
@@ -209,6 +224,9 @@ try {
 
 initSnifferPanel({ canSerial: canFlash });
 initTonePanel({ canSerial: canFlash });
+// firmware.html?sim=1 puts the simulated receiver behind "Check hardware", to try the tab with no board
+const simulated = new URLSearchParams(location.search).has('sim');
+initHwPanel({ canSerial: canFlash || simulated, open: () => simulated ? new SimSdr({ paced: false }) : new EspSdr() });
 // Diagnostics compares a board's build with what the site publishes: the index and each image's manifest, fetched when first needed.
 let publishedOnce = null;
 initDiagPanel({ canSerial: canFlash, loadPublished: () => (publishedOnce ??= (async () => {
@@ -217,4 +235,4 @@ initDiagPanel({ canSerial: canFlash, loadPublished: () => (publishedOnce ??= (as
   return publishedFrom(index, manifests);
 })()) });
 
-initToolTabs();
+initToolTabs(byId('tools'), { key: 'espsdr.fwtool', busy: 'button[id$="Disconnect"]' });

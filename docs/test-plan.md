@@ -74,8 +74,9 @@ went unanswered.
 
 ### What to keep
 
-- **Commit to `hardware-log/`**: self-test JSON, sniffer summary JSON. They
-  hold counts only.
+- **Commit to `hardware-log/`**: self-test JSON, sniffer summary JSON,
+  firmware-diagnostics and hardware-check reports. They hold counts, levels
+  and the board's replies only.
 - **Send privately, do not commit**: self-test recordings (`.tar`), sniffer
   frame logs. They hold nearby devices' addresses.
 - **Paste into the chat**: the `STATUS?` line from the source log where a
@@ -144,7 +145,7 @@ look wrong.
 
 ### Step C: signal source alone (`xiao-esp32-c5-b`, about 10 minutes)
 
-1. Flash *Signal source* with the card's default settings.
+1. Flash *Signal source* with its tab's default settings.
 2. *Signal source control* → Connect. The status lines appear.
 3. Watch for one minute. Copy the `STATUS?` line from the source log.
 4. Press *One at a time*, watch 30 s, copy `STATUS?`. Press *All at once*.
@@ -268,6 +269,33 @@ these boards, which gain calibration and the 8 MS/s experiment both need
 
 Send: the marker readings from items 2 and 3, and the `STATUS?` text if the
 board refuses anything.
+
+### Step H: Check hardware (any receiver board, no reflash, about 10 minutes each)
+
+Firmware page, *Check hardware* tab. Works on both receiver images as they
+are flashed now. Nothing here has run on a board yet, so the first question
+is simply whether it runs.
+
+1. Connect. The list should name the chip, its build, and whether the gain
+   can be set. Note how long one reading of the 2.4 GHz band takes: it asks
+   for 2048-sample captures, which the page has not used before.
+2. *Measure: antenna in place* once. Expect a floor and a strongest signal
+   for each ticked band, and Wi-Fi well over its floor near a router.
+   "samples hit full scale" means that band's gain is too high.
+3. Antenna check, boards without a switch: alternate the two buttons, moving
+   the antenna next to a router for the first and well away for the second.
+   The verdict says how many rounds it still wants. Do not unplug U.FL.
+4. Antenna check, XIAO ESP32-C6: tick the switch box and alternate the two
+   buttons without moving anything. This drives pins 3 and 14 with the stock
+   `GPIO` command and is a guess from Seeed's documentation until it is seen
+   to work. If the box is not offered, send the *Antenna switch* line.
+5. Tuning survey, 1800 to 2800 MHz every 20 MHz, on each chip (add 5100 to
+   5900 on a C5). The rows marked "a signal" are what that board receives.
+6. Add a row for a band of your own (1990 to 1995 MHz is the one you saw)
+   and measure it.
+
+Send: the downloaded report from each board. It holds levels per megahertz
+and no packets, so it can be committed.
 
 ### Order and time
 
