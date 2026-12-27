@@ -155,7 +155,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write      # create the release
-      actions: write       # start the Pages deploy afterwards
+      actions: write       # (kept for manual re-runs of this job)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -197,14 +197,13 @@ jobs:
           else
             gh release create "$TAG" firmware-sdr-stock.tar.gz firmware-sdr-stock.tar.gz.sha256 --title "Firmware: stock ESP-SDR at ${COMMIT:0:7}" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
           fi
-      - name: Deploy the site so the page serves this build
+      - name: Wait until the public download serves the new file
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           # the public download address can keep serving the replaced file for a while: wait for the new one first
           node tools/release_wait.mjs "$TAG" firmware-sdr-stock.tar.gz || true
-          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # ---- sigsrc: this project's own signal source ----
   sigsrc:
@@ -322,14 +321,13 @@ jobs:
           else
             gh release create "$TAG" firmware-sigsrc.tar.gz firmware-sigsrc.tar.gz.sha256 --title "Firmware: signal source" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
           fi
-      - name: Deploy the site so the page serves this build
+      - name: Wait until the public download serves the new file
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: firmware-sigsrc
         run: |
           # the public download address can keep serving the replaced file for a while: wait for the new one first
           node tools/release_wait.mjs "$TAG" firmware-sigsrc.tar.gz || true
-          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # ---- sdr-xw: ESP-SDR at the pin with this repository's patches ----
   sdrxw:
@@ -411,7 +409,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write      # create the release
-      actions: write       # start the Pages deploy afterwards
+      actions: write       # (kept for manual re-runs of this job)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -454,14 +452,13 @@ jobs:
           else
             gh release create "$TAG" firmware-sdr-xw.tar.gz firmware-sdr-xw.tar.gz.sha256 --title "Firmware: espsdr-web build of ESP-SDR at ${COMMIT:0:7}" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
           fi
-      - name: Deploy the site so the page serves this build
+      - name: Wait until the public download serves the new file
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.xwtag }}
         run: |
           # the public download address can keep serving the replaced file for a while: wait for the new one first
           node tools/release_wait.mjs "$TAG" firmware-sdr-xw.tar.gz || true
-          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # ---- sniffer: this project's own sniffer ----
   sniffer:
@@ -574,14 +571,13 @@ jobs:
           else
             gh release create "$TAG" firmware-sniffer.tar.gz firmware-sniffer.tar.gz.sha256 --title "Firmware: sniffer" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
           fi
-      - name: Deploy the site so the page serves this build
+      - name: Wait until the public download serves the new file
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: firmware-sniffer
         run: |
           # the public download address can keep serving the replaced file for a while: wait for the new one first
           node tools/release_wait.mjs "$TAG" firmware-sniffer.tar.gz || true
-          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # ---- tone: this project's own test tone ----
   tone:
@@ -694,11 +690,26 @@ jobs:
           else
             gh release create "$TAG" firmware-tone.tar.gz firmware-tone.tar.gz.sha256 --title "Firmware: test tone" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
           fi
-      - name: Deploy the site so the page serves this build
+      - name: Wait until the public download serves the new file
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: firmware-tone
         run: |
           # the public download address can keep serving the replaced file for a while: wait for the new one first
           node tools/release_wait.mjs "$TAG" firmware-tone.tar.gz || true
-          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # ---- one site deploy for the whole run ----
+  # Each publish job used to start the Pages deploy itself: five runs within a minute, of which GitHub
+  # cancels the ones still waiting. Now the deploy is asked for once, when every publish job has ended,
+  # and only if at least one of them published something.
+  deploy-site:
+    needs: [publish, publish-sigsrc, publish-sdrxw, publish-sniffer, publish-tone]
+    if: ${{ always() && contains(needs.*.result, 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write       # start the Pages deploy
+    steps:
+      - name: Deploy the site so the Firmware page serves the new builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

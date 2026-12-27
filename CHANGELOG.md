@@ -2,6 +2,14 @@
 
 ## [Unreleased] — task-first layout
 
+### Build: one site deploy per firmware run, not five
+
+- Each of the five publish jobs started the Pages deploy itself, so a push
+  produced six deploy runs within minutes, some cancelled while waiting.
+  The firmware workflow now asks for one deploy when all publish jobs have
+  ended, if at least one published. A push still deploys the site once
+  straight away (without the new builds) and once after the builds.
+
 ### Receiver, espsdr-web build: wait for a signal on the board (gated capture)
 
 - **`XW_GATE`** (third patch): the board captures again and again without
