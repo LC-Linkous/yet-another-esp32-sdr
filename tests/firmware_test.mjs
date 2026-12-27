@@ -51,6 +51,12 @@ assert.ok(readFileSync(new URL('../.github/workflows/upstream-watch.yml', import
   const tone = index.images.find(i => i.id === 'tone');
   assert.equal(tone.licence, 'GPL-3.0-only'); assert.equal(tone.source.path, 'firmware/tone'); assert.equal(tone.release_tag, 'firmware-tone');
   assert.ok(readFileSync(new URL('../firmware/tone/sdkconfig.defaults', import.meta.url), 'utf8').includes('CONFIG_ESP_PHY_ENABLE_CERT_TEST=y'), 'the RF test functions are switched on for this image only');
+  {
+    const rows = readFileSync(new URL('../firmware/tone/partitions.csv', import.meta.url), 'utf8').split('\n').map(l => l.split(',').map(x => x.trim()));
+    const cfg = rows.find(r => r[0] === tone.settings.partition), app = rows.find(r => r[0] === 'factory'), nvs = rows.find(r => r[0] === 'nvs');
+    assert.equal(Number(cfg[3]), tone.settings.offset); assert.equal(Number(cfg[4]), tone.settings.size); assert.equal(tone.settings.format, 'xwt1');
+    assert.ok(Number(nvs[3]) + Number(nvs[4]) <= tone.settings.offset && tone.settings.offset + tone.settings.size <= Number(app[3]), 'the settings partition overlaps nothing');
+  }
   for (const other of ['sigsrc', 'sniffer']) assert.ok(!readFileSync(new URL(`../firmware/${other}/sdkconfig.defaults`, import.meta.url), 'utf8').includes('CERT_TEST'), `${other} is built without them`);
 }
 

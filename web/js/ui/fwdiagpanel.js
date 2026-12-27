@@ -24,7 +24,7 @@ export function initDiagPanel({ canSerial, loadPublished }) {
 
   async function run() {
     busy = true; setOn(true); ui.Findings.replaceChildren(); ui.Steps.replaceChildren(); ui.StepsWrap.hidden = false; ui.Download.disabled = true;
-    ui.State.textContent = 'Asking the board… (about 5 seconds)';
+    ui.State.textContent = 'Asking the board… (a few seconds; up to fifteen for a board that is restarting or silent)';
     const result = await runDiagnostics(port, { frames: () => frames, stray, onStep: s => {
       log(`→ ${s.cmd}\n${s.reply == null ? '✖ ' + s.error : '← ' + s.reply}`);
       const tr = el('tr', s.reply == null ? 'bad' : null);

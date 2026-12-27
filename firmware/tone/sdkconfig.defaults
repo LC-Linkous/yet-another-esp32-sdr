@@ -3,8 +3,10 @@ CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_FREERTOS_HZ=1000
-# The serial port is the command protocol: nothing else writes to it.
-CONFIG_ESP_CONSOLE_NONE=y
+# The serial port is the command protocol. ESP-IDF's console is pointed at the same USB port with logging off, for
+# one reason: if the firmware crashes, the panic text is then printed there, and Firmware diagnostics can show it.
+# (With no console at all a crashing board is simply silent, which is what the first build of this image was.)
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 CONFIG_LOG_DEFAULT_LEVEL_NONE=y
 CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
 # Espressif's RF test functions (esp_phy_cert_test.h), as in ESP-IDF's

@@ -25,19 +25,26 @@ static fake_event_t *last(const char *what) { for (int i = fake_n_events - 1; i 
 
 int main(void)
 {
-    // ---- power-up: the RF test library is set up in the documented order, and nothing is on the air ----
+    memset(fake_flash, 0xff, sizeof fake_flash);
+    // ---- power-up: the board says what it is and answers before the radio has been set up ----
     app_main();
-    CHECK(starts_with(fake_out, "XWTONE 1 "));
+    CHECK(starts_with(fake_out, "XWTONE 2 ") && strstr(fake_out, "settings=defaults\n"));
+    CHECK(fake_n_events == 0 && rf == RF_STARTING);
+    CHECK(starts_with(cmd("INFO"), "XWTONE 2 ")); CHECK(strstr(cmd("STATUS?"), "\"rf\":\"starting\",\"rf_ms\":-1,\"output\":\"off\""));
+    CHECK(starts_with(cmd("TONE MHZ 2440 80"), "ERR TONE: the radio is still starting")); CHECK(fake_n_events == 0);
+    // the RF test library is then set up in the documented order, and still nothing is on the air
+    fake_us += 730000; rf_task(NULL);
     CHECK(fake_n_events == 3 && !strcmp(fake_events[0].what, "rf_power_on") && !strcmp(fake_events[1].what, "rf_config") && fake_events[1].channel == 1 && !strcmp(fake_events[2].what, "rf_init"));
+    CHECK(strstr(cmd("STATUS?"), "\"rf\":\"ready\",\"rf_ms\":730,"));
     run_ms(5000);
     CHECK(fake_n_events == 3 && output == OUT_OFF);
-    CHECK(!strcmp(cmd("SYNC 42"), "SYNC 42")); CHECK(starts_with(cmd("INFO"), "XWTONE 1 ")); cmd("CAPS"); cmd("VERSION?");
+    CHECK(!strcmp(cmd("SYNC 42"), "SYNC 42")); CHECK(starts_with(cmd("INFO"), "XWTONE 2 ")); cmd("CAPS"); cmd("VERSION?");
     CHECK(strstr(cmd("STATUS?"), "\"output\":\"off\""));
 
     // ---- a Wi-Fi-grid carrier: channel 6 is 2437 MHz, attenuation in quarter dB, stops itself after 60 s ----
     CHECK(!strcmp(cmd("TONE WIFI 6 40"), "OK TONE 2437 MHz, stops in 60 s"));
     CHECK(last("rf_wifi_tone_on")->channel == 6 && last("rf_wifi_tone_on")->data[0] == 40 && last("rf_wifi_tone_on")->data[1] == 1);
-    CHECK(strstr(cmd("STATUS?"), "\"output\":\"tone-wifi\",\"channel\":6,\"mhz\":2437,\"atten_qdb\":40"));
+    CHECK(strstr(cmd("STATUS?"), "\"output\":\"tone-wifi\",\"channel\":6,\"mhz\":2437,\"atten_qdb\":40,\"rate\":\"\",\"hold_s\":60,\"left_s\":60,\"repeat_s\":0"));
     run_ms(59000); CHECK(output == OUT_TONE_WIFI && !last("rf_wifi_tone_off"));
     run_ms(1500);  CHECK(output == OUT_OFF && last("rf_wifi_tone_off")->channel == 6 && auto_stops == 1);
     CHECK(!strcmp(cmd("TONE WIFI 14"), "OK TONE 2484 MHz, stops in 60 s")); CHECK(!strcmp(cmd("TONE WIFI 1"), "OK TONE 2412 MHz, stops in 60 s"));
@@ -84,6 +91,49 @@ int main(void)
         "PKT BLE 40", "PKT BLE 3 4", "PKT MHZ 2440", "FROB" };
     for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) CHECK(starts_with(cmd(bad[i]), "ERR"));
     CHECK(fake_n_events == 0 && output == OUT_OFF);
+
+    // ---- running from a power supply alone: AUTOSTART, REPEAT, SAVE, and what the next power-up does ----
+    CHECK(starts_with(cmd("AUTOSTART ON"), "OK"));                // an output has been started before: that is what will be repeated
+    CHECK(!strcmp(cmd("HOLD 20"), "OK HOLD 20")); CHECK(!strcmp(cmd("REPEAT 10"), "OK REPEAT 10"));
+    CHECK(starts_with(cmd("REPEAT 3601"), "ERR")); CHECK(starts_with(cmd("AUTOSTART MAYBE"), "ERR"));
+    CHECK(!strcmp(cmd("TONE MHZ 2450 80"), "OK TONE 2450 MHz, stops in 20 s, then repeats"));
+    CHECK(!strcmp(cmd("SAVE"), "OK SAVE starts at power-up"));
+    printf("# cfg autostart tone 2450 MHz 20 dB hold 20 repeat 10: "); for (int i = 0; i < CFG_LEN; i++) printf("%02x", fake_flash[i]); printf("\n");
+    // on for 20 s, off for 10 s, on again, by itself
+    fake_reset_journal();
+    run_ms(20500); CHECK(output == OUT_OFF && fake_count("rf_ble_tone_off") == 1 && strstr(cmd("STATUS?"), "\"back_in_s\":10"));
+    run_ms(9000);  CHECK(output == OUT_OFF);
+    run_ms(1500);  CHECK(output == OUT_TONE_BLE && fake_count("rf_ble_tone_on") == 1 && last("rf_ble_tone_on")->channel == 24 && last("rf_ble_tone_on")->data[0] == 80);
+    run_ms(31000); CHECK(fake_count("rf_ble_tone_on") == 2 && fake_count("rf_ble_tone_off") == 2);
+    // OFF also cancels the repeat that was waiting
+    run_ms(15000); cmd("OFF"); { int on = fake_count("rf_ble_tone_on"); run_ms(60000); CHECK(output == OUT_OFF && fake_count("rf_ble_tone_on") == on); }
+    // power is removed and applied again: RAM is gone, flash is not
+    {
+        output = OUT_OFF; now = saved = (what_t){ 0 }; autostart = false; hold_s = 60; repeat_s = 0; rf = RF_STARTING; again_at_us = 0; settings_from = "defaults";
+        fake_out_len = 0; fake_reset_journal(); fake_us = 0;
+        app_main();
+        CHECK(strstr(fake_out, "settings=stored autostart\n") && fake_n_events == 0);
+        fake_us += 500000; rf_task(NULL);
+        CHECK(output == OUT_TONE_BLE && last("rf_ble_tone_on")->channel == 24 && hold_s == 20 && repeat_s == 10);   // nobody typed anything
+        CHECK(strstr(cmd("STATUS?"), "\"autostart\":true,\"saved\":{\"output\":\"tone-ble\",\"mhz\":2450,\"atten_qdb\":80,\"rate\":\"\"},\"settings\":\"stored\""));
+        run_ms(31000); CHECK(fake_count("rf_ble_tone_on") == 2);
+    }
+    // packets can be what power-up starts too; a board told AUTOSTART OFF stays silent but keeps what it would send
+    CHECK(starts_with(cmd("PKT WIFI 6 54 40 200 500"), "OK PKT 2437")); CHECK(starts_with(cmd("REPEAT 0"), "OK")); CHECK(starts_with(cmd("HOLD 60"), "OK")); CHECK(starts_with(cmd("SAVE"), "OK SAVE starts"));
+    printf("# cfg autostart packets ch 6 rate 54 10 dB 200 bytes gap 500 hold 60 repeat 0: "); for (int i = 0; i < CFG_LEN; i++) printf("%02x", fake_flash[i]); printf("\n");
+    CHECK(starts_with(cmd("AUTOSTART OFF"), "OK")); CHECK(!strcmp(cmd("SAVE"), "OK SAVE stays off at power-up"));
+    printf("# cfg silent, same packets saved: "); for (int i = 0; i < CFG_LEN; i++) printf("%02x", fake_flash[i]); printf("\n");
+    // damaged or foreign settings are ignored whole
+    {
+        uint8_t good[CFG_LEN]; memcpy(good, fake_flash, CFG_LEN);
+        const unsigned before = hold_s;
+        uint8_t bad[CFG_LEN]; memcpy(bad, good, CFG_LEN); bad[10] ^= 1; CHECK(!cfg_decode(bad) && hold_s == before);          // CRC
+        memcpy(bad, good, CFG_LEN); bad[6] = 99; { uint32_t c = crc32_of(bad, 20); bad[20] = (uint8_t)c; bad[21] = (uint8_t)(c >> 8); bad[22] = (uint8_t)(c >> 16); bad[23] = (uint8_t)(c >> 24); } CHECK(!cfg_decode(bad));   // a channel that does not exist, CRC correct
+        memset(bad, 0xff, CFG_LEN); CHECK(!cfg_decode(bad)); CHECK(cfg_decode(good));
+    }
+    CHECK(!strcmp(cmd("DEFAULTS"), "OK DEFAULTS")); CHECK(!autostart && saved.kind == OUT_OFF && hold_s == 60 && output == OUT_OFF);
+    CHECK(starts_with(cmd("AUTOSTART ON"), "ERR AUTOSTART start an output first"));
+    printf("# cfg defaults: "); for (int i = 0; i < CFG_LEN; i++) printf("%02x", fake_flash[i]); printf("\n");
 
     // ---- RESET stops the output before restarting ----
     cmd("TONE BLE 5");

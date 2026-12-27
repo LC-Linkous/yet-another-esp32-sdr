@@ -2,6 +2,31 @@
 
 ## [Unreleased] — task-first layout
 
+### Test tone: answers before its radio is ready, and can run from a power supply alone
+
+- **A board flashed with the test tone answered nothing**, so diagnostics
+  could only call it silent. The first build set the radio up before
+  starting its console, and printed nothing if it crashed. Now the console
+  starts first and says `XWTONE 2 …`, the RF test library is set up by its
+  own task with its state in `STATUS?`, and a crash prints its panic text on
+  the port. Whether the radio set-up works on your board is the thing this
+  build will finally show.
+- **Running without a computer.** The tone can be set to start by itself at
+  power-up and to repeat (on for the hold time, off for the repeat time):
+  tick boxes on the Test tone card when flashing, or *Save to the board* in
+  the Test tone panel, or `AUTOSTART`, `REPEAT`, `SAVE`. Out of the box it is
+  still silent until told. Disconnecting the panel leaves a board that runs
+  by itself running.
+- **Firmware diagnostics** keeps asking for about eight seconds before
+  calling a board silent (opening the port restarts many boards), recognises
+  crash text, reads the tone's radio state and power-up settings, and names
+  the first tone build when it meets one. Report format 2.
+- **Firmware page, less scrolling:** the four board tools (Check a board,
+  Signal source, Test tone, Sniffer) are one tabbed card. Each tab keeps its
+  own connection while hidden and shows a dot when connected; the tab is
+  remembered. The troubleshooting text and each card's source and licence
+  particulars fold away, and each card shows its build date.
+
 ### Fixed: the site could go out with an old firmware build while every workflow was green
 
 - On 22 December the espsdr-web receiver build was rebuilt with the ESP32-C6

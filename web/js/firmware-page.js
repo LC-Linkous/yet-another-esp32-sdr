@@ -8,8 +8,9 @@ import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks } from 
 import { flash } from '../flasher/flasher.js';
 import { settingsPart, DEFAULT_SETTINGS, WIFI5_ALLOWED } from './decode/xwsource.js';
 import { initSnifferPanel } from './ui/snifferpanel.js';
-import { initTonePanel } from './ui/tonepanel.js';
+import { initTonePanel, toneSettingsPart, TONE_DEFAULTS, TONE_RATES } from './ui/tonepanel.js';
 import { initDiagPanel, publishedFrom } from './ui/fwdiagpanel.js';
+import { initToolTabs } from './ui/tooltabs.js';
 
 const byId = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -36,7 +37,8 @@ async function card(image) {
   try { build = await getJson(new URL('build.json', dir)); } catch { /* optional */ }
   const src = sourceLinks(image, build).flatMap((l, i) => [i ? ', ' : '', link(l.text, l.href)]);
   const first = manifest && Object.values(manifest.variants)[0];
-  root.append(facts([
+  const more = el('details', 'fwmore'); more.append(el('summary', null, `For ${chipNames(image.profiles)} · ${image.licence}`)); root.append(more);
+  more.append(facts([
     ['For', chipNames(image.profiles)],
     ['Licence', image.licence],
     ['Source', src.length ? src : null],
@@ -46,9 +48,9 @@ async function card(image) {
   const state = el('p', 'fwstate'); root.append(state);
   if (!manifest) { state.textContent = 'Not built yet: nothing to flash. Run the "Build firmware" workflow in the repository\'s Actions tab, then deploy the site.'; state.classList.add('warn'); return root; }
   if (problems.length) { state.textContent = 'This build does not pass its checks, so it is not offered: ' + problems.join('; ') + '.'; state.classList.add('warn'); return root; }
-  state.textContent = 'Ready. The chip on the port you choose is detected, and its build is the one written.';
+  state.textContent = `Ready${first?.build_timestamp || first?.build_date ? ', built ' + String(first.build_timestamp || first.build_date).slice(0, 10) : ''}. The chip on the port you choose is detected, and its build is the one written.`;
 
-  const settings = image.settings ? settingsForm(image) : null;
+  const settings = image.settings?.format === 'xwt1' ? toneSettingsForm() : image.settings ? settingsForm(image) : null;
   if (settings) root.append(settings.root);
   const row = el('div', 'logrow');
   const erase = el('input'); erase.type = 'checkbox'; erase.checked = true; erase.id = `fwErase-${image.id}`;
@@ -70,7 +72,7 @@ async function card(image) {
         state.textContent = `Fetching and checking the ${chipNames([target])} build…`;
         const parts = await loadParts(v, async name => { const r = await fetch(new URL(`${v.id}/${name}`, dir)); if (!r.ok) throw new Error(`${name}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); });
         // the settings chosen on the card go into their own partition, written with the firmware
-        if (settings) parts.push({ name: 'settings', address: image.settings.offset, data: settingsPart(settings.read(target), image.settings.size) });
+        if (settings) parts.push({ name: 'settings', address: image.settings.offset, data: (image.settings.format === 'xwt1' ? toneSettingsPart : settingsPart)(settings.read(target), image.settings.size) });
         return parts.sort((a, b) => a.address - b.address);
       }, { eraseAll: erase.checked, onLog: log, onPhase: t => { state.textContent = t + '…'; log('— ' + t); }, onProgress: (frac, name) => { bar.value = frac; state.textContent = `Writing ${name} (${Math.round(frac * 100)} %)…`; } });
       bar.value = 1;
@@ -104,6 +106,27 @@ function settingsForm(image) {
   const ccl = el('label', 'inline'); ccl.title = 'Two-letter country code for Wi‑Fi channel and power rules (US, DE, JP…). "01" is the world-safe default. You are responsible for transmitting within your local rules.'; ccl.append('Wi‑Fi country ', cc); root.append(ccl);
   root.append(el('p', 'hint', 'This image transmits. It uses short packets at a low rate, marks every packet as a test, and never uses 5 GHz channels that require radar detection (only ' + WIFI5_ALLOWED.join(', ') + ').'));
   return { root, read: () => ({ autostart: autostart.checked, ble: ble.checked, z154: z154.checked, wifi: wifi.checked, cycle: cycle.checked, id: Number(id.value), powerDbm: Number(power.value), country: cc.value.trim().toUpperCase() }) };
+}
+
+/** The test tone's power-up settings, chosen before flashing. The Test tone panel can change them later (Save to the board). */
+function toneSettingsForm() {
+  const root = el('fieldset', 'fwsettings'); root.append(el('legend', null, 'Settings written with the firmware'));
+  const d = TONE_DEFAULTS;
+  const auto = el('input'); auto.type = 'checkbox';
+  const al = el('label', 'inline check'); al.title = 'Off (the default): the board is silent until the Test tone panel tells it. On: it starts the output below whenever it gets power, with no computer, for use from a USB power supply.'; al.append(auto, ' start by itself at power-up'); root.append(al);
+  const sel = (text, title, options, value) => { const s = el('select'); for (const [v, t] of options) { const o = el('option', null, t); o.value = v; s.append(o); } s.value = value; const l = el('label', 'inline'); l.title = title; l.append(text + ' ', s); root.append(l); return s; };
+  const num = (text, title, value, min, max, step) => { const i = el('input'); i.type = 'number'; i.value = value; i.min = min; i.max = max; if (step) i.step = step; const l = el('label', 'inline'); l.title = title; l.append(text + ' ', i); root.append(l); return i; };
+  const output = sel('send', 'What it sends by itself.', [['carrier', 'a carrier'], ['wifi-packets', 'Wi‑Fi test packets']], 'carrier');
+  const mhz = sel('carrier at', 'Carrier frequency.', Array.from({ length: 40 }, (_, k) => [2402 + 2 * k, `${2402 + 2 * k} MHz`]), d.mhz);
+  const channel = sel('packets on channel', 'Wi‑Fi channel for test packets.', Array.from({ length: 13 }, (_, k) => [k + 1, String(k + 1)]), d.channel);
+  const rate = sel('at', 'Wi‑Fi rate for test packets.', TONE_RATES.map(r => [r, /^MCS/.test(r) ? r : r + ' Mbit/s']), d.rate);
+  const atten = num('attenuation (dB)', 'How far below the chip\'s full power. Use 20 dB or more with the receiver nearby.', d.attenDb, 0, 40, 0.25);
+  const hold = num('on for (s)', 'Each run lasts this long (1 to 600 s).', d.holdS, 1, 600);
+  const repeat = num('then off for (s)', 'After each run, wait this long and start again. 0: run once after power-up and stay off.', 5, 0, 3600);
+  const sync = () => { const on = auto.checked, pk = output.value === 'wifi-packets'; for (const x of [output, atten, hold, repeat]) x.disabled = !on; mhz.disabled = !on || pk; channel.disabled = rate.disabled = !on || !pk; };
+  auto.addEventListener('change', sync); output.addEventListener('change', sync); sync();
+  root.append(el('p', 'hint', 'With the box ticked this board transmits whenever it has power. A carrier blocks its frequency completely while it is on: keep it attenuated, off your own network\'s channels, and unplug it when you are done.'));
+  return { root, read: () => ({ autostart: auto.checked, output: auto.checked ? output.value : 'off', mhz: Number(mhz.value), channel: Number(channel.value), rate: rate.value, attenDb: Number(atten.value), holdS: Number(hold.value), repeatS: auto.checked ? Number(repeat.value) : 0 }) };
 }
 
 function planned(p) {
@@ -193,3 +216,5 @@ initDiagPanel({ canSerial: canFlash, loadPublished: () => (publishedOnce ??= (as
   await Promise.all(index.images.map(async i => { try { manifests[i.id] = await getJson(new URL(`${i.path}/manifest.json`, BASE)); } catch { /* not published yet */ } }));
   return publishedFrom(index, manifests);
 })()) });
+
+initToolTabs();

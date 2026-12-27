@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseFrameLine, describe, SniffTally } from '../web/js/decode/sniffer.js';
-import { describeTone, toneCommand, packetCommand } from '../web/js/ui/tonepanel.js';
+import { describeTone, toneCommand, packetCommand, encodeToneSettings } from '../web/js/ui/tonepanel.js';
 
 let text;
 try { text = execFileSync('sh', [fileURLToPath(new URL('../firmware/test/run.sh', import.meta.url))], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 }); }
@@ -68,6 +68,14 @@ assert.match(describeTone(toneStatus.find(s => s.output === 'pkt-wifi')), /^Wiâ€
 const accepted = tonePart.split('\n').filter((l, i, all) => l.startsWith('> ') && all[i + 1]?.startsWith('< OK')).map(l => l.slice(2));
 assert.equal(toneCommand(2450, 0), 'TONE MHZ 2450 0'); assert.ok(accepted.includes('TONE MHZ 2450'), 'the firmware accepted a carrier by frequency');
 assert.equal(packetCommand(11, '54', 5, 200), 'PKT WIFI 11 54 20 200'); assert.ok(accepted.some(c => c.startsWith('PKT WIFI 11 54 20 200')), 'and packets in the form the panel sends');
+// the settings block: the bytes the firmware saved are the bytes the page would write when flashing
+const cfg = Object.fromEntries(tonePart.split('\n').filter(l => l.startsWith('# cfg ')).map(l => { const k = l.lastIndexOf(': '); return [l.slice(6, k), l.slice(k + 2)]; }));
+const hex = b => Buffer.from(b).toString('hex');
+assert.equal(Object.keys(cfg).length, 4);
+assert.equal(hex(encodeToneSettings({ autostart: true, output: 'carrier', mhz: 2450, attenDb: 20, holdS: 20, repeatS: 10 })), cfg['autostart tone 2450 MHz 20 dB hold 20 repeat 10']);
+assert.equal(hex(encodeToneSettings({ autostart: true, output: 'wifi-packets', channel: 6, rate: '54', attenDb: 10, bytes: 200, gapUs: 500 })), cfg['autostart packets ch 6 rate 54 10 dB 200 bytes gap 500 hold 60 repeat 0']);
+assert.equal(hex(encodeToneSettings({ autostart: false, output: 'wifi-packets', channel: 6, rate: '54', attenDb: 10, bytes: 200, gapUs: 500 })), cfg['silent, same packets saved']);
+assert.equal(hex(encodeToneSettings({})), cfg.defaults);
 const tonePanel = readFileSync(new URL('../web/js/ui/tonepanel.js', import.meta.url), 'utf8');
 for (const used of new Set(tonePanel.match(/\bst\.[a-z0-9_]+/g))) assert.ok(used.split('.')[1] in toneStatus[0], `the tone panel reads ${used}, the firmware does not send it`);
 console.log(`firmware_host_test: all three firmwares ran on this PC; ${frameLines.length} sniffer lines parse (${ours.W + ours.B + ours.Z} from the signal source), STATUS replies hold every field the page reads`);

@@ -72,6 +72,7 @@ build whose stamped revision is not the pinned commit or is marked dirty.
 
 | Date | Image | What |
 |---|---|---|
+| 2026-12-27 | tone | After a flashed board answered nothing: the console now starts before the RF test set-up (which runs in its own task and is reported by `STATUS?`), ESP-IDF's console is on the USB port so a crash prints its panic text, and settings in a new `xwcfg` partition let it start by itself at power-up and repeat (`AUTOSTART`, `REPEAT`, `SAVE`, `DEFAULTS`). Protocol 2. |
 | 2026-12-22 | sigsrc, tone, sniffer | Serial output: transmit buffer raised to 4096 bytes and lines written in pieces of 256, after a board showed that replies over 256 bytes were dropped whole. |
 | 2026-12-22 | sdr-xw | Patch revised after its first run on three chips: the gain index is taken from bits 20..26; bit 27, a flag the chips set while a signal arrives, is counted separately (`XW2` line). |
 | 2026-12-22 | all but tone | ESP32-C6 added to the chips each image is built for. |

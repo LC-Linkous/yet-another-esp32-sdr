@@ -246,6 +246,14 @@ gain in the middle of its range.
 5. *Start Wi‑Fi packets*, channel 6, 54 Mbit/s, receiver on Wi-Fi channel 6
    at 20 MS/s or more with the OFDM constellation view: a 64-QAM grid?
 6. Repeat item 2 with the tone on the C3 and the S3 if there is time.
+7. Standalone: with a carrier on, set *repeat after* to 5 s, tick *start by
+   itself at power-up*, *Save to the board*, disconnect, and move the board
+   to a USB power supply. The line should be on the receiver for the hold
+   time, gone for 5 s, and back.
+
+Before item 2, run *Check a board* on the freshly flashed tone: it should
+say "Radio set up for test signals … ms after power-up". If it says the
+set-up has not finished, or shows crash text, stop and send the report.
 
 | Check | Pass |
 |---|---|

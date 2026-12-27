@@ -1,5 +1,7 @@
-# espsdr-web test tone: nothing of its own is stored in flash.
+# espsdr-web test tone. xwcfg holds the 24-byte settings block (see main.c);
+# the Firmware page writes it when flashing, SAVE rewrites it.
 # Name,   Type, SubType, Offset,   Size
-nvs,      data, nvs,     0x9000,   0x6000,
+nvs,      data, nvs,     0x9000,   0x5000,
+xwcfg,    0x40, 0x00,    0xe000,   0x1000,
 phy_init, data, phy,     0xf000,   0x1000,
 factory,  app,  factory, 0x10000,  0x1E0000,

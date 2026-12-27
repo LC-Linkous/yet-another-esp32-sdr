@@ -87,11 +87,43 @@ assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 's
   assert.ok(!b.asked.includes('BLE') && !b.asked.includes('OFF'), 'a sniffer already listening is left alone'); assert.match(text(v), /already listening \(z154 channel 15\).*300 heard, 2 dropped/);
 }
 
-// ---- test tone: never told to transmit ----
+// ---- test tone: never told to transmit; radio state and power-up settings read; the first build told apart ----
 {
-  const b = board({ SYNC: echo, INFO: 'XWTONE 1 esp32s3', CAPS: 'CAPS TONE_WIFI', 'VERSION?': 'VERSION {"image":"tone","revision":"r"}', 'STATUS?': 'STATUS {"output":"off","channel":0,"mhz":0,"atten_qdb":0,"rate":"","hold_s":60,"left_s":0,"starts":0,"auto_stops":0}' });
-  const v = judge(await runDiagnostics(b, quick), published);
-  assert.ok(!b.asked.some(c => /^(TONE|PKT)/.test(c))); assert.match(text(v), /Nothing on the air/);
+  const TONE = o => 'STATUS ' + JSON.stringify({ rf: 'ready', rf_ms: 412, output: 'off', channel: 0, mhz: 0, atten_qdb: 0, rate: '', hold_s: 60, left_s: 0, repeat_s: 0, back_in_s: 0, autostart: false,
+    saved: { output: 'off', mhz: 0, atten_qdb: 0, rate: '' }, settings: 'defaults', uptime_ms: 5000, starts: 0, auto_stops: 0, ...o });
+  const base = { SYNC: echo, INFO: 'XWTONE 2 esp32s3', CAPS: 'CAPS TONE_WIFI', 'VERSION?': 'VERSION {"image":"tone","revision":"r"}' };
+  let b = board({ ...base, 'STATUS?': TONE() }), v = judge(await runDiagnostics(b, quick), published);
+  assert.ok(!b.asked.some(c => /^(TONE|PKT|AUTOSTART|SAVE|HOLD|REPEAT)/.test(c))); assert.match(text(v), /Radio set up for test signals 412 ms after power-up/); assert.match(text(v), /Nothing on the air/); assert.match(text(v), /Silent at power-up until told/);
+  assert.ok(!levels(v).includes('fail') && !levels(v).includes('warn'));
+  // the radio set-up that never finishes: the console still answers, and that is said
+  b = board({ ...base, 'STATUS?': [TONE({ rf: 'starting', rf_ms: -1, uptime_ms: 4000 }), TONE({ rf: 'starting', rf_ms: -1, uptime_ms: 7000 })] }); v = judge(await runDiagnostics(b, quick), published);
+  assert.equal(b.asked.filter(c => c === 'STATUS?').length, 2, 'it looks a second time before saying so'); assert.match(text(v), /radio set-up has not finished 7 s after power-up/); assert.ok(levels(v).includes('fail'));
+  // set to run by itself, and on the air right now
+  v = judge(await runDiagnostics(board({ ...base, 'STATUS?': TONE({ output: 'tone-ble', mhz: 2450, atten_qdb: 80, left_s: 12, hold_s: 20, repeat_s: 10, autostart: true, saved: { output: 'tone-ble', mhz: 2450, atten_qdb: 80, rate: '' } }) }), quick), published);
+  assert.match(text(v), /transmitting now: tone-ble on 2450 MHz, 12 s left before it stops itself, then back after 10 s/); assert.match(text(v), /Set to run by itself: at power-up it starts tone-ble on 2450 MHz, on for 20 s, off for 10 s, and again/);
+  // the build of 22 December
+  v = judge(await runDiagnostics(board({ ...base, INFO: 'XWTONE 1 esp32c3', 'STATUS?': 'STATUS {"output":"off","channel":0,"mhz":0,"atten_qdb":0,"rate":"","hold_s":60,"left_s":0,"starts":0,"auto_stops":0}' }), quick), published);
+  assert.match(text(v), /first build of the test tone \(protocol 1\)/);
+}
+
+// ---- a board that is still restarting when the port opens: found on a later try, not called silent ----
+{
+  let n = 0; const b = board({ SYNC: c => (++n < 4 ? null : c), INFO: 'XWSNF 1 esp32c6', CAPS: 'CAPS BLE', 'VERSION?': 'VERSION {}', 'STATUS?': 'STATUS {"mode":"wifi","channel":6,"seen":3,"dropped":0,"err":0}' });
+  const run = await runDiagnostics(b, quick), v = judge(run, published);
+  assert.equal(b.asked.filter(c => c.startsWith('SYNC ')).length, 4); assert.equal(v.image, 'sniffer'); assert.ok(!text(v).includes('did not echo SYNC'));
+  assert.equal(run.steps.filter(s => s.cmd.startsWith('SYNC ') && s.reply == null).length, 3);
+  // the report of 27 December: nothing at all, now asked for longer and with the test tone's old behaviour named
+  const dead = board({}), silent = await runDiagnostics(dead, quick);
+  assert.equal(dead.asked.filter(c => c.startsWith('SYNC ')).length, 5); assert.equal(silent.identity.kind, 'silent');
+  assert.match(text(judge(silent, published)), /If you have just flashed the test tone: its build before 27 December 2026/);
+  assert.equal(levels(judge(silent, published)).filter(l => l === 'fail').length, 1, 'one finding, not one per unanswered question');
+}
+
+// ---- crash text on the port ----
+{
+  const stray = ['ESP-ROM:esp32c3-api1-20210207', "Guru Meditation Error: Core  0 panic'ed (Load access fault). Exception was unhandled.", 'Rebooting...', 'ESP-ROM:esp32c3-api1-20210207', 'rst:0xc (RTC_SW_CPU_RST),boot:0x8 (SPI_FAST_FLASH_BOOT)'];
+  const v = judge(await runDiagnostics(board({}), { ...quick, stray }), published);
+  assert.match(text(v), /The firmware is crashing and restarting over and over: "Guru Meditation Error: Core  0 panic'ed \(Load access fault\)/);
 }
 
 // ---- nothing sensible on the port ----

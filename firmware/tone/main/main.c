@@ -12,9 +12,16 @@
 // this image runs no Wi-Fi or Bluetooth stack and is separate from the signal
 // source. Nothing here comes from ESP-SDR; see firmware/PROVENANCE.md.
 //
-// A carrier is a rude thing to leave on. It never starts by itself, it stops
-// by itself after HOLD seconds (60 unless changed, 600 at most), and it stops
-// at any reset. Serial protocol: handle_line() and firmware/tone/README.md.
+// A carrier is a rude thing to leave on. Out of the box it never starts by
+// itself and every output stops after HOLD seconds (60 unless changed, 600 at
+// most). It can be told to run from a power supply alone: AUTOSTART ON with a
+// saved output starts it at power-up, and REPEAT brings it back after each
+// stop, so it is on for HOLD seconds, off for REPEAT seconds, and so on. That
+// is a deliberate setting, stored with SAVE or written by the Firmware page.
+//
+// The console answers before the radio is ready: the RF test library is set
+// up by its own task, and STATUS? says how far it got. Serial protocol:
+// handle_line() and firmware/tone/README.md.
 #include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -26,6 +33,7 @@
 #include "driver/usb_serial_jtag.h"
 #include "esp_idf_version.h"
 #include "esp_log.h"
+#include "esp_partition.h"
 #include "esp_phy_cert_test.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -36,17 +44,27 @@
 #ifndef XW_BUILD_REV
 #define XW_BUILD_REV "unknown"
 #endif
-#define XW_TONE_VERSION 1
+#define XW_TONE_VERSION 2
 #define HOLD_MAX_S 600
+#define REPEAT_MAX_S 3600
 
 typedef enum { OUT_OFF, OUT_TONE_WIFI, OUT_TONE_BLE, OUT_PKT_WIFI, OUT_PKT_BLE } output_t;
+static const char *const OUT_NAMES[] = { "off", "tone-wifi", "tone-ble", "pkt-wifi", "pkt-ble" };
+// Everything that describes one output: what a command starts, what SAVE stores, what power-up brings back.
+typedef struct { uint8_t kind, channel, atten_qdb, rate; uint16_t len, gap_us; } what_t;
+
+typedef enum { RF_STARTING, RF_READY } rf_t;
+static volatile rf_t rf = RF_STARTING;
+static int64_t rf_ready_us;                // when the RF test library finished setting up
 static output_t output = OUT_OFF;
-static unsigned channel;                  // Wi-Fi channel 1..14 or BLE RF channel 0..39
-static unsigned atten_qdb;                // attenuation below full power, in quarter dB
-static unsigned hold_s = 60;              // a carrier or packet run stops by itself after this long
-static int64_t stop_at_us;                // when the current output stops by itself
+static what_t now;                         // what is on the air, or was last
+static what_t saved;                       // what power-up starts (kind OUT_OFF: nothing)
+static bool autostart;                     // start `saved` at power-up
+static unsigned hold_s = 60;               // an output stops by itself after this long
+static unsigned repeat_s;                  // and comes back this long after stopping (0: stays off)
+static int64_t stop_at_us, again_at_us;    // when the output stops; when it comes back (0: it does not)
 static uint32_t starts, auto_stops;
-static const char *rate_text = "";
+static const char *settings_from = "defaults";
 
 // The driver queues each write as one item in a ring buffer and refuses, whole, an item larger than the buffer
 // (ESP-IDF's default buffer is 256 bytes). So: a buffer big enough for any line here, and lines written in pieces.
@@ -62,7 +80,7 @@ static void serial_write(const char *data, int n)
 }
 static void say(const char *fmt, ...)
 {
-    char line[400];
+    char line[500];
     va_list ap; va_start(ap, fmt);
     int n = vsnprintf(line, sizeof line - 1, fmt, ap);
     va_end(ap);
@@ -72,27 +90,7 @@ static void say(const char *fmt, ...)
     serial_write(line, n);
 }
 
-// Centre frequency of what is (or was last) being sent.
-static unsigned mhz_of(output_t o, unsigned ch)
-{
-    if (o == OUT_TONE_BLE || o == OUT_PKT_BLE) return 2402 + 2 * ch;
-    return ch == 14 ? 2484 : 2407 + 5 * ch;
-}
-
-static void output_stop(void)
-{
-    if (output == OUT_TONE_WIFI) esp_phy_wifi_tx_tone(0, channel, atten_qdb);
-    else if (output == OUT_TONE_BLE) esp_phy_bt_tx_tone(0, channel, atten_qdb);
-    else if (output == OUT_PKT_WIFI || output == OUT_PKT_BLE) esp_phy_test_start_stop(0);
-    output = OUT_OFF;
-}
-static void started(output_t o, unsigned ch, unsigned atten)
-{
-    output = o; channel = ch; atten_qdb = atten; starts++;
-    stop_at_us = esp_timer_get_time() + (int64_t)hold_s * 1000000;
-}
-
-// Wi-Fi rates by the name a person would type.
+// Wi-Fi rates by the name a person would type. The index is what the settings store: add at the end only.
 static const struct { const char *name; esp_phy_wifi_rate_t rate; } RATES[] = {
     { "1", PHY_RATE_1M }, { "2", PHY_RATE_2M }, { "5.5", PHY_RATE_5M5 }, { "11", PHY_RATE_11M },
     { "6", PHY_RATE_6M }, { "9", PHY_RATE_9M }, { "12", PHY_RATE_12M }, { "18", PHY_RATE_18M },
@@ -100,14 +98,88 @@ static const struct { const char *name; esp_phy_wifi_rate_t rate; } RATES[] = {
     { "MCS0", PHY_RATE_MCS0 }, { "MCS1", PHY_RATE_MCS1 }, { "MCS2", PHY_RATE_MCS2 }, { "MCS3", PHY_RATE_MCS3 },
     { "MCS4", PHY_RATE_MCS4 }, { "MCS5", PHY_RATE_MCS5 }, { "MCS6", PHY_RATE_MCS6 }, { "MCS7", PHY_RATE_MCS7 },
 };
+#define N_RATES ((unsigned)(sizeof RATES / sizeof RATES[0]))
 
+static unsigned mhz_of(const what_t *w)
+{
+    if (w->kind == OUT_TONE_BLE || w->kind == OUT_PKT_BLE) return 2402 + 2 * w->channel;
+    return w->channel == 14 ? 2484 : 2407 + 5 * w->channel;
+}
+// Is this something the radio can be asked for? The same rule for commands, saved settings and settings from flash.
+static bool what_ok(const what_t *w)
+{
+    const bool wifi = w->kind == OUT_TONE_WIFI || w->kind == OUT_PKT_WIFI, ble = w->kind == OUT_TONE_BLE || w->kind == OUT_PKT_BLE;
+    if (!wifi && !ble) return false;
+    if (wifi ? (w->channel < 1 || w->channel > 14) : w->channel > 39) return false;
+    if (w->atten_qdb > 160) return false;
+    if (w->kind == OUT_PKT_WIFI && (w->rate >= N_RATES || w->len < 24 || w->len > 1500)) return false;
+    return true;
+}
+
+// ---- settings: 24 bytes in the xwcfg partition. The Firmware page writes the same bytes (web/js/ui/tonepanel.js). ----
+//   0..3 "XWT1" | 4 flags (bit 0: start at power-up) | 5 kind | 6 channel | 7 attenuation, quarter dB | 8 rate index
+//   9 zero | 10..11 hold s | 12..13 repeat s | 14..15 packet bytes | 16..17 packet gap us | 18..19 zero | 20..23 CRC-32 of 0..19
+#define CFG_LEN 24
+static uint32_t crc32_of(const uint8_t *p, size_t n)
+{
+    uint32_t c = 0xffffffffu;
+    while (n--) { c ^= *p++; for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xedb88320u & (0u - (c & 1u))); }
+    return ~c;
+}
+static void cfg_encode(uint8_t b[CFG_LEN])
+{
+    memset(b, 0, CFG_LEN);
+    memcpy(b, "XWT1", 4);
+    b[4] = autostart ? 1 : 0; b[5] = saved.kind; b[6] = saved.channel; b[7] = saved.atten_qdb; b[8] = saved.rate;
+    b[10] = (uint8_t)hold_s; b[11] = (uint8_t)(hold_s >> 8); b[12] = (uint8_t)repeat_s; b[13] = (uint8_t)(repeat_s >> 8);
+    b[14] = (uint8_t)saved.len; b[15] = (uint8_t)(saved.len >> 8); b[16] = (uint8_t)saved.gap_us; b[17] = (uint8_t)(saved.gap_us >> 8);
+    const uint32_t c = crc32_of(b, 20);
+    b[20] = (uint8_t)c; b[21] = (uint8_t)(c >> 8); b[22] = (uint8_t)(c >> 16); b[23] = (uint8_t)(c >> 24);
+}
+// Returns false, changing nothing, for bytes that are not a valid block (blank flash, damage, nonsense values).
+static bool cfg_decode(const uint8_t b[CFG_LEN])
+{
+    if (memcmp(b, "XWT1", 4)) return false;
+    const uint32_t c = crc32_of(b, 20);
+    if (b[20] != (uint8_t)c || b[21] != (uint8_t)(c >> 8) || b[22] != (uint8_t)(c >> 16) || b[23] != (uint8_t)(c >> 24)) return false;
+    const what_t w = { .kind = b[5], .channel = b[6], .atten_qdb = b[7], .rate = b[8], .len = (uint16_t)(b[14] | (b[15] << 8)), .gap_us = (uint16_t)(b[16] | (b[17] << 8)) };
+    const unsigned hold = b[10] | (b[11] << 8), repeat = b[12] | (b[13] << 8);
+    if (hold < 1 || hold > HOLD_MAX_S || repeat > REPEAT_MAX_S) return false;
+    if (w.kind != OUT_OFF && !what_ok(&w)) return false;
+    saved = w; hold_s = hold; repeat_s = repeat;
+    autostart = (b[4] & 1) && w.kind != OUT_OFF;
+    return true;
+}
+static const esp_partition_t *cfg_part(void) { return esp_partition_find_first((esp_partition_type_t)0x40, ESP_PARTITION_SUBTYPE_ANY, "xwcfg"); }
+static void cfg_load(void)
+{
+    uint8_t b[CFG_LEN];
+    const esp_partition_t *p = cfg_part();
+    if (p && esp_partition_read(p, 0, b, CFG_LEN) == ESP_OK && cfg_decode(b)) settings_from = "stored";
+}
+static bool cfg_save(void)
+{
+    uint8_t b[CFG_LEN];
+    const esp_partition_t *p = cfg_part();
+    cfg_encode(b);
+    return p && esp_partition_erase_range(p, 0, p->size) == ESP_OK && esp_partition_write(p, 0, b, CFG_LEN) == ESP_OK;
+}
+
+// ---- the radio ----
+static void output_stop(void)
+{
+    if (output == OUT_TONE_WIFI) esp_phy_wifi_tx_tone(0, now.channel, now.atten_qdb);
+    else if (output == OUT_TONE_BLE) esp_phy_bt_tx_tone(0, now.channel, now.atten_qdb);
+    else if (output == OUT_PKT_WIFI || output == OUT_PKT_BLE) esp_phy_test_start_stop(0);
+    output = OUT_OFF;
+}
 // The packet functions do not return while they send, so each run gets its own task (as in ESP-IDF's example).
-static struct { unsigned ch, atten, len, gap_us; esp_phy_wifi_rate_t rate; } pkt;
+static what_t pkt;
 static void wifi_pkt_task(void *arg)
 {
     (void)arg;
     esp_phy_test_start_stop(3);
-    esp_phy_wifi_tx(pkt.ch, pkt.rate, (int8_t)pkt.atten, pkt.len, pkt.gap_us, 0);
+    esp_phy_wifi_tx(pkt.channel, RATES[pkt.rate].rate, (int8_t)pkt.atten_qdb, pkt.len, pkt.gap_us, 0);
     vTaskDelete(NULL);
 }
 static void ble_pkt_task(void *arg)
@@ -115,8 +187,20 @@ static void ble_pkt_task(void *arg)
     (void)arg;
     esp_phy_test_start_stop(3);
     // power level 8 is about 0 dBm; 37 bytes of PRBS9, the usual test sync word, 1 Mbit/s, until stopped
-    esp_phy_ble_tx(8, pkt.ch, 37, PHY_BLE_TYPE_prbs9, 0x71764129, PHY_BLE_RATE_1M, 0);
+    esp_phy_ble_tx(8, pkt.channel, 37, PHY_BLE_TYPE_prbs9, 0x71764129, PHY_BLE_RATE_1M, 0);
     vTaskDelete(NULL);
+}
+// Start an output that what_ok() accepted. One output at a time: whatever was on stops first.
+static void output_start(const what_t *w)
+{
+    output_stop();
+    now = *w;
+    if (w->kind == OUT_TONE_WIFI) esp_phy_wifi_tx_tone(1, w->channel, w->atten_qdb);
+    else if (w->kind == OUT_TONE_BLE) esp_phy_bt_tx_tone(1, w->channel, w->atten_qdb);
+    else { pkt = *w; xTaskCreate(w->kind == OUT_PKT_WIFI ? wifi_pkt_task : ble_pkt_task, "xw_pkt", 10240, NULL, 4, NULL); }
+    output = (output_t)w->kind; starts++;
+    stop_at_us = esp_timer_get_time() + (int64_t)hold_s * 1000000;
+    again_at_us = 0;
 }
 
 // Up to four unsigned numbers after the words of a command; returns how many were read, -1 for a bad one.
@@ -125,7 +209,7 @@ static int numbers(char *s, unsigned *out, int max)
     int n = 0;
     for (char *tok = strtok(s, " "); tok; tok = strtok(NULL, " ")) {
         char *end; unsigned long v = strtoul(tok, &end, 10);
-        if (*end || end == tok || n == max) return -1;
+        if (*end || end == tok || n == max || tok[0] == '-') return -1;
         out[n++] = (unsigned)v;
     }
     return n;
@@ -137,16 +221,19 @@ static void handle_line(char *line)
     if (arg) *arg++ = 0; else arg = line + strlen(line);
     if (!strcmp(line, "SYNC")) { say("SYNC %s", arg); return; }             // the resync ESP-SDR clients send on connecting: echo it
     if (!strcmp(line, "INFO")) { say("XWTONE %d %s", XW_TONE_VERSION, CONFIG_IDF_TARGET); return; }
-    if (!strcmp(line, "CAPS")) { say("CAPS TONE_WIFI TONE_BLE PKT_WIFI PKT_BLE HOLD"); return; }
+    if (!strcmp(line, "CAPS")) { say("CAPS TONE_WIFI TONE_BLE PKT_WIFI PKT_BLE HOLD REPEAT AUTOSTART SAVE"); return; }
     if (!strcmp(line, "VERSION?")) { say("VERSION {\"image\":\"tone\",\"proto\":%d,\"target\":\"%s\",\"revision\":\"%s\",\"idf\":\"%s\"}", XW_TONE_VERSION, CONFIG_IDF_TARGET, XW_BUILD_REV, esp_get_idf_version()); return; }
     if (!strcmp(line, "STATUS?")) {
-        static const char *names[] = { "off", "tone-wifi", "tone-ble", "pkt-wifi", "pkt-ble" };
-        const int64_t left = output == OUT_OFF ? 0 : (stop_at_us - esp_timer_get_time()) / 1000000;
-        say("STATUS {\"output\":\"%s\",\"channel\":%u,\"mhz\":%u,\"atten_qdb\":%u,\"rate\":\"%s\",\"hold_s\":%u,\"left_s\":%d,\"starts\":%" PRIu32 ",\"auto_stops\":%" PRIu32 "}",
-            names[output], channel, output == OUT_OFF ? 0 : mhz_of(output, channel), atten_qdb, output == OUT_PKT_WIFI ? rate_text : "", hold_s, (int)(left < 0 ? 0 : left), starts, auto_stops);
+        const int64_t t = esp_timer_get_time();
+        const int64_t left = output == OUT_OFF ? 0 : (stop_at_us - t) / 1000000, back = output == OUT_OFF && again_at_us ? (again_at_us - t) / 1000000 + 1 : 0;
+        say("STATUS {\"rf\":\"%s\",\"rf_ms\":%d,\"output\":\"%s\",\"channel\":%u,\"mhz\":%u,\"atten_qdb\":%u,\"rate\":\"%s\",\"hold_s\":%u,\"left_s\":%d,\"repeat_s\":%u,\"back_in_s\":%d,"
+            "\"autostart\":%s,\"saved\":{\"output\":\"%s\",\"mhz\":%u,\"atten_qdb\":%u,\"rate\":\"%s\"},\"settings\":\"%s\",\"uptime_ms\":%" PRId64 ",\"starts\":%" PRIu32 ",\"auto_stops\":%" PRIu32 "}",
+            rf == RF_READY ? "ready" : "starting", rf == RF_READY ? (int)(rf_ready_us / 1000) : -1,
+            OUT_NAMES[output], now.channel, output == OUT_OFF ? 0 : mhz_of(&now), now.atten_qdb, output == OUT_PKT_WIFI ? RATES[now.rate].name : "", hold_s, (int)(left < 0 ? 0 : left), repeat_s, (int)(back < 0 ? 0 : back),
+            autostart ? "true" : "false", OUT_NAMES[saved.kind], saved.kind == OUT_OFF ? 0 : mhz_of(&saved), saved.atten_qdb, saved.kind == OUT_PKT_WIFI ? RATES[saved.rate].name : "", settings_from, t / 1000, starts, auto_stops);
         return;
     }
-    if (!strcmp(line, "OFF")) { output_stop(); say("OK OFF"); return; }
+    if (!strcmp(line, "OFF")) { output_stop(); again_at_us = 0; say("OK OFF"); return; }      // also cancels a repeat that was waiting
     if (!strcmp(line, "HOLD")) {
         unsigned v[1];
         if (numbers(arg, v, 1) != 1 || v[0] < 1 || v[0] > HOLD_MAX_S) { say("ERR HOLD 1..%d", HOLD_MAX_S); return; }
@@ -154,11 +241,35 @@ static void handle_line(char *line)
         if (output != OUT_OFF) stop_at_us = esp_timer_get_time() + (int64_t)hold_s * 1000000;
         say("OK HOLD %u", hold_s); return;
     }
+    if (!strcmp(line, "REPEAT")) {
+        unsigned v[1];
+        if (numbers(arg, v, 1) != 1 || v[0] > REPEAT_MAX_S) { say("ERR REPEAT 0..%d", REPEAT_MAX_S); return; }
+        repeat_s = v[0]; if (!repeat_s) again_at_us = 0;
+        say("OK REPEAT %u", repeat_s); return;
+    }
+    if (!strcmp(line, "AUTOSTART")) {
+        if (strcmp(arg, "ON") && strcmp(arg, "OFF")) { say("ERR AUTOSTART ON|OFF"); return; }
+        if (arg[1] == 'N' && now.kind == OUT_OFF && saved.kind == OUT_OFF) { say("ERR AUTOSTART start an output first: that is what power-up will repeat"); return; }
+        autostart = arg[1] == 'N';
+        say("OK AUTOSTART %s", arg); return;
+    }
+    if (!strcmp(line, "SAVE")) {
+        // what power-up will do: the output now on the air (or the last one), with the hold and repeat times
+        if (now.kind != OUT_OFF) saved = now;
+        if (saved.kind == OUT_OFF) autostart = false;
+        if (!cfg_save()) { say("ERR SAVE flash"); return; }
+        settings_from = "stored";
+        say("OK SAVE %s", autostart ? "starts at power-up" : "stays off at power-up"); return;
+    }
+    if (!strcmp(line, "DEFAULTS")) {
+        output_stop(); again_at_us = 0; autostart = false; saved = (what_t){ 0 }; now = (what_t){ 0 }; hold_s = 60; repeat_s = 0;
+        say(cfg_save() ? "OK DEFAULTS" : "ERR DEFAULTS flash"); settings_from = "defaults"; return;
+    }
     if (!strcmp(line, "RESET")) { output_stop(); say("OK RESET"); vTaskDelay(pdMS_TO_TICKS(50)); esp_restart(); }
 
-    // TONE WIFI <channel 1..14> [attenuation, quarter dB]      a carrier at the channel's centre: 2412 + 5 (ch - 1) MHz
-    // TONE BLE <channel 0..39> [attenuation]                    a carrier at 2402 + 2 ch MHz
-    // TONE MHZ <even MHz 2402..2480> [attenuation]              the same, by frequency
+    // TONE MHZ <even MHz 2402..2480> [attenuation, quarter dB]  a carrier at that frequency
+    // TONE BLE <channel 0..39> [attenuation]                    the same, by BLE RF channel: 2402 + 2 ch MHz
+    // TONE WIFI <channel 1..14> [attenuation]                   a carrier at the Wi-Fi channel's centre
     // PKT WIFI <channel> <rate> [attenuation] [bytes] [gap us]  Wi-Fi test packets without pause: rate 1 2 5.5 11 6 .. 54 MCS0 .. MCS7
     // PKT BLE <channel 0..39>                                   BLE test packets (PRBS9, 37 bytes) at about 0 dBm
     const bool tone = !strcmp(line, "TONE"), packets = !strcmp(line, "PKT");
@@ -167,8 +278,7 @@ static void handle_line(char *line)
         if (rest) *rest++ = 0; else rest = arg + strlen(arg);
         const bool wifi = !strcmp(arg, "WIFI"), ble = !strcmp(arg, "BLE"), by_mhz = tone && !strcmp(arg, "MHZ");
         if (!wifi && !ble && !by_mhz) { say("ERR %s WIFI|BLE%s", line, tone ? "|MHZ" : ""); return; }
-        esp_phy_wifi_rate_t rate = PHY_RATE_1M;
-        const char *name = "";
+        what_t w = { .kind = (uint8_t)(tone ? (wifi ? OUT_TONE_WIFI : OUT_TONE_BLE) : (wifi ? OUT_PKT_WIFI : OUT_PKT_BLE)), .len = 100, .gap_us = 1000 };
         if (packets && wifi) {
             // the channel comes first, then the rate's name, then numbers again
             char *r = strchr(rest, ' ');
@@ -177,50 +287,58 @@ static void handle_line(char *line)
             char *after = strchr(r, ' ');
             if (after) *after++ = 0;
             int found = -1;
-            for (unsigned i = 0; i < sizeof RATES / sizeof RATES[0]; i++) if (!strcmp(r, RATES[i].name)) found = (int)i;
+            for (unsigned i = 0; i < N_RATES; i++) if (!strcmp(r, RATES[i].name)) found = (int)i;
             if (found < 0) { say("ERR PKT rate"); return; }
-            rate = RATES[found].rate; name = RATES[found].name;
-            // put channel and the remaining numbers back into one list
-            static char joined[80];
+            w.rate = (uint8_t)found;
+            static char joined[80];                                // channel and the remaining numbers as one list again
             snprintf(joined, sizeof joined, "%s %s", rest, after ? after : "");
             rest = joined;
         }
         unsigned v[4] = { 0, 0, 0, 0 };
         const int n = numbers(rest, v, packets && wifi ? 4 : packets ? 1 : 2);
         if (n < 1) { say("ERR %s args", line); return; }
-        unsigned ch = v[0];
-        if (by_mhz) { if (ch < 2402 || ch > 2480 || (ch & 1)) { say("ERR TONE MHZ even 2402..2480"); return; } ch = (ch - 2402) / 2; }
-        else if (wifi ? (ch < 1 || ch > 14) : ch > 39) { say("ERR %s channel", line); return; }
-        const unsigned atten = n > 1 ? v[1] : 0;
-        if (atten > 160) { say("ERR %s attenuation 0..160 (quarter dB)", line); return; }
-        output_stop();                                             // one output at a time
-        if (tone && wifi) { esp_phy_wifi_tx_tone(1, ch, atten); started(OUT_TONE_WIFI, ch, atten); }
-        else if (tone) { esp_phy_bt_tx_tone(1, ch, atten); started(OUT_TONE_BLE, ch, atten); }
-        else if (wifi) {
-            pkt.ch = ch; pkt.rate = rate; pkt.atten = atten; pkt.len = n > 2 ? v[2] : 100; pkt.gap_us = n > 3 ? v[3] : 1000;
-            if (pkt.len < 24 || pkt.len > 1500) { say("ERR PKT bytes 24..1500"); return; }
-            rate_text = name;
-            xTaskCreate(wifi_pkt_task, "xw_pkt", 10240, NULL, 4, NULL);
-            started(OUT_PKT_WIFI, ch, atten);
-        } else {
-            pkt.ch = ch;
-            xTaskCreate(ble_pkt_task, "xw_pkt", 10240, NULL, 4, NULL);
-            started(OUT_PKT_BLE, ch, 0);
-        }
-        say("OK %s %u MHz, stops in %u s", tone ? "TONE" : "PKT", mhz_of(output, channel), hold_s);
+        if (by_mhz) { if (v[0] < 2402 || v[0] > 2480 || (v[0] & 1)) { say("ERR TONE MHZ even 2402..2480"); return; } v[0] = (v[0] - 2402) / 2; }
+        if (v[0] > 255 || v[1] > 255 || v[2] > 65535 || v[3] > 65535) { say("ERR %s args", line); return; }
+        w.channel = (uint8_t)v[0]; w.atten_qdb = (uint8_t)(n > 1 ? v[1] : 0);
+        if (n > 2) w.len = (uint16_t)v[2];
+        if (n > 3) w.gap_us = (uint16_t)v[3];
+        if (!what_ok(&w)) { say("ERR %s: channel %s, attenuation 0..160 (quarter dB)%s", line, wifi ? "1..14" : "0..39", packets && wifi ? ", bytes 24..1500" : ""); return; }
+        if (rf != RF_READY) { say("ERR %s: the radio is still starting, ask again in a moment (STATUS? shows rf)", line); return; }
+        output_start(&w);
+        say("OK %s %u MHz, stops in %u s%s", tone ? "TONE" : "PKT", mhz_of(&now), hold_s, repeat_s ? ", then repeats" : "");
         return;
     }
     say("ERR command");
 }
 
-// Stops an output that has been on for its hold time.
+// Stops an output that has been on for its hold time, and brings it back when REPEAT says so.
 static void watch_task(void *arg)
 {
     (void)arg;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(100));
-        if (output != OUT_OFF && esp_timer_get_time() >= stop_at_us) { output_stop(); auto_stops++; }
+        const int64_t t = esp_timer_get_time();
+        if (output != OUT_OFF && t >= stop_at_us) {
+            output_stop(); auto_stops++;
+            again_at_us = repeat_s ? t + (int64_t)repeat_s * 1000000 : 0;
+        } else if (output == OUT_OFF && again_at_us && t >= again_at_us) output_start(&now);
     }
+}
+
+// Sets the RF test library up (as ESP-IDF's examples/phy/cert_test does before anything else), then starts the
+// saved output if this board was told to run by itself. In its own task so the console answers meanwhile.
+static void rf_task(void *arg)
+{
+    (void)arg;
+#if SOC_WIFI_SUPPORTED
+    esp_wifi_power_domain_on();
+#endif
+    esp_phy_rftest_config(1);
+    esp_phy_rftest_init();
+    rf_ready_us = esp_timer_get_time();
+    rf = RF_READY;
+    if (autostart && saved.kind != OUT_OFF) output_start(&saved);
+    vTaskDelete(NULL);
 }
 
 static void console_task(void *arg)
@@ -245,13 +363,10 @@ void app_main(void)
     usb_serial_jtag_driver_install(&uc);
     esp_err_t e = nvs_flash_init();
     if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) { nvs_flash_erase(); nvs_flash_init(); }
-    // what the RF test library needs before any of its functions (ESP-IDF's examples/phy/cert_test does the same)
-#if SOC_WIFI_SUPPORTED
-    esp_wifi_power_domain_on();
-#endif
-    esp_phy_rftest_config(1);
-    esp_phy_rftest_init();
-    say("XWTONE %d %s", XW_TONE_VERSION, CONFIG_IDF_TARGET);   // silent on the air until told otherwise
-    xTaskCreate(watch_task, "xw_watch", 3072, NULL, 5, NULL);
+    cfg_load();
+    // the console first: whatever the radio set-up does, the board says what it is and answers STATUS?
+    say("XWTONE %d %s settings=%s%s", XW_TONE_VERSION, CONFIG_IDF_TARGET, settings_from, autostart ? " autostart" : "");
     xTaskCreate(console_task, "xw_console", 6144, NULL, 4, NULL);
+    xTaskCreate(watch_task, "xw_watch", 3072, NULL, 5, NULL);
+    xTaskCreate(rf_task, "xw_rf", 8192, NULL, 3, NULL);
 }

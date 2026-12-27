@@ -10,7 +10,7 @@
  * talks (through anything with ask(cmd, timeoutMs)), judge() only reads what
  * came back. The report holds commands, replies and counts: no addresses.
  */
-export const DIAG_FORMAT = 1;
+export const DIAG_FORMAT = 2;        // 2: SYNC is tried for several seconds; crash text is recognised; the test tone's radio state is read
 const IMAGES = { sdr: 'ESP-SDR receiver', sigsrc: 'Signal source', sniffer: 'Sniffer', tone: 'Test tone' };
 const chipOf = t => (t || '').replace(/^esp32/, 'ESP32-').replace(/-$/, '').toUpperCase();
 
@@ -43,8 +43,12 @@ export async function runDiagnostics(port, { onStep = () => {}, frames = () => 0
     const step = { cmd, ms: +(performance.now() - t0).toFixed(1), reply, bytes: reply == null ? 0 : reply.length, error };
     steps.push(step); onStep(step); return reply;
   };
-  const nonce = String(Date.now());
-  await ask('SYNC ' + nonce);
+  // Opening the port restarts many boards, and a restart takes a second or more: keep trying for a while before
+  // calling a board silent. (The first report of this tool gave up after three seconds on a board still starting.)
+  const nonce = String(Date.now()), t0 = performance.now();
+  let synced = null;
+  for (let n = 0; n < 5 && synced == null; n++) synced = await ask('SYNC ' + nonce);
+  const answeredAfterMs = synced == null ? null : Math.round(performance.now() - t0);
   const id = identify(await ask('INFO'));
   let caps = null;
   if (id.kind !== 'silent' && id.kind !== 'unknown') {
@@ -58,7 +62,9 @@ export async function runDiagnostics(port, { onStep = () => {}, frames = () => 0
   } else if (id.kind === 'sigsrc') {
     await ask('STATUS?'); await wait(2000); await ask('STATUS?');
   } else if (id.kind === 'tone') {
-    await ask('STATUS?');
+    // the radio set-up runs after the console starts: if it has not finished, look once more a little later
+    const st = json(await ask('STATUS?'), 'STATUS');
+    if (st && st.rf === 'starting') { await wait(3000); await ask('STATUS?'); }
   } else if (id.kind === 'sniffer') {
     const st = json(await ask('STATUS?'), 'STATUS');
     if (st && st.mode === 'off') {
@@ -67,7 +73,7 @@ export async function runDiagnostics(port, { onStep = () => {}, frames = () => 0
       if ((await ask('BLE', 4000) || '').startsWith('OK')) { await wait(3000); await ask('STATUS?'); extra.bleFrames = frames() - before; await ask('OFF'); }
     } else if (st) { const before = frames(); await wait(2000); await ask('STATUS?'); extra.framesWhileWatching = frames() - before; }
   }
-  return { format: DIAG_FORMAT, nonce, identity: id, caps, steps, extra, stray: stray.slice(0, 20) };
+  return { format: DIAG_FORMAT, nonce, answeredAfterMs, identity: id, caps, steps, extra, stray: stray.slice(0, 40) };
 }
 
 /**
@@ -78,7 +84,11 @@ export function judge(run, published = () => null) {
   const f = [], add = (level, text) => f.push({ level, text });
   const step = cmd => run.steps.find(s => s.cmd === cmd || s.cmd.startsWith(cmd + ' ')), all = cmd => run.steps.filter(s => s.cmd === cmd);
   const id = run.identity, image = imageIdOf(id, run.caps);
-  const sync = step('SYNC');
+  const sync = run.steps.filter(s => s.cmd.startsWith('SYNC ')).find(s => s.reply != null) || step('SYNC');
+  // Crash text can only appear on images that leave ESP-IDF's console on (the test tone does, for this purpose).
+  const crash = run.stray.find(l => /Guru Meditation|panic'ed|abort\(\) was called|Backtrace:|assert failed/i.test(l));
+  const restarts = run.stray.filter(l => /^ESP-ROM:|^rst:0x/.test(l)).length;
+  if (crash) add('fail', `The firmware is crashing${restarts > 1 ? ' and restarting over and over' : ''}: "${crash.trim().slice(0, 110)}". Download this report and send it; the serial log has the rest.`);
 
   // ---- is anything there? ----
   if (id.kind === 'silent') {
@@ -86,16 +96,17 @@ export function judge(run, published = () => null) {
     add('fail', sync?.reply ? 'The board echoed SYNC but did not answer INFO.' : 'The board did not answer at all.');
     add('info', run.stray.some(l => /waiting for download/i.test(l)) ? 'It printed "waiting for download": it is in the ROM bootloader, not running firmware. Unplug and replug it without holding BOOT, or flash an image.'
       : boot ? 'It printed boot text and then stayed silent: the firmware on it is not one of this project\'s images, or it is crashing at start. Flash an image with "erase the whole flash first" ticked.'
-      : 'Nothing was printed either. Check that no other tab or program holds the port, try another cable (some carry power only), then flash an image.');
+      : 'Nothing was printed either, in ' + Math.round(run.steps.reduce((a, s) => a + s.ms, 0) / 1000) + ' s of asking. Check that no other tab or program holds the port and try another cable (some carry power only). If you have just flashed the test tone: its build before 27 December 2026 set the radio up before starting its console, and a board where that step does not finish looks exactly like this. Flash the current build, which answers first and reports the radio separately.');
     return { image: null, findings: f };
   }
   if (id.kind === 'unknown') { add('fail', `The board answers, but INFO said "${id.said}", which is not ESP-SDR or one of this project's images.`); return { image: null, findings: f }; }
   add('ok', `${IMAGES[id.kind]}${image === 'sdr-xw' ? ', espsdr-web build' : image === 'sdr-stock' ? ', stock build' : ''} on an ${id.chip}, protocol ${id.protocol}.`);
   if (!sync?.reply) add('warn', 'It did not echo SYNC. The main tool resyncs with SYNC when it connects, so it could not connect to this board.');
   else if (sync.reply !== 'SYNC ' + run.nonce) add('warn', `SYNC came back changed ("${sync.reply.slice(0, 40)}"): old text was waiting on the port.`);
+  if (run.answeredAfterMs > 2000) add('info', `It first answered ${(run.answeredAfterMs / 1000).toFixed(1)} s after the port was opened: it was restarting (opening the port does that on many boards).`);
 
   // ---- every question answered? A reply that never comes is the classic sign of a line too long for the board's serial buffer ----
-  const unanswered = run.steps.filter(s => s.reply == null && !s.cmd.startsWith('SYNC'));
+  const unanswered = run.steps.filter(s => s.reply == null && !s.cmd.startsWith('SYNC ') && id.kind !== 'silent');
   for (const s of unanswered.filter((x, i) => unanswered.findIndex(y => y.cmd === x.cmd) === i)) add('fail', `No answer to ${s.cmd} within ${Math.round(s.ms)} ms${unanswered.filter(y => y.cmd === s.cmd).length > 1 ? ' (asked twice)' : ''}, though other commands were answered.` +
     (/STATUS\?|VERSION\?|LIMITS\?/.test(s.cmd) ? ' These replies are the long ones: builds of the signal source and test tone before 22 December 2026 dropped any reply over 256 bytes. Flash the current build.' : ''));
   const slow = run.steps.filter(s => s.reply != null && s.ms > 500);
@@ -160,10 +171,17 @@ export function judge(run, published = () => null) {
     }
   }
   if (id.kind === 'tone') {
-    const st = json(step('STATUS?')?.reply, 'STATUS');
-    if (st === undefined) add('fail', 'STATUS? answered, but not with readable JSON.');
-    else if (st) add(st.output === 'off' ? 'ok' : 'warn', st.output === 'off' ? `Nothing on the air (as it should be until asked). ${st.starts} outputs started since power-up, ${st.auto_stops} stopped by the timer.` : `It is transmitting now: ${st.output} on ${st.mhz} MHz, ${st.left_s} s left before it stops itself.`);
-    add('info', 'This check does not transmit. Use the Test tone panel to start a carrier.');
+    const sts = all('STATUS?').map(s => json(s.reply, 'STATUS')), st = sts[sts.length - 1];
+    if (sts.includes(undefined)) add('fail', 'STATUS? answered, but not with readable JSON.');
+    else if (st && !('rf' in st)) add('warn', 'This is the first build of the test tone (protocol 1): it cannot be set to start by itself and does not report its radio. Flash the current build.');
+    else if (st) {
+      if (st.rf === 'ready') add('ok', `Radio set up for test signals ${st.rf_ms} ms after power-up.`);
+      else add('fail', `The radio set-up has not finished ${Math.round(st.uptime_ms / 1000)} s after power-up (it normally takes well under a second). The console works, so the board can still be asked questions, but it cannot transmit. This is Espressif's RF test library not starting on this chip or build: send this report.`);
+      if (st.output === 'off') add(st.back_in_s ? 'info' : 'ok', st.back_in_s ? `Off for now; the output comes back in ${st.back_in_s} s (it repeats).` : `Nothing on the air. ${st.starts} outputs started since power-up, ${st.auto_stops} stopped by the timer.`);
+      else add('warn', `It is transmitting now: ${st.output} on ${st.mhz} MHz, ${st.left_s} s left before it stops itself${st.repeat_s ? `, then back after ${st.repeat_s} s` : ''}.`);
+      add('info', st.autostart ? `Set to run by itself: at power-up it starts ${st.saved.output} on ${st.saved.mhz} MHz, on for ${st.hold_s} s${st.repeat_s ? `, off for ${st.repeat_s} s, and again` : ', once'}.` : 'Silent at power-up until told (the default).');
+    }
+    add('info', 'This check does not start anything. Use the Test tone panel to start a carrier.');
   }
   return { image, findings: f };
 }
