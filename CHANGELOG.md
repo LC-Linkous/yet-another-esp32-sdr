@@ -2,6 +2,23 @@
 
 ## [Unreleased] — task-first layout
 
+### Track view: the followed device over time
+
+- A new view, *Track*, for any window. One point per packet from the
+  followed device, in lanes for level, frequency offset, I/Q error and the
+  gap since the previous packet.
+- Click a point, or step with the left and right arrows, to put that packet
+  in the Selection views and select its row; Esc or *Newest* returns to the
+  newest. The window looks back 60 s, 5 min, 30 min or over everything.
+- **Trail** on the I/Q scatter: the last 30 packets from the device stay
+  faintly behind the current one. Live mode is unchanged.
+- Offset and I/Q error are measured from each packet's own samples as it
+  arrives (for Wi-Fi OFDM, taken from the decoder). The guide says what each
+  number means and where it should not be trusted.
+- Tried on the 802.15.4 and BLE recordings in a browser. The measurements
+  are tested on made-up tones; they have not been compared with a
+  reference instrument.
+
 ### Follow one device
 
 - *Follow this device* in an opened packet row, or *Follow* on the Devices

@@ -10,8 +10,11 @@ import { cssVar, fit } from './dom.js';
 export class IqView {
   constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); }
 
-  /** @param marks optional interleaved points drawn as open circles under the dots: where an ideal constellation sits */
-  draw(iq, marks = null) {
+  /**
+   * @param marks optional interleaved points drawn as open circles under the dots: where an ideal constellation sits
+   * @param ghosts optional earlier sets of points (each interleaved), drawn faintly behind the dots: a trail
+   */
+  draw(iq, marks = null, ghosts = null) {
     const { canvas, ctx } = this;
     const { W, H } = fit(canvas, ctx);
     const cx = W / 2, cy = H / 2, s = Math.min(W, H) * 0.45;
@@ -22,6 +25,12 @@ export class IqView {
     ctx.strokeStyle = cssVar('--grid'); ctx.globalAlpha = 0.5;
     ctx.beginPath(); ctx.arc(cx, cy, s, 0, 2 * Math.PI); ctx.stroke(); ctx.globalAlpha = 1;
     if (marks) { ctx.strokeStyle = cssVar('--muted'); ctx.lineWidth = 1; for (let j = 0; j < marks.length; j += 2) { ctx.beginPath(); ctx.arc(cx + marks[j] * s, cy - marks[j + 1] * s, 5, 0, 2 * Math.PI); ctx.stroke(); } }
+    if (ghosts && ghosts.length) {
+      // older first and fainter: the trail fades with age
+      ctx.fillStyle = cssVar('--muted');
+      ghosts.forEach((g, k) => { ctx.globalAlpha = 0.08 + 0.22 * (k + 1) / ghosts.length; for (let j = 0; j + 1 < g.length; j += 2) ctx.fillRect(cx + g[j] * s, cy - g[j + 1] * s, 1.5, 1.5); });
+      ctx.globalAlpha = 1;
+    }
     // dots — subsample so we draw a few thousand, not 16k
     ctx.fillStyle = cssVar('--accent');
     const n = iq.length / 2, step = Math.max(1, Math.floor(n / 3000));

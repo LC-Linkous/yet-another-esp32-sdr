@@ -463,5 +463,5 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   /** The newest packet that passes the table filter and whose burst is still in memory, or null. */
   const latestMatching = () => latestWhere(p => matches(cellsFor(p), p));
 
-  return { push, refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, filterText: () => flt.mode === 'text' ? flt.source : '', hold, count: () => state.packets.length, t0: () => state.t0 };
+  return { push, refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, where: ok => state.packets.filter(ok), filterText: () => flt.mode === 'text' ? flt.source : '', hold, count: () => state.packets.length, t0: () => state.t0 };
 }

@@ -10,11 +10,9 @@ entries are when the item was agreed, not when it will be done.
 3. ~~Follow one device, with a switch for carrying over to a changed address.~~
    Done. The carry-over rule is in `web/js/ui/follow.js` and the guide. Not
    yet seen on a device that really changes its address.
-4. **Track view.** A new view type: time left to right, one mark per packet
-   of the followed device, lanes for level, frequency offset, I/Q error and
-   gap since the last packet. Click a mark to see that packet in the other
-   views; arrow keys step. The I/Q scatter keeps the last N packets faded
-   behind the current one. More lanes can come later.
+4. ~~Track view: the followed device over time, click or arrow keys to step,
+   and a trail on the I/Q scatter.~~ Done, with four lanes to start with
+   (level, offset, I/Q error, gap).
 5. **Smaller main-page changes.**
    - Windows can be minimised when not in use.
    - A health readout in the top strip (the board health monitor), opening

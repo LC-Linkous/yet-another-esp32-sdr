@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.26.0">
+<link rel="stylesheet" href="css/style.css?v=1.27.0">
 </head>
 <body>
 <div class="wrap">
@@ -270,6 +270,7 @@
   <div class="viewblock" data-view="iq" data-label="I/Q scatter">
     <div class="viewtools">
       <label class="inline" title="Live: every sample of each capture, across the whole span. Selection: only the samples of the selected packet, on its own channel, while it was on the air. Per subcarrier: for a Wi‑Fi OFDM frame, its data subcarriers after equalising, where BPSK, QPSK and QAM show as separate points.">Shows <select id="iqMode"><option value="raw" selected>Live</option><option value="packet">Selection</option><option value="ofdm">Selection, per subcarrier (Wi‑Fi OFDM)</option></select></label>
+      <label class="inline" title="While a device is followed and this view is on Selection: the last 30 packets from it stay faintly behind the current one, so drift and spread show."><input type="checkbox" id="iqTrail" checked> Trail</label>
       <button id="iqExport" class="small" title="Download the selected packet's samples at every stage: as captured, after channel filtering, and for OFDM the raw FFT bins, the channel estimate and the equalised subcarriers. Nothing is normalised; scale factors are listed, not applied.">Export packet data</button>
     </div>
     <canvas id="iq" width="300" height="300"></canvas>
@@ -285,6 +286,16 @@
   <div class="viewblock" data-view="heard" data-label="When heard">
     <canvas id="heardView" title="A tick for each decoded packet of each traced device, and how long ago it was last heard"></canvas>
     <div class="spechint" id="heardreadout"></div>
+  </div>
+  <div class="viewblock" data-view="track" data-label="Track">
+    <div class="viewtools">
+      <label class="inline" title="How far back the track looks">Last <select id="trackWindow"><option value="60">60 s</option><option value="300" selected>5 min</option><option value="1800">30 min</option><option value="0">everything</option></select></label>
+      <button id="trackPrev" class="small" title="The packet before the selected one (left arrow, with the track focused)">← earlier</button>
+      <button id="trackNext" class="small" title="The packet after the selected one (right arrow)">later →</button>
+      <button id="trackNewest" class="small" title="Stop staying on one packet: the Selection views follow the newest again (Esc)">Newest</button>
+    </div>
+    <canvas id="trackView" tabindex="0" role="img" aria-label="The followed device over time: one point per packet, with lanes for level, frequency offset, I/Q error and the gap since the previous packet. Click a point to select that packet; left and right arrows step." title="One point per packet from the followed device. Click a point to put that packet in the Selection views; arrow keys step."></canvas>
+    <div class="spechint" id="trackreadout">Follow a device (open a packet and press Follow this device) to see each of its packets here over time.</div>
   </div>
 </div>
 
@@ -486,6 +497,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.26.0"></script>
+<script type="module" src="js/app.js?v=1.27.0"></script>
 </body>
 </html>

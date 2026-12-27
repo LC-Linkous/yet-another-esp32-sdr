@@ -28,7 +28,7 @@ import { deviceKey } from './devices.js';
 
 export const CARRY_MIN_BYTES = 8, CARRY_MIN_SILENCE_S = 2, CARRY_GAPS = 3, CARRY_MAX_LEVEL_DB = 15, CARRY_MIN_PACKETS = 2;
 
-const isBle = p => p._decoder === 'ble-adv' || (!p._decoder && /^(ADV_|SCAN_)/.test(p.type || ''));
+const isBle = p => (p._decoder || p.decoder) === 'ble-adv' || (!(p._decoder || p.decoder) && /^(ADV_|SCAN_)/.test(p.type || ''));
 /** The advertising data of a BLE packet: its bytes after the 2-byte header and the 6-byte address, as hex. null when there is none to compare. */
 export const payloadOf = p => isBle(p) && typeof p.raw === 'string' && p.raw.length > 16 ? p.raw.slice(16).toLowerCase() : null;
 const median = xs => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };

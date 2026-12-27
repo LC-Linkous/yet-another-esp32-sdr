@@ -30,7 +30,7 @@ import { initPackets } from './ui/packets.js';
 import { initDiag } from './ui/diag.js';
 import { initSelfTest, runSelfTest } from './ui/selftest.js';
 import { initMarkers } from './ui/markers.js';
-import { $ } from './plot/dom.js';
+import { $, cssVar, fit } from './plot/dom.js';
 import { initConsole } from './ui/console.js';
 import { initTheme } from './ui/theme.js';
 import { BurstStore } from './ui/bursts.js';
@@ -50,6 +50,7 @@ import { BANDS } from './plot/bands.js';
 import { createPanes } from './ui/panes.js';
 import { DeviceBook, deviceKey } from './ui/devices.js';
 import { Follower } from './ui/follow.js';
+import { Track, measure, thin, LANES } from './ui/track.js';
 import { TraceSet } from './ui/traces.js';
 import { initTracePanel, TRACE_STYLE } from './ui/tracepanel.js';
 
@@ -121,6 +122,9 @@ let held = null;                 // { seq, frame, packet } while the views are f
 // Who has been heard, and the up-to-four things being followed (drawn by ui/tracepanel.js).
 const book = new DeviceBook(), traces = new TraceSet();
 const follower = new Follower();     // one device singled out; its controls are set up further down ("Follow")
+const track = new Track();           // the followed device's packets over time (the Track view)
+let trackLayout = null, trackQueued = false;
+const agoText = s => s < 1.5 ? 'just now' : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`;
 let tracePanel = null;
 let selectedFrame = null;         // the selected packet's burst, held here so it outlives the burst memory
 
@@ -130,9 +134,9 @@ const packets = initPackets({
     has: seq => bursts.has(seq), keep: seq => bursts.keep(seq), hold: (seq, p) => holdBurst(seq, p), release: () => releaseBurst(),
     save: (seq, p) => saveBurst(seq, p), clear: () => bursts.clear(), held: () => held?.seq ?? null,
   },
-  onPacket: (p, passes) => { tracePanel.onPacket(p); if (passes && !held && !packets.selected()) refreshSelection(); },
+  onPacket: (p, passes) => { tracePanel.onPacket(p); if (follower.active && follower.owns(p)) trackPacket(p); if (passes && !held && !packets.selected()) refreshSelection(); },
   follow: { note: p => noteFollow(p), owns: p => follower.owns(p), active: () => follower.active },
-  onSelect: p => { selectedFrame = p ? bursts.get(p.burst) : null; if (!held) refreshSelection(); },
+  onSelect: p => { selectedFrame = p ? bursts.get(p.burst) : null; if (!held) refreshSelection(); drawTrack(); },
   traceOf: p => tracePanel.letterOf(p),
   extraActions: p => [followAction(p), ...tracePanel.actionsFor(p)],
   rates: () => [...$('#rate').options].map(o => Number(o.value)),
@@ -237,7 +241,7 @@ function drawPacketIq(p) {
     const o = ofdmPoints(frame, p);
     if (o) {
       const s = o.sub, legacy = s.format.name.startsWith('legacy');
-      iqView.draw(o.iq, o.ideal);
+      iqView.draw(o.iq, o.ideal, trailFor(p, true));
       $('#iqreadout').textContent = `${who} on ${o.mhz} MHz: ${s.modulation} on 48 subcarriers, ${s.symbols.length} of ${s.symbolsInFrame} data symbols in capture #${p.burst}`
         + ` (${s.symbols.length * 48} points). Format: ${s.format.name}. Error ${s.evmDb == null ? 'n/a' : s.evmDb.toFixed(1) + ' dB'} against the circles; frequency offset ${(s.cfoHz / 1e3).toFixed(1)} kHz, removed.`
         + (legacy ? '' : ' Only the header of this frame is legacy: what follows is the newer format\'s own fields and data, laid out differently, so most points are not expected to land on the circles.');
@@ -247,8 +251,9 @@ function drawPacketIq(p) {
   }
   const r = frame && packetSamples(frame, p);
   if (!r) return false;
-  iqView.draw(r.iq);
-  $('#iqreadout').textContent = `${who || 'packet'} on ${r.mhz} MHz: ${r.kept} samples at ${r.rate / 1e6} MS/s, ${(r.cutoff * 2 / 1e6).toFixed(1)} MHz wide`
+  const ghosts = trailFor(p, false);
+  iqView.draw(r.iq, null, ghosts);
+  $('#iqreadout').textContent = (ghosts ? `Trail: the ${ghosts.length} packet${ghosts.length === 1 ? '' : 's'} before this one, faint. ` : '') + `${who || 'packet'} on ${r.mhz} MHz: ${r.kept} samples at ${r.rate / 1e6} MS/s, ${(r.cutoff * 2 / 1e6).toFixed(1)} MHz wide`
     + (r.gated ? `, the part of capture #${p.burst} where that channel was on the air` : ` (all of capture #${p.burst}: the packet did not stand out from the noise on its channel)`)
     + '. Scaled to fit; not full scale.' + why;
   return true;
@@ -697,12 +702,58 @@ $('#calFromPeak').addEventListener('click', () => {
 });
 $('#gain').addEventListener('input', () => { $('#gainval').textContent = $('#gain').value; });
 $('#agc').addEventListener('change', () => { $('#gain').disabled = $('#agc').checked; });
+// ---- Track: the followed device over time (ui/track.js) ----
+// What can be measured from a packet is measured when it arrives, while its capture is still in memory.
+function measurePacket(p) {
+  const frame = bursts.get(p.burst); let offsetKHz = null, errDb = null, trail = null, ofdm = false;
+  if (frame) {
+    const o = p.decoder === 'wifi-ofdm' ? ofdmPoints(frame, p) : null;
+    if (o) { ofdm = true; offsetKHz = o.sub.cfoHz != null ? o.sub.cfoHz / 1000 : null; errDb = o.sub.evmDb; trail = thin(o.iq); }
+    else { const r = packetSamples(frame, p); if (r) { ({ offsetKHz, errDb } = measure(r, p.crcOk === true)); trail = thin(r.iq); } }
+  }
+  return { t: p.t, level: p.rssiDbfs ?? null, offsetKHz, errDb, packet: p, trail, ofdm };
+}
+function trackPacket(p) { track.add(measurePacket(p)); drawTrack(); }
+/** The scatter's trail: earlier packets of the followed device, when asked for and comparable (OFDM subcarriers and plain samples are not mixed). */
+function trailFor(p, ofdm) {
+  if (!follower.active || !$('#iqTrail').checked || track.indexOf(p) < 0) return null;
+  const i = track.indexOf(p), g = track.points.slice(Math.max(0, i - 30), i).filter(x => x.trail && x.ofdm === ofdm).map(x => x.trail);
+  return g.length ? g : null;
+}
+function drawTrack() {
+  if (trackQueued) return; trackQueued = true;
+  requestAnimationFrame(() => {
+    trackQueued = false;
+    const canvas = $('#trackView'); if (!canvas.clientWidth || !canvas.clientHeight) return;          // the view is not in a window
+    const ctx = canvas.getContext('2d'), { W, H } = fit(canvas, ctx), sel = packets.selected();
+    trackLayout = track.draw(ctx, W, H, { now: Date.now() / 1000, windowS: Number($('#trackWindow').value), selected: sel,
+      colors: { text: cssVar('--text'), muted: cssVar('--muted'), grid: cssVar('--grid'), accent: cssVar('--accent'), panel: cssVar('--panel'), band: cssVar('--accent-dim') } });
+    const pt = track.points[track.indexOf(sel)] || null, shown = trackLayout.points.length;
+    const val = (l, x) => x[l.key] == null ? null : `${l.label} ${x[l.key].toFixed(l.digits)} ${l.key === 'level' ? ($('#peakUnit').textContent.replace('peak ', '') || 'dB') : l.unit}`;
+    $('#trackreadout').textContent = !follower.active ? 'Follow a device (open a packet and press Follow this device) to see each of its packets here over time.'
+      : pt ? `Selected: packet ${track.indexOf(sel) + 1} of ${track.size}, ${agoText(Date.now() / 1000 - pt.t)}. ${LANES.map(l => val(l, pt)).filter(Boolean).join(' · ')}.${bursts.has(pt.packet.burst) ? '' : ' Its capture is no longer in memory, so the other views cannot show it.'} Esc or Newest goes back to following the newest.`
+      : `${follower.key}: ${shown} of ${track.size} packet${track.size === 1 ? '' : 's'} in this window. Click a point to look at that packet; left and right arrows step.`
+        + (track.size && !track.points.some(x => x.offsetKHz != null) ? ' Offset and I/Q error need the packet to stand out from the noise on its channel; none has yet.' : '');
+  });
+}
+function trackSelect(pt) { if (!pt) return; packets.select(pt.packet); $('#trackView').focus({ preventScroll: true }); }
+$('#trackView').addEventListener('click', e => { if (!trackLayout) return; const r = $('#trackView').getBoundingClientRect(); trackSelect(Track.pick(trackLayout, e.clientX - r.left)); });
+$('#trackView').addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); trackSelect(track.step(packets.selected(), e.key === 'ArrowLeft' ? -1 : 1)); }
+  else if (e.key === 'Escape') packets.select(null);
+});
+$('#trackPrev').addEventListener('click', () => trackSelect(track.step(packets.selected(), -1)));
+$('#trackNext').addEventListener('click', () => trackSelect(track.step(packets.selected(), 1)));
+$('#trackNewest').addEventListener('click', () => packets.select(null));
+$('#trackWindow').addEventListener('change', drawTrack);
+$('#iqTrail').addEventListener('change', () => refreshSelection());
+new ResizeObserver(drawTrack).observe($('#trackView'));
+
 // ---- Follow: one device singled out (ui/follow.js) ----
 // The packet table and the Selection views then show only its packets. The spectrum, the waterfall and the live views of
 // every capture are not touched: Follow adds a way of looking, it does not take one away.
 follower.carry = recall('espsdr.followCarry') === '1';
 $('#followCarry').checked = follower.carry;
-const agoText = s => s < 1.5 ? 'just now' : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`;
 function drawFollow() {
   const s = follower.summary(Date.now() / 1000);
   $('#followBar').hidden = !s; if (!s) return;
@@ -718,15 +769,17 @@ function drawFollow() {
 function noteFollow(p) {
   if (!follower.active) return;
   const r = follower.note(p, key => book.get(key)?.last ?? null);          // the device list has not seen this packet yet: "last" is before it
-  if (r.carried) { log(`[follow] carried over from ${r.carried.from} to ${r.carried.to}: ${r.carried.why}`); queueMicrotask(() => { packets.rebuild(); drawFollow(); }); }
+  if (r.carried) { log(`[follow] carried over from ${r.carried.from} to ${r.carried.to}: ${r.carried.why}`); queueMicrotask(() => { packets.rebuild(); drawFollow(); track.clear(); for (const q of packets.where(x => follower.owns(x))) track.add(measurePacket(q)); drawTrack(); }); }
 }
 function startFollow(p) {
-  follower.start(p); packets.select(null); packets.rebuild(); drawFollow(); refreshSelection();
+  follower.start(p); packets.select(null); packets.rebuild(); drawFollow();
+  track.clear(); for (const q of packets.where(x => follower.owns(x))) track.add(measurePacket(q));      // what is already known of it
+  drawTrack(); refreshSelection();
   log(`[follow] ${follower.key}: the packet table and the Selection views show only this device. The live views are unchanged.`);
 }
 function stopFollow(silent) {
   if (!follower.active) return;
-  follower.stop(); drawFollow(); packets.rebuild(); refreshSelection(); if (!silent) log('[follow] stopped: every device is shown again');
+  follower.stop(); track.clear(); drawTrack(); drawFollow(); packets.rebuild(); refreshSelection(); if (!silent) log('[follow] stopped: every device is shown again');
 }
 function followAction(p) {
   const mine = follower.active && follower.owns(p);
@@ -746,7 +799,7 @@ $('#followViews').addEventListener('click', () => {
   for (const [id, v] of [['#iqMode', 'packet'], ['#tdSource', 'selected']]) if ($(id).value !== v && !($(id).value === 'ofdm' && id === '#iqMode')) { $(id).value = v; $(id).dispatchEvent(new Event('change')); }
   log('[follow] the I/Q scatter and the time domain now show this device\'s packets (Selection). Set them back to Live in each view.');
 });
-setInterval(() => { if (follower.active) drawFollow(); }, 1000);
+setInterval(() => { if (follower.active) { drawFollow(); drawTrack(); } }, 1000);
 
 $('#gate').addEventListener('change', () => { gateCal.key = null; gateTally = new GateTally(); showGate($('#gate').value === 'all' ? '' : 'Waiting for a signal…'); });
 $('#hold').addEventListener('change', () => { spectrum.resetHold(); $('#holdreset').disabled = $('#hold').value === 'live'; });

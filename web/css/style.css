@@ -760,3 +760,8 @@ tr.hwhit td:first-child { font-weight: 600; }
 .followbar #followNote { flex: 1 1 100%; margin: 0; }
 .followbar #followNote:empty { display: none; }
 .followbar label.off { opacity: .55; }
+
+/* the track view */
+#trackView { display: block; width: 100%; height: 260px; cursor: crosshair; }
+.pane #trackView { height: calc(var(--pane-h) - 62px); }
+#trackView:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

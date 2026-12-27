@@ -149,6 +149,49 @@ advertises too little to be recognised by.
 
 A follow ends with *Stop following*, or when you connect again.
 
+### The Track view
+
+*Track* is one of the views a window can show. It needs a follow. Time runs
+left to right and every packet from the followed device is a point, in four
+lanes:
+
+| Lane | What it is |
+|---|---|
+| level | the packet's strength, in the unit the table shows |
+| offset | how far its carrier sat from the channel centre, kHz |
+| I/Q error | how clean the packet was, dB; lower is cleaner |
+| gap | seconds since the previous packet from the device |
+
+- **Click a point** to select that packet: the I/Q scatter and time domain
+  (on Selection) show it, and its row is selected in the table. **Left and
+  right arrows** step packet by packet while the track has the focus, as do
+  the *← earlier* and *later →* buttons. **Esc** or *Newest* goes back to
+  following the newest packet.
+- *Last* sets how far back the track looks: 60 s, 5 min, 30 min, or
+  everything since the follow began (up to 2000 packets).
+- **Trail** (a tick box on the I/Q scatter): the last 30 packets from the
+  device stay faintly behind the current one, older ones fainter, so drift
+  and spread show. Live mode is not affected.
+
+What the numbers mean, and do not:
+
+- *offset* for Wi-Fi OFDM is the decoder's own estimate. For BLE and
+  802.15.4 it is the average frequency of the packet's samples, which is the
+  carrier offset as long as the data is balanced; it wanders by a few kHz
+  with the data. Watch its trend, not single values.
+- *I/Q error* for Wi-Fi OFDM is the error of the subcarriers against the
+  ideal constellation (EVM). For BLE and 802.15.4 it is how much the
+  envelope wobbled, since those signals should have a steady one. The two
+  are different measurements: compare a device with itself, not across
+  protocols.
+- *gap* is an upper bound on the device's real interval: a burst receiver
+  misses most packets.
+- A packet is measured when it arrives. Offset and I/Q error are blank for a
+  packet that did not stand out from the noise and whose checksum failed.
+- Captures are kept in memory for a while (the last 120 that decoded). A
+  point older than that still shows its numbers, but the other views can no
+  longer show its samples; the readout says so.
+
 ## Traces
 
 A trace follows one device or keeps one packet, with its own colour in the
