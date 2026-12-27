@@ -187,7 +187,9 @@ export function initTracePanel(o) {
     const tr = el('tr'), cell = (...kids) => { const td = el('td'); td.append(...kids); tr.appendChild(td); return td; };
     const chips = el('span', 'devchips'), btn = el('button', 'small', 'Trace'); btn.type = 'button';
     btn.addEventListener('click', () => traceDevice(d.key, o.latestOf(d.key)));
-    cell(chips, btn);
+    const fbtn = el('button', 'small', 'Follow'); fbtn.type = 'button'; fbtn.title = 'Show only this device in the packet table and the Selection views';
+    fbtn.addEventListener('click', () => o.follow(d.key));
+    cell(chips, btn, fbtn);
     const show = el('button', 'linklike', d.key); show.type = 'button'; show.title = 'Show only this device\'s packets';
     show.addEventListener('click', () => o.showPackets(d.addr || d.key));
     cell(show);

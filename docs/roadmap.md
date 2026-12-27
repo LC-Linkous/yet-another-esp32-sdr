@@ -7,14 +7,9 @@ entries are when the item was agreed, not when it will be done.
 
 1. ~~Tabs that read as tabs, on both pages.~~ Done.
 2. ~~Packet filter with expressions, filter-on-cell and saved filters.~~ Done.
-3. **Follow one device.** A bar naming the device being followed; every view
-   then shows only its packets until cleared. Can retune to its channel and
-   set *Send* to "where a signal starts". The live views of every capture
-   stay as they are: Follow adds to them, it does not replace them.
-   - A switch for devices whose address changes (BLE privacy addresses):
-     *by address only* (default), or *carry over* to a new address when the
-     name, the advertising data and the timing all agree. The second can be
-     wrong, so it says each time it carries over and why.
+3. ~~Follow one device, with a switch for carrying over to a changed address.~~
+   Done. The carry-over rule is in `web/js/ui/follow.js` and the guide. Not
+   yet seen on a device that really changes its address.
 4. **Track view.** A new view type: time left to right, one mark per packet
    of the followed device, lanes for level, frequency offset, I/Q error and
    gap since the last packet. Click a mark to see that packet in the other

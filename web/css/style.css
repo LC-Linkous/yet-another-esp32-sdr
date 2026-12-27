@@ -753,3 +753,10 @@ tr.hwhit td:first-child { font-weight: 600; }
 .pktmenu-head { padding: 4px 8px 6px; font: 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 4px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pktmenu button { border: 0; border-radius: 5px; background: none; text-align: left; padding: 6px 8px; font-size: 13px; color: var(--text); cursor: pointer; }
 .pktmenu button:hover, .pktmenu button:focus-visible { background: var(--accent-dim); transform: none; outline: none; }
+
+/* following one device */
+.followbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--accent-dim); border: 1px solid var(--accent); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 12px; font-size: 14px; }
+.followbar #followText { font-family: var(--mono); font-size: 13px; }
+.followbar #followNote { flex: 1 1 100%; margin: 0; }
+.followbar #followNote:empty { display: none; }
+.followbar label.off { opacity: .55; }

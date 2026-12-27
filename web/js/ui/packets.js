@@ -72,7 +72,7 @@ export function preferredRate(decoder, rates) {
 
 const NO_BURSTS = { has: () => false, hold: () => false, release() {}, save() {}, clear() {}, held: () => null };
 
-export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {}, bursts = NO_BURSTS, onPacket = () => {}, onSelect = () => {}, traceOf = () => null, extraActions = () => [] }) {
+export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {}, bursts = NO_BURSTS, onPacket = () => {}, onSelect = () => {}, follow = { note: () => {}, owns: () => true, active: () => false }, traceOf = () => null, extraActions = () => [] }) {
   // RSSI is a relative dBFS level; Cal shows it as dBm when calibrated.
   const fmtLevel = v => Cal.format(v);
   const ui = {
@@ -99,7 +99,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (m.error) log('⚠ decoder: ' + m.error);
     state.detections += m.detections; state.crcFails += m.crcFails;
     for (const p of m.packets) { p.burst = m.seq; addPacket(p); }   // burst: which capture it was decoded from
-    if (state.filter && m.packets.length && !state.paused) shownNote();
+    if ((state.filter || follow.active()) && m.packets.length && !state.paused) shownNote();
     counters();
     onResult({ seq: m.seq, interesting: !!m.interesting, packets: m.packets.length });   // record-on-decode, burst memory
     if (state.pending) { const f = state.pending; state.pending = null; submit(f); }
@@ -142,7 +142,8 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   }
   // The filter in force (./pktfilter.js): plain words, or an expression such as  type == ble && rssi > -70
   let flt = compile('');
-  const matches = (cells, p) => flt.test(p, cells, { t0: state.t0 });
+  // A follow (./follow.js) comes first: while one device is followed, only its packets are shown, and the filter narrows those.
+  const matches = (cells, p) => follow.owns(p) && flt.test(p, cells, { t0: state.t0 });
 
   // Everything the decoder knew about one packet, as label/value pairs:
   // scalars first, then the parsed fields, then the raw bytes.
@@ -221,7 +222,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   function select(p) {
     state.selected = p || null;
     if (p) bursts.keep?.(p.burst);
-    ui.selection.textContent = p ? `Selection: ${describe(p)} at ${(p.t - state.t0).toFixed(1)} s` : 'Selection: the newest packet' + (state.filter ? ' that passes the filter' : '');
+    ui.selection.textContent = p ? `Selection: ${describe(p)} at ${(p.t - state.t0).toFixed(1)} s` : 'Selection: the newest packet' + (follow.active() ? ' from the followed device' : '') + (state.filter ? ' that passes the filter' : '');
     ui.selection.classList.toggle('on', !!p);
     ui.follow.hidden = !p;
     for (const r of ui.body.children) if (r._packet) r.classList.toggle('selected', r._packet === state.selected);
@@ -252,9 +253,9 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   }
 
   function shownNote() {
-    if (!state.filter) { ui.shown.textContent = ''; return; }
+    if (!state.filter && !follow.active()) { ui.shown.textContent = ''; return; }
     const n = state.packets.reduce((k, p) => k + (matches(cellsFor(p), p) ? 1 : 0), 0);
-    ui.shown.textContent = `${n} of ${state.packets.length} match`;
+    ui.shown.textContent = `${n} of ${state.packets.length} ${follow.active() && !state.filter ? 'from the followed device' : 'match'}`;
   }
 
   /** Redraw the table from the kept packets (after a filter change or Resume). */
@@ -277,6 +278,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     Object.defineProperty(p, '_decoder', { value: state.decoder, enumerable: false });   // for the filter's proto and source fields; kept out of exports
     state.packets.push(p);
     if (state.packets.length > MAX_KEPT) state.packets.shift();
+    follow.note(p);                     // before it is judged: this packet may be what moves a follow to a changed address
     const passes = matches(cellsFor(p), p);
     if (state.holdNext && passes && bursts.has(p.burst)) { armHoldNext(false); hold(p); }
     onPacket(p, passes);                // the device list and traces see every packet; the Selection views only those that pass

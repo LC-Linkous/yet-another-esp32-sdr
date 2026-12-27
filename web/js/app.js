@@ -49,6 +49,7 @@ import { Cal } from './plot/cal.js';
 import { BANDS } from './plot/bands.js';
 import { createPanes } from './ui/panes.js';
 import { DeviceBook, deviceKey } from './ui/devices.js';
+import { Follower } from './ui/follow.js';
 import { TraceSet } from './ui/traces.js';
 import { initTracePanel, TRACE_STYLE } from './ui/tracepanel.js';
 
@@ -119,6 +120,7 @@ const bursts = new BurstStore();
 let held = null;                 // { seq, frame, packet } while the views are frozen on one burst
 // Who has been heard, and the up-to-four things being followed (drawn by ui/tracepanel.js).
 const book = new DeviceBook(), traces = new TraceSet();
+const follower = new Follower();     // one device singled out; its controls are set up further down ("Follow")
 let tracePanel = null;
 let selectedFrame = null;         // the selected packet's burst, held here so it outlives the burst memory
 
@@ -129,9 +131,10 @@ const packets = initPackets({
     save: (seq, p) => saveBurst(seq, p), clear: () => bursts.clear(), held: () => held?.seq ?? null,
   },
   onPacket: (p, passes) => { tracePanel.onPacket(p); if (passes && !held && !packets.selected()) refreshSelection(); },
+  follow: { note: p => noteFollow(p), owns: p => follower.owns(p), active: () => follower.active },
   onSelect: p => { selectedFrame = p ? bursts.get(p.burst) : null; if (!held) refreshSelection(); },
   traceOf: p => tracePanel.letterOf(p),
-  extraActions: p => tracePanel.actionsFor(p),
+  extraActions: p => [followAction(p), ...tracePanel.actionsFor(p)],
   rates: () => [...$('#rate').options].map(o => Number(o.value)),
   onResult: ({ seq, interesting, packets: n }) => { recording.onDecode(seq, interesting); if (n) bursts.keep(seq); },
   setFrequency: mhz => { $('#freq').value = mhz; updateBand(); },
@@ -148,6 +151,7 @@ tracePanel = initTracePanel({
   hold: (p, frame) => holdBurst(p.burst, p, frame),
   save: (p, frame) => saveBurst(p.burst, p, frame),
   tick: (p, letter, lane) => tickPacket(p, letter, lane),
+  follow: key => { const p = packets.latestWhere(x => deviceKey(x) === key); if (p) startFollow(p); else log('[follow] no packet from that device is still kept: wait for its next one, then follow it from the Packets tab'); },
   filter: () => packets.filterText(),       // the Devices tab filters on plain words; an expression is about packets
   showPackets: text => { packets.setFilter(text); setDockTab('packets'); },
   rebuildPackets: () => packets.rebuild(),
@@ -440,7 +444,7 @@ async function loop() {
 }
 
 async function start(useSim, player = null) {
-  releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
+  stopFollow(true); releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
   if (session.radio) await stop(true);
   session.simulated = useSim;
   session.replay = !!player;
@@ -693,6 +697,57 @@ $('#calFromPeak').addEventListener('click', () => {
 });
 $('#gain').addEventListener('input', () => { $('#gainval').textContent = $('#gain').value; });
 $('#agc').addEventListener('change', () => { $('#gain').disabled = $('#agc').checked; });
+// ---- Follow: one device singled out (ui/follow.js) ----
+// The packet table and the Selection views then show only its packets. The spectrum, the waterfall and the live views of
+// every capture are not touched: Follow adds a way of looking, it does not take one away.
+follower.carry = recall('espsdr.followCarry') === '1';
+$('#followCarry').checked = follower.carry;
+const agoText = s => s < 1.5 ? 'just now' : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`;
+function drawFollow() {
+  const s = follower.summary(Date.now() / 1000);
+  $('#followBar').hidden = !s; if (!s) return;
+  $('#followText').textContent = [s.key + (s.name ? ` “${s.name}”` : ''), s.type, s.channels.length ? 'ch ' + s.channels.join(' ') : null, `${s.count} packet${s.count === 1 ? '' : 's'}`,
+    'last ' + agoText(s.agoS), s.gapS != null ? `usually every ${s.gapS < 10 ? s.gapS.toFixed(1) : Math.round(s.gapS)} s or less` : null,
+    s.carried ? `address changed ${s.carried} time${s.carried === 1 ? '' : 's'} (${s.keys.length} addresses)` : null].filter(Boolean).join(' · ');
+  const quiet = s.count > 1 && s.agoS > Math.max(10, 5 * (s.gapS ?? 0));
+  $('#followCarry').disabled = !s.canCarry; $('#followCarryLabel').classList.toggle('off', !s.canCarry);
+  $('#followTune').disabled = s.mhz == null || session.replay || session.simulated;
+  $('#followNote').textContent = (quiet ? 'Quiet for a while: it may be out of range, on another channel, or using a new address. ' : '')
+    + (!s.canCarry ? `Carry over is not offered: ${s.whyNotCarry}.` : quiet && !follower.carry ? 'Tick "carry over" to let the follow move to a changed address.' : '');
+}
+function noteFollow(p) {
+  if (!follower.active) return;
+  const r = follower.note(p, key => book.get(key)?.last ?? null);          // the device list has not seen this packet yet: "last" is before it
+  if (r.carried) { log(`[follow] carried over from ${r.carried.from} to ${r.carried.to}: ${r.carried.why}`); queueMicrotask(() => { packets.rebuild(); drawFollow(); }); }
+}
+function startFollow(p) {
+  follower.start(p); packets.select(null); packets.rebuild(); drawFollow(); refreshSelection();
+  log(`[follow] ${follower.key}: the packet table and the Selection views show only this device. The live views are unchanged.`);
+}
+function stopFollow(silent) {
+  if (!follower.active) return;
+  follower.stop(); drawFollow(); packets.rebuild(); refreshSelection(); if (!silent) log('[follow] stopped: every device is shown again');
+}
+function followAction(p) {
+  const mine = follower.active && follower.owns(p);
+  return mine ? { text: 'Stop following', run: () => stopFollow(), title: 'Show every device again' }
+    : { text: 'Follow this device', run: () => startFollow(p), title: 'Show only this device in the packet table and the Selection views. The live views stay as they are.' };
+}
+$('#followStop').addEventListener('click', () => stopFollow());
+$('#followCarry').addEventListener('change', () => { follower.carry = $('#followCarry').checked; remember('espsdr.followCarry', follower.carry ? '1' : '0'); log(`[follow] carry over when the address changes: ${follower.carry ? 'on' : 'off'}`); drawFollow(); });
+$('#followTune').addEventListener('click', () => {
+  const s = follower.summary(Date.now() / 1000); if (!s || s.mhz == null) return;
+  if ($('#decAuto').checked) { $('#decAuto').checked = false; $('#decAuto').dispatchEvent(new Event('change')); }
+  tuneTo(s.mhz);
+  if (session.radio?.hasGate && $('#gate').value === 'all') { $('#gate').value = 'rise'; $('#gate').dispatchEvent(new Event('change')); }
+  log(`[follow] tuned to ${s.mhz} MHz and staying there${session.radio?.hasGate ? '; sending only captures where a signal starts' : ''}`);
+});
+$('#followViews').addEventListener('click', () => {
+  for (const [id, v] of [['#iqMode', 'packet'], ['#tdSource', 'selected']]) if ($(id).value !== v && !($(id).value === 'ofdm' && id === '#iqMode')) { $(id).value = v; $(id).dispatchEvent(new Event('change')); }
+  log('[follow] the I/Q scatter and the time domain now show this device\'s packets (Selection). Set them back to Live in each view.');
+});
+setInterval(() => { if (follower.active) drawFollow(); }, 1000);
+
 $('#gate').addEventListener('change', () => { gateCal.key = null; gateTally = new GateTally(); showGate($('#gate').value === 'all' ? '' : 'Waiting for a signal…'); });
 $('#hold').addEventListener('change', () => { spectrum.resetHold(); $('#holdreset').disabled = $('#hold').value === 'live'; });
 $('#holdreset').addEventListener('click', () => spectrum.resetHold());

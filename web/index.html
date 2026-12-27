@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.25.0">
+<link rel="stylesheet" href="css/style.css?v=1.26.0">
 </head>
 <body>
 <div class="wrap">
@@ -149,6 +149,16 @@
       <span id="traceLegend" class="tracelegend" aria-label="Traces marked on the waterfall"></span>
       <label class="inline" title="How much of the page the spectrum and waterfall take. They are always on, above both workspaces.">Size <select id="specSize"><option value="compact">compact</option><option value="normal" selected>normal</option><option value="tall">tall</option></select></label>
     </span>
+  </div>
+  <div class="followbar" id="followBar" hidden>
+    <span><strong>Following</strong> <span id="followText" role="status"></span></span>
+    <span class="paneltools">
+      <label class="inline" id="followCarryLabel" title="Some devices change their address every few minutes so that they cannot be tracked. Ticked, the follow moves to a new address when its advertising data is identical, the old address has fallen silent and the new one was never heard before; each time it does, the log says why. It can be wrong: two identical devices swapping places would fool it. Unticked, the follow stays on the one address."><input type="checkbox" id="followCarry"> carry over when its address changes</label>
+      <button id="followTune" class="small" title="Tune to the frequency it was last heard on and stop the decoder hopping between channels. On the espsdr-web build of the receiver, also send only captures where a signal starts.">Tune to it</button>
+      <button id="followViews" class="small" title="Set the I/Q scatter and the time domain to Selection, so they show this device's packets instead of every capture. Change them back in each view.">Show its packets in the views</button>
+      <button id="followStop" class="small primary">Stop following</button>
+    </span>
+    <span id="followNote" class="hint"></span>
   </div>
   <div class="holdbar" id="holdBar" role="status" hidden>
     <span><strong>Holding one burst.</strong> <span id="holdText"></span> The spectrum, time domain and I/Q show this burst; the waterfall, occupancy and the comparison plots stay live.</span>
@@ -476,6 +486,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.25.0"></script>
+<script type="module" src="js/app.js?v=1.26.0"></script>
 </body>
 </html>

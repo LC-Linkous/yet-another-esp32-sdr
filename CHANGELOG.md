@@ -2,6 +2,26 @@
 
 ## [Unreleased] — task-first layout
 
+### Follow one device
+
+- *Follow this device* in an opened packet row, or *Follow* on the Devices
+  tab. A bar above the spectrum names the device, with its packet count, how
+  long ago it was heard and how often.
+- While following, the packet table, *Hold next* and the Selection views
+  take only that device's packets, and the filter narrows them further. The
+  spectrum, waterfall and Live views are unchanged.
+- *Tune to it* tunes to where it was last heard and stops channel hopping;
+  on the espsdr-web receiver build it also sends only captures where a
+  signal starts. *Show its packets in the views* sets the I/Q scatter and
+  time domain to Selection.
+- **Carry over when its address changes** (a switch, off by default): for
+  BLE devices with rotating addresses, the follow moves to a new address
+  only when the advertising data is identical, the old address has fallen
+  silent and stays so, and the new one was never heard before. The log says
+  why each time. The bar says when this cannot work for a device.
+- Tried on a recording; the carry-over rule is tested against made-up
+  packets only, since none of the recordings has a device that rotates.
+
 ### Packet filter: expressions, filter on a cell, saved filters
 
 - The dock's filter box still takes plain words, and now also expressions in

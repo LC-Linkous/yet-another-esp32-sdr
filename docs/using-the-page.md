@@ -14,11 +14,12 @@ page, the page is older than the guide: reload it.
 3. [The views](#the-views)
 4. [Packets and the dock](#packets-and-the-dock)
 5. [The packet filter](#the-packet-filter)
-6. [Traces](#traces)
-7. [Recording and replay](#recording-and-replay)
-8. [Diagnostics and the self-test](#diagnostics-and-the-self-test)
-9. [The Firmware page](#the-firmware-page)
-10. [Keyboard](#keyboard)
+6. [Following one device](#following-one-device)
+7. [Traces](#traces)
+8. [Recording and replay](#recording-and-replay)
+9. [Diagnostics and the self-test](#diagnostics-and-the-self-test)
+10. [The Firmware page](#the-firmware-page)
+11. [Keyboard](#keyboard)
 
 ## Connecting
 
@@ -110,6 +111,43 @@ in this browser.
 The filter decides what the table shows, what *Hold next* waits for, and
 which packet the Selection views follow. The Devices tab filters on plain
 words only. Export writes every packet kept, filtered or not.
+
+## Following one device
+
+*Follow this device* (in an opened packet row, or *Follow* on the Devices
+tab) singles one device out. A bar appears above the spectrum naming it,
+with how many of its packets were heard, how long ago, and how often.
+
+While a follow is on:
+
+- the packet table shows only that device's packets, and the filter narrows
+  those further;
+- *Hold next* and the Selection views (I/Q scatter and time domain set to
+  *Selection*) take only its packets. *Show its packets in the views* sets
+  both to Selection for you;
+- the spectrum, the waterfall and the Live views of every capture are not
+  changed. Follow adds a way of looking; nothing is taken away.
+
+*Tune to it* tunes to the frequency it was last heard on and stops the
+decoder hopping between channels. On the espsdr-web build of the receiver it
+also sets *Send* to "only captures where a signal starts".
+
+**When the address changes.** Many BLE devices change their address every
+few minutes so that they cannot be tracked. By default the follow stays on
+the one address and says when it has gone quiet. Tick *carry over when its
+address changes* and the follow moves to a new address, but only when all of
+this holds: both addresses are BLE random addresses of the same packet type;
+the advertising data is identical, byte for byte, and at least 8 bytes long;
+the old address has been silent for three of its usual gaps (2 s at least)
+and stays silent; the new address was never heard before, has been heard
+twice, and is about as strong; and no second new address carries the same
+data. Each time it carries over, the log says from which address to which
+and why. It can still be wrong (two identical devices swapping places would
+fool it), which is why it is a switch and off by default. Where it cannot
+work, the bar says why: the device has a fixed address, is not BLE, or
+advertises too little to be recognised by.
+
+A follow ends with *Stop following*, or when you connect again.
 
 ## Traces
 
