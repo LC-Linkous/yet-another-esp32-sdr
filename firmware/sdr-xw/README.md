@@ -43,20 +43,46 @@ file, `main/common/xw_health.c`):
 It uses Espressif's public API only (`esp_reset_reason`, the temperature
 sensor driver, `heap_caps`, NVS).
 
+`0003-xw-gate.patch` (6 files, about 90 lines of code):
+
+- `XW_GATE …`: capture again and again without sending, look at each
+  capture on the board, and send the first that holds a signal. The test is
+  either the size of the samples against a level (`MAG`, for a fixed gain)
+  or the chip's own flag on samples taken while a signal arrives (`FLAG`,
+  bit 27, for automatic gain); `RISE` asks that the signal starts inside the
+  capture. It ends on a hit, on its time limit, or on any byte from the host.
+- The look is in `burst_send_capture()`, where all three receivers hand over
+  their samples, so their capture code is not touched: a capture that does
+  not pass is simply not sent. The loop is in the shared command code.
+- `XW_GATE` in the same three `CAPS` strings.
+
+Why: the radio is idle for the 43 ms it takes to send each capture, so it
+listens 2 to 8 % of the time. Looping on the board should raise that to
+somewhere between 13 % (C3) and 53 % (C5 at 4 MS/s); those are bounds worked
+out from measurements of the stock firmware, and the self-test now measures
+the real figure.
+
 ## What it does not do
 
 - The gain index is an index into the chip's gain table, not dB. Turning
   it into dB needs the calibration planned as a later step.
 - `done_us` is this board's own clock. Two boards' clocks are related only
   through the computer (`XW_TIME?`), good to a few milliseconds over USB.
+- `FLAG` rests on an observation, not on documentation: bit 27 was set only
+  while a signal arrived, on the three chips measured. If a chip sets it
+  otherwise, `FLAG` will pass too much or too little there, and `MAG` with
+  manual gain is the fallback.
+- A strong signal that never stops passes every time, and the gate then
+  gains nothing.
 - The first patch has run on a C3, an S3 and a C5 (22 December 2026). The
+  third has only run on a PC against stand-in headers. The
   second has only run on a PC against stand-in headers: whether the
   temperature sensor starts beside this firmware's radio code on each chip
   is the thing to find out.
 
 ## Keeping it current
 
-The patches are made against the pin, the second on top of the first. When the pin moves (`firmware/index.json`,
+The patches are made against the pin, each on top of the one before. When the pin moves (`firmware/index.json`,
 both `sdr-stock` and `sdr-xw`), `git apply --check` it against the new
 commit and regenerate it if upstream touched the same lines; the build
 fails loudly if it no longer applies.

@@ -33,7 +33,10 @@ uint32_t esp_rom_crc32_le(uint32_t crc, const uint8_t *p, uint32_t n) { crc = ~c
 typedef enum { BURST_SERIAL_USB, BURST_SERIAL_UART } burst_serial_port_t;
 static burst_serial_port_t burst_serial_port(void) { return BURST_SERIAL_USB; }
 static unsigned burst_serial_baud(void) { return 0; }
-static void vTaskDelay(int t) { (void)t; }
+static int rests; static void vTaskDelay(int t) { (void)t; rests++; }
+// XW_GATE: the host can stop a running gate with a byte; here, after a set number of looks
+static int stop_after = -1, stop_asked;
+static bool burst_serial_stop_requested(void) { stop_asked++; return stop_after >= 0 && stop_asked > stop_after; }
 // ---- the board around XW_HEALTH? and XW_LABEL: reset reason, memory, temperature sensor and one NVS namespace ----
 #include "esp_system.h"
 #include "esp_heap_caps.h"
@@ -63,8 +66,12 @@ static void prepare_rx(void) { rx_ready = true; }
 #include "burst_capture.h"
 // A capture whose samples carry a known gain index in bits 20..26: 43, dipping to 41 for a while, then 44,
 // with bit 27 set on 50 samples of the dip, as real boards do while a signal arrives.
-static void fill(unsigned n) { for (unsigned j = 0; j < n; j++) { unsigned g = j < 100 ? 43 : j < 300 ? 41 : 44; if (j >= 150 && j < 200) g |= 128; words[j] = (g << 20) | ((j & 1023) << 10) | ((1023 - j) & 1023) | 0x30000000u; } }
-static bool capture(unsigned n, unsigned rate, unsigned format) { (void)rate; fill(n); now_us += 50000; return burst_send_capture(n, format, 205); }
+// For XW_GATE the scene can be changed: quiet (small samples, no flag) for a number of captures, then a burst of large, flagged samples from `burst_from` on.
+static int scene_quiet_for = -1, scene_seen; static unsigned burst_from = 4000, burst_amp = 300; static bool capture_fails;
+static void fill_scene(unsigned n) { bool quiet = scene_seen++ < scene_quiet_for; for (unsigned j = 0; j < n; j++) { bool loud = !quiet && j >= burst_from; int i = loud ? (j & 1 ? (int)burst_amp : -(int)burst_amp) : (int)(j % 7) - 3, q = loud ? -40 : 2 - (int)(j % 5);
+    words[j] = (43u << 20) | (loud ? 1u << 27 : 0) | (((unsigned)q & 1023u) << 10) | ((unsigned)i & 1023u) | 0x30000000u; } }
+static void fill(unsigned n) { if (scene_quiet_for >= 0) { fill_scene(n); return; } for (unsigned j = 0; j < n; j++) { unsigned g = j < 100 ? 43 : j < 300 ? 41 : 44; if (j >= 150 && j < 200) g |= 128; words[j] = (g << 20) | ((j & 1023) << 10) | ((1023 - j) & 1023) | 0x30000000u; } }
+static bool capture(unsigned n, unsigned rate, unsigned format) { (void)rate; if (capture_fails) { reply("ERR capture_timeout\n"); return false; } fill(n); now_us += scene_quiet_for >= 0 ? 2000 : 50000; return burst_send_capture(n, format, 205); }
 #define BURST_ID "C5SDR"
 #define BURST_MAX_RATE 6
 #include "burst_commands.h"
@@ -171,6 +178,68 @@ int main(void)
         CHECK(nvs_open_handles == 0);                                                                           // every handle opened was closed
         CHECK(xw_label_valid("a") && !xw_label_valid("") && !xw_label_valid("_a"));
         CHECK(!strcmp(cmd("INFO", NULL), "C5SDR 6 burst 16380"));
+    }
+
+    // ---- XW_GATE: capture without sending until a capture holds a signal ----
+    {
+        unsigned attempts, hits, peak; unsigned long long waited; char crc2[16];
+        const char *second;   // the line after the first one
+        #define SECOND() (second = strchr(out, '\n') + 1)
+        #define SCENE(quiet, from, amp) do { scene_quiet_for = (quiet); scene_seen = 0; burst_from = (from); burst_amp = (amp); stop_after = -1; stop_asked = 0; rests = 0; } while (0)
+        unsigned long sent_before = xw_captures_sent;
+        // five quiet captures, then one with a burst: only that one is sent, and it is sent as CAP16 would send it
+        SCENE(5, 4000, 300);
+        h = cmd("XW_GATE 16380 0 16 1000 MAG 100 8", &bytes);
+        CHECK(sscanf(h, "XW_GATE HIT %u %llu %u %u%7s", &attempts, &waited, &hits, &peak, tail) == 4);
+        CHECK(attempts == 6 && waited == 6 * 2000 && peak == 300 && hits == (16380 - 4000) / 4);              // every fourth sample of the burst
+        SECOND(); CHECK(sscanf(second, "DATA %u %8s %u", &n, crc, &us) == 3 && n == 16380 && !strstr(h, "XW2"));
+        size_t payload = out_len - (size_t)(strchr(second, '\n') + 1 - out); CHECK(payload == 16380 * 2);
+        CHECK(xw_captures_sent == sent_before + 1);                                                              // the five quiet ones were not sent, and not counted as sent
+        // the samples are the same bytes a plain capture of the same scene gives
+        scene_seen = 5; h = cmd("CAP16 16380 0", &bytes); CHECK(sscanf(h, "DATA %u %8s %u", &n, crc2, &us) == 3 && !strcmp(crc, crc2));
+        // capture details ride along when they are on
+        cmd("XW_META ON", NULL); SCENE(2, 4000, 300); h = cmd("XW_GATE 16380 0 16 1000 MAG 100 8", NULL); SECOND();
+        CHECK(!strncmp(h, "XW_GATE HIT 3 ", 14) && strstr(second, " XW2 ") && strstr(second, " 43 43 43 0 12380\n") == strchr(second, '\n') - 17); cmd("XW_META OFF", NULL);
+        // the 10-bit format, and a short capture
+        SCENE(1, 100, 300); h = cmd("XW_GATE 1024 0 20 1000 MAG 100 8", &bytes); SECOND(); CHECK(!strncmp(h, "XW_GATE HIT 2 ", 14) && !strncmp(second, "DATA 1024 ", 10) && out_len - (size_t)(strchr(second, '\n') + 1 - out) == (1024u * 20 + 7) / 8);
+        // nothing ever passes: it ends at the time limit, having rested the idle task, and says the largest sample it saw
+        SCENE(1000000, 0, 0); h = cmd("XW_GATE 16380 0 16 1000 MAG 100 8", &bytes);
+        CHECK(sscanf(h, "XW_GATE TIMEOUT %u %llu %u %u%7s", &attempts, &waited, &hits, &peak, tail) == 4 && attempts == 500 && waited == 1000000 && hits == 0 && peak == 3 && bytes == 0);
+        CHECK(rests == 3 && stop_asked == 499);                                                                  // one tick in every 250 ms; the host is looked for after every miss but the last
+        // a level below the noise passes at once; a level above the burst never does
+        SCENE(1000000, 0, 0); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 1000 MAG 3 8", NULL), "XW_GATE HIT 1 2000 ", 19));
+        SCENE(0, 4000, 300); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 20 MAG 301 8", NULL), "XW_GATE TIMEOUT 10 20000 0 300", 30));
+        SCENE(0, 4000, 300); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 20 MAG 300 8", NULL), "XW_GATE HIT 1 ", 14));
+        // count: a burst shorter than asked for is not enough (40 samples = 10 looked at)
+        SCENE(0, 16340, 300); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 20 MAG 100 11", NULL), "XW_GATE TIMEOUT 10 20000 10 300", 31));
+        SCENE(0, 16340, 300); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 20 MAG 100 10", NULL), "XW_GATE HIT 1 2000 10 300", 25));
+        // negative samples count by their size: the burst's I alternates +300 / -300, and with a stride of 4 only the negative ones are looked at when it starts on an odd sample
+        SCENE(0, 4001, 300); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 20 MAG 300 8", NULL), "XW_GATE HIT 1 ", 14));
+        // FLAG: bit 27, whatever the level of the samples
+        SCENE(3, 4000, 2); h = cmd("XW_GATE 16380 0 16 1000 FLAG 0 8", NULL); CHECK(sscanf(h, "XW_GATE HIT %u %llu %u %u", &attempts, &waited, &hits, &peak) == 4 && attempts == 4 && hits == 3095 && peak == 40);
+        SCENE(1000000, 0, 0); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 30 FLAG 0 1", NULL), "XW_GATE TIMEOUT 15 30000 0 3", 28));
+        // RISE: a capture that is loud from its first sample is passed over; one where the signal starts inside is taken
+        SCENE(0, 0, 300); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 20 MAG 100 8 RISE", NULL), "XW_GATE TIMEOUT 10 20000 4095 300", 33));
+        SCENE(0, 2044, 300); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 20 MAG 100 8 RISE", NULL), "XW_GATE TIMEOUT ", 16));      // the last sample looked at inside the first eighth is loud
+        SCENE(0, 2045, 300); CHECK(!strncmp(cmd("XW_GATE 16380 0 16 20 MAG 100 8 RISE", NULL), "XW_GATE HIT 1 ", 14));
+        // the host stops it: after three looks
+        SCENE(1000000, 0, 0); stop_after = 2; h = cmd("XW_GATE 16380 0 16 60000 MAG 100 8", &bytes); CHECK(!strncmp(h, "XW_GATE STOPPED 3 6000 0 3", 26) && bytes == 0);
+        // a capture that fails ends it with the capture's own error, and the gate is off afterwards
+        SCENE(0, 4000, 300); capture_fails = true; CHECK(!strcmp(cmd("XW_GATE 16380 0 16 1000 MAG 100 8", &bytes), "ERR capture_timeout") && bytes == 0); capture_fails = false;
+        // the hit line cannot be sent: counted as a failure, and the loop ends
+        { unsigned long f0 = xw_send_failures; SCENE(0, 4000, 300); send_fails = true; out_len = 0; char c[] = "XW_GATE 16380 0 16 1000 MAG 100 8"; CHECK(burst_common_command(c)); send_fails = false; CHECK(xw_send_failures == f0 + 1 && out_len == 0); }
+        // afterwards a plain capture is sent whatever it holds: the gate does not linger
+        SCENE(1000000, 0, 0); h = cmd("CAP16 16380 0", &bytes); CHECK(!strncmp(h, "DATA 16380 ", 11) && bytes == 16380 * 2);
+        h = cmd("XW_GATE 256 0 16 1 FLAG 0 64", NULL); CHECK(!strncmp(h, "XW_GATE TIMEOUT 1 2000 0 3", 26));                // the smallest of everything
+        // arguments
+        const char *bad[] = { "XW_GATE 16380 0 16 1000 MAG 0 8", "XW_GATE 16380 0 16 1000 MAG 512 8", "XW_GATE 16380 0 16 1000 FLAG 1 8", "XW_GATE 16380 0 16 1000 MAG 100 0", "XW_GATE 16380 0 16 1000 MAG 100 4096",
+            "XW_GATE 255 0 16 1000 MAG 100 8", "XW_GATE 16381 0 16 1000 MAG 100 8", "XW_GATE 16380 7 16 1000 MAG 100 8", "XW_GATE 16380 0 8 1000 MAG 100 8", "XW_GATE 16380 0 16 0 MAG 100 8", "XW_GATE 16380 0 16 60001 MAG 100 8",
+            "XW_GATE 16380 0 16 1000 LOUD 100 8", "XW_GATE 16380 0 16 1000 MAG 100", "XW_GATE 16380 0 16 1000 MAG 100 8 FALL", "XW_GATE 16380 0 16 1000 MAG 100 8 RISE x", "XW_GATE ", "XW_GATE 256 0 16 1 FLAG 0 65" };
+        for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) CHECK(!strcmp(cmd(bad[i], &bytes), "ERR xw_gate_args") && bytes == 0);
+        CHECK(!strncmp(cmd("XW_GATE 16380 0 16 60000 MAG 511 4095", NULL), "XW_GATE TIMEOUT ", 16));                           // the largest of everything is accepted
+        { char a[] = "XW_GATE", b[] = "XW_GATE?"; CHECK(!burst_common_command(a)); CHECK(!burst_common_command(b)); }
+        scene_quiet_for = -1;
+        CHECK(!strcmp(cmd("INFO", NULL), "C5SDR 6 burst 16380")); h = cmd("CAP16 16380 0", &bytes); CHECK(!strstr(h, "XW") && bytes == 16380 * 2);
     }
 
     printf("sdr-xw host test ok: %d checks\n", checks);

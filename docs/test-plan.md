@@ -303,6 +303,35 @@ is simply whether it runs.
 Send: the downloaded report from each board. It holds levels per megahertz
 and no packets, so it can be committed.
 
+### Step I: waiting for a signal on the board (receivers on the espsdr-web build from 27 December on, about 10 minutes each)
+
+The reason for this build: the radio should listen several times longer.
+Nothing here has run on a board.
+
+1. Main tool, connect. The *Send* control beside the gain should be enabled.
+   On a stock board it stays disabled and says why.
+2. Hardware AGC on, a Wi-Fi channel with traffic, *Send: only captures with
+   a signal*. Expect every capture drawn to hold a signal, and the line under
+   the control to give looks per capture and a listening share. Note both.
+3. Tune somewhere empty. Expect "Nothing passed in the last wait" and no new
+   captures, and the controls to keep responding (each wait is half a second).
+4. If AGC mode passes everything, or nothing, on some chip, the signal flag
+   does not behave there as it did on 22 December: say which chip.
+5. Manual gain, same channel. Expect "Measuring the noise…" for six captures,
+   then a level. If nothing passes, the six captures all held traffic: try
+   again on a quieter channel and then retune.
+6. *Only captures where a signal starts*, BLE channel 37 (2402 MHz), packet
+   decoding on. This is the mode the decoders want: note whether the count of
+   decoded packets per minute goes up against *every capture*.
+7. Run the self-test. The new lines: "the radio listens N % of the time at
+   R MS/s (M % when every capture is sent)". Those numbers are the result.
+8. With the signal source on another board in its default pattern, repeat
+   step E's count: the default pattern should now be visible without the
+   dense one.
+
+Send: the self-test JSON from each chip (safe to commit) and the notes from
+2, 4 and 6.
+
 ### Order and time
 
 A (waiting) → B (20 min) → C (10) → D (15) → E (25) → F (15) → G (15). About

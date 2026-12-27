@@ -39,7 +39,11 @@ raw frame transmit in the signal source does not work (test plan step F). Its
 packets have Espressif's contents, not ours, so it serves the constellation
 view, not a byte-for-byte decoder check.
 
-## 2. Triggered capture: gate on the board instead. Recommended next.
+## 2. Triggered capture: gate on the board instead. Built 27 December 2026 (`XW_GATE`), not yet measured.
+
+Built as described below, with two changes: the test for automatic gain is
+the chip's signal flag (bit 27) instead of a level, and every fourth sample
+is looked at so that the look costs less than the capture.
 
 ### What the hardware offers
 

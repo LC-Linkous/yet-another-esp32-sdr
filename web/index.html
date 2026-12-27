@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.23.0">
+<link rel="stylesheet" href="css/style.css?v=1.24.0">
 </head>
 <body>
 <div class="wrap">
@@ -92,6 +92,15 @@
     <label class="inline"><input type="checkbox" id="agc" checked> Hardware AGC</label>
     <label for="gain">Manual gain index <span id="gainval">40</span></label>
     <input type="range" id="gain" min="0" max="60" value="40" disabled>
+  </div>
+  <div>
+    <label for="gate" title="Needs the espsdr-web build of the receiver firmware. The board then captures again and again without sending, and sends only a capture that holds a signal, so far less of the air time is missed while a capture travels to the computer. With hardware AGC the test is the chip's own signal flag; with manual gain it is the size of the samples, measured against a few plain captures taken first.">Send</label>
+    <select id="gate" disabled>
+      <option value="all" selected>every capture</option>
+      <option value="signal">only captures with a signal</option>
+      <option value="rise">only captures where a signal starts</option>
+    </select>
+    <div class="hint" id="gateInfo" role="status"></div>
   </div>
       </div>
     </div>
@@ -456,6 +465,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.23.0"></script>
+<script type="module" src="js/app.js?v=1.24.0"></script>
 </body>
 </html>

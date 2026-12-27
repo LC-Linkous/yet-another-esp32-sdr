@@ -71,6 +71,18 @@ stores 1 to 24 of `A-Z a-z 0-9 . _ -` (first a letter or digit) in the
 board's flash and `XW_LABEL -` removes it. The page reads the label when it
 connects. Neither command changes the receiver or any other reply.
 
+**`XW_GATE`** (the same build, third patch): the board captures again and
+again without sending and sends the first capture that holds a signal.
+`XW_GATE <samples> <rate> <16|20> <timeout_ms> MAG <level> <count> [RISE]`
+or `… FLAG 0 <count> [RISE]`. Every fourth sample is looked at; a capture
+passes when at least `count` of those reach `level` (|I| or |Q|, 10-bit
+units) or, for `FLAG`, have bit 27 set. `RISE` also asks that none in the
+first eighth pass. The first reply line is `XW_GATE HIT|TIMEOUT|STOPPED
+<attempts> <us> <hits or best> <peak>`; after `HIT` the usual `DATA` line and
+samples follow. Any byte from the host stops a running gate. The page uses
+it from the *Send* control: with hardware AGC it asks for `FLAG`, with manual
+gain for `MAG` at a level taken from six plain captures (`web/js/device/gate.js`).
+
 ## Serial
 
 Web Serial at 2 000 000 baud. Text commands end in `\n`; errors start with

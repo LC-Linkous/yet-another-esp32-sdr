@@ -47,12 +47,40 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
 { const b = new Float32Array(100).fill(-90); b[7] = -50; b[8] = -75; const s = spectrumStats(b);
   assert.deepEqual(s, { floorDb: -90, peakDb: -50, overFloorDb: 40, busyPct: 2 }); }
 
+// ---- a board whose firmware can wait for a signal (XW_GATE): both gate measurements are taken at every rate ----
+{
+  const radio = fakeRadio(), plain = radio.capture, asked = [];
+  radio.hasGate = true;
+  radio.capture = async o => {
+    if (!o.gate) return plain(o);
+    asked.push({ ...o.gate, rate: o.rate, gainMode: o.gainMode, bits: o.bits });
+    await new Promise(res => setTimeout(res, 2));
+    // a gate nothing can pass: 250 looks in half a second. the real one: a hit after 12 looks and 30 ms
+    if (o.gate.level === 511) return { gate: { result: 'timeout', attempts: 250, waitedUs: 500000, hits: 0, peak: 37 }, iq: null, retries: 0 };
+    return { ...(await plain(o)), gate: { result: 'hit', attempts: 12, waitedUs: 30000, hits: 90, peak: 210, listening: 0.4 } };
+  };
+  const said = [], { report } = await runSelfTest({ radio, settings, options: quick, progress: t => said.push(t), pageRate: async s => ({ captures: 90, seconds: s }) });
+  assert.equal(report.format, 9); assert.deepEqual(report.steps.gate.map(r => r.rate), [16e6, 20e6, 80e6]);
+  for (const r of report.steps.gate) {
+    assert.equal(r.errors, 0); assert.deepEqual([r.idle.gates, r.idle.timeouts, r.idle.attempts, r.idle.msPerAttempt], [4, 4, 1000, 2]);
+    assert.equal(r.idle.listening, 0.5, 'one capture is 1 ms long and a look takes 2 ms: the radio listens half the time');
+    assert.ok(r.live.hits > 0 && r.live.attemptsPerHit === 12 && r.live.listening === 0.4 && r.live.hitsPerSecond > 0); assert.ok(r.plainListening > 0 && r.plainListening < 0.5);
+  }
+  assert.ok(asked.every(g => g.gainMode === 'HARDWARE' && g.bits === 8)); assert.ok(asked.some(g => g.test === 'FLAG' && g.count === 4 && g.timeoutMs === 500));
+  assert.ok(said.some(t => /the radio listens 50 % of the time at 16 MS\/s \(\d+ % when every capture is sent\)/.test(t)), said.join('\n')); assert.ok(said.some(t => /12 looks each/.test(t)));
+  // a board that refuses the gate: said, and the rest of the test goes on
+  radio.capture = async o => { if (o.gate) throw new Error('ERR xw_gate_args'); return plain(o); };
+  const again = await runSelfTest({ radio, settings, options: quick, pageRate: async s => ({ captures: 90, seconds: s }) });
+  assert.ok(again.report.steps.gate.every(r => r.errors === 3 && r.lastError === 'ERR xw_gate_args')); assert.ok(again.report.summary.some(t => /no measurement succeeded \(ERR xw_gate_args\)/.test(t))); assert.equal(again.report.steps.interrupt.ok, true, 'the rest of the test went on');
+}
+
 // ---- a healthy 2.4 GHz board: everything runs, the sweep completes without errors ----
 {
   const radio = fakeRadio(), said = [];
   const { report, recording } = await runSelfTest({ radio, settings, options: { ...quick, label: 'XIAO ESP32-S3' }, progress: t => said.push(t),
     pageRate: async s => ({ captures: 90, seconds: s }) });
   assert.equal(report.format, SELFTEST_FORMAT); assert.equal(report.scope, 'full'); assert.equal(report.kind, 'self-test'); assert.equal(report.board.supports5GHz, false);
+  assert.equal(report.steps.gate, undefined, 'a board without XW_GATE is not asked to wait for a signal');
   assert.deepEqual(report.steps.identity.map(c => c.cmd), ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?']);
   assert.equal(report.steps.rates.length, 6, 'three rates at two depths');
   assert.ok(report.steps.rates.every(r => r.captures > 0 && r.perSecond > 0 && r.medianMs.read === 30 && r.medianMs.wait === 2));

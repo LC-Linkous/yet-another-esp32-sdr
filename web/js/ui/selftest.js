@@ -13,6 +13,7 @@
  * It retunes the radio and can reboot the board. The page's own capture loop
  * is paused by the caller while it runs.
  */
+import { GateTally, FLAG_COUNT, GATE_TIMEOUT_MS } from '../device/gate.js';
 import { $ } from '../plot/dom.js';
 import { decodeFrame } from '../decode/pipeline.js';
 import { WIFI5_CHANNELS } from '../decode/ieee80211g.js';
@@ -21,7 +22,8 @@ import { receives, supports5GHz, rangeText } from '../device/ranges.js';
 import { preferredRate, hopPlan, hopOffset } from './packets.js';
 import { sourceOf, sequenceStats } from '../decode/xwsource.js';
 
-export const SELFTEST_FORMAT = 8;      // 6: signal source packets counted by sequence number. 7: gain used per step, on the espsdr-web receiver build.
+export const SELFTEST_FORMAT = 9;      // 9: waiting for a signal on the board (XW_GATE), where the firmware has it.
+// (was 8)      // 6: signal source packets counted by sequence number. 7: gain used per step, on the espsdr-web receiver build.
 // 8: gain index is 7 bits (format 7 reported values 128 too high on flagged samples); flaggedCaptures added      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
 const REFERENCE_24 = [{ ch: 1, mhz: 2412 }, { ch: 6, mhz: 2437 }, { ch: 11, mhz: 2462 }];
@@ -132,6 +134,33 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     const ok = steps.rates.filter(r => r.captures), at = r => `${r.perSecond}/s at ${r.rate / 1e6} MS/s ${r.bits}-bit`;
     if (ok.length) { const best = ok.reduce((a, b) => b.perSecond > a.perSecond ? b : a), worst = ok.reduce((a, b) => b.perSecond < a.perSecond ? b : a); say(`Capture rate with nothing drawn: ${at(worst)} to ${at(best)}.`); }
     else say('Capture rate: no capture succeeded.');
+  }
+
+  // ---- 2b. waiting for a signal on the board (XW_GATE, espsdr-web receiver build) ----
+  // Two measurements per rate. "idle": a gate nothing can pass, so the board only loops; its time per look against the length
+  // of one capture is the share of the time the radio listens while it waits. "live": the real gate (the chip's signal flag,
+  // automatic gain), which shows how many looks and how long a capture with a signal in it costs here and now.
+  if (full && radio.hasGate && !stop() && !radio.failed) {
+    steps.gate = [];
+    for (const rate of rates) {
+      if (stop() || radio.failed) break;
+      progress(`Waiting for a signal on the board: ${rate / 1e6} MS/s…`);
+      const plain = steps.rates.find(r => r.rate === rate && r.bits === 8), captureUs = plain?.medianCaptureUs ?? null;
+      const row = { rate, errors: 0, plainListening: plain && captureUs ? round(plain.perSecond * captureUs / 1e6, 3) : null }, idle = new GateTally(), live = new GateTally();
+      const gated = async (gate, tally) => { try { const cap = await radio.capture({ ...base, rate, bits: 8, gainMode: 'HARDWARE', gate }); tally.add(cap.gate, cap.captureUs ?? captureUs); return cap; } catch (e) { row.errors++; row.lastError = message(e); return null; } };
+      for (let i = 0; i < 4 && row.errors < 3 && !radio.failed; i++) await gated({ test: 'MAG', level: 511, count: 4095, timeoutMs: 500 }, idle);
+      const t0 = now(); let hitRetries = 0;
+      while (now() - t0 < opt.secondsPerRate * 1000 && row.errors < 3 && !radio.failed) { const cap = await gated({ test: 'FLAG', level: 0, count: FLAG_COUNT, timeoutMs: GATE_TIMEOUT_MS }, live); hitRetries += cap?.retries || 0; }
+      row.idle = idle.summary(); row.live = live.summary(); row.live.seconds = round((now() - t0) / 1000, 2); row.live.hitsPerSecond = round(live.hits / ((now() - t0) / 1000)); row.live.retries = hitRetries;
+      // idle: nothing was sent, so the capture length comes from the plain run at this rate
+      row.idle.listening = captureUs && row.idle.msPerAttempt ? round(Math.min(1, captureUs / 1000 / row.idle.msPerAttempt), 3) : null;
+      steps.gate.push(row);
+    }
+    const ok = steps.gate.filter(r => r.idle.listening != null), pc = x => Math.round(x * 100) + ' %';
+    if (ok.length) say(`Waiting for a signal on the board: the radio listens ${ok.map(r => `${pc(r.idle.listening)} of the time at ${r.rate / 1e6} MS/s (${r.plainListening != null ? pc(r.plainListening) : '?'} when every capture is sent)`).join(', ')}.`);
+    else if (steps.gate.length) say('Waiting for a signal on the board: no measurement succeeded' + (steps.gate[0].lastError ? ` (${steps.gate[0].lastError})` : '') + '.');
+    const got = steps.gate.filter(r => r.live.hits);
+    if (got.length) say(`With the gate on: ${got.map(r => `${r.live.hitsPerSecond} captures/s with a signal at ${r.rate / 1e6} MS/s, ${r.live.attemptsPerHit} looks each`).join('; ')}.`);
   }
 
   // ---- 3. the same through the page's own loop (drawing, recording hooks, decoder as set) ----

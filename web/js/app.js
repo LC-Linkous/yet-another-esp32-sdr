@@ -23,6 +23,7 @@
 
 import { EspSdr, PROTOCOL_BASELINE } from './device/espsdr.js';
 import { SimSdr } from './device/sim.js';
+import { gateFor, noiseCeiling, GateTally, GATE_CALIBRATION } from './device/gate.js';
 import { SigmfPlayer } from './device/player.js';
 import { initRecorder } from './ui/recorder.js';
 import { initPackets } from './ui/packets.js';
@@ -352,6 +353,10 @@ function applyLimits(info) {
   rate.value = rates.includes(keep) ? keep : rates[0];
   rate.dataset.single = rates.length < 2 ? '1' : '';
   savedSettings?.restore(['rate', 'bw']);   // the options just rebuilt may include what was remembered
+  // Sending only captures with a signal needs XW_GATE (the espsdr-web receiver build); elsewhere the control stays on "every capture".
+  const gate = $('#gate'), canGate = !!session.radio?.hasGate;
+  gate.disabled = !canGate; if (!canGate) gate.value = 'all';
+  gateCal.key = null; showGate(canGate || session.simulated || session.replay ? '' : 'This firmware sends every capture. The espsdr-web build of the receiver can wait for a signal.');
   updateTakeover();
   const bw = $('#bw'), keepBw = bw.value, lim = info.bandwidth;
   const steps = lim ? BW_STEPS.filter(m => m >= lim[0] && m <= lim[1]) : [];
@@ -379,14 +384,31 @@ function scheduleDraw() {
   });
 }
 
+// Waiting for a signal on the board (the Send control): what the fixed-gain level was measured for, and how the waits are going.
+const gateCal = { key: null, ceilings: [] };
+let gateTally = new GateTally(), gateShown = 0;
+function showGate(text) { $('#gateInfo').textContent = text; }
+
 async function loop() {
   while (session.running) {
     const radio = session.radio;
     // Paused: the connection stays up and the link stays quiet, so the console has it to itself.
     if (session.paused) { await new Promise(r => setTimeout(r, 100)); continue; }
     try {
-      const cap = await radio.capture(settings());
+      const s = settings(), want = radio.hasGate ? gateFor($('#gate').value, s, gateCal) : {};
+      if (want.gate) s.gate = want.gate;
+      const cap = await radio.capture(s);
       if (!session.running) break;              // Disconnect landed while the capture was in flight
+      if (want.calibrate) { gateCal.ceilings.push(noiseCeiling(cap.iq)); showGate(`Measuring the noise at this gain: ${gateCal.ceilings.length} of ${GATE_CALIBRATION}…`); }
+      if (cap.gate) {
+        gateTally.add(cap.gate, cap.captureUs);
+        if (performance.now() - gateShown > 500 || !cap.iq) {
+          gateShown = performance.now(); const t = gateTally.summary(); gateTally = new GateTally();
+          showGate(`${cap.iq ? '' : 'Nothing passed in the last wait. '}${t.attemptsPerHit != null ? `${t.attemptsPerHit} looks per capture sent` : `${t.attempts} looks, none sent`}${t.listening != null ? `, listening ${Math.round(t.listening * 100)} % of the wait` : ''}`
+            + (s.gate.test === 'MAG' ? `. Level ${s.gate.level} of 511; largest sample seen ${cap.gate.peak}.` : '. Test: the chip\'s signal flag.'));
+        }
+        if (!cap.iq) continue;                  // the wait ran out with nothing to show: ask again
+      }
       cap.seq = captureSeq++;
       cap.t = Date.now() / 1000;
       lastPeakDbfs = cap.peakDb;
@@ -671,6 +693,7 @@ $('#calFromPeak').addEventListener('click', () => {
 });
 $('#gain').addEventListener('input', () => { $('#gainval').textContent = $('#gain').value; });
 $('#agc').addEventListener('change', () => { $('#gain').disabled = $('#agc').checked; });
+$('#gate').addEventListener('change', () => { gateCal.key = null; gateTally = new GateTally(); showGate($('#gate').value === 'all' ? '' : 'Waiting for a signal…'); });
 $('#hold').addEventListener('change', () => { spectrum.resetHold(); $('#holdreset').disabled = $('#hold').value === 'live'; });
 $('#holdreset').addEventListener('click', () => spectrum.resetHold());
 

@@ -26,6 +26,8 @@ const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, i) => {
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
   return c >>> 0;
 });
+import { gateCommand, parseGateLine, listeningShare } from './gate.js';
+
 export function crc32(bytes) {
   let c = 0xffffffff;
   for (const b of bytes) c = CRC_TABLE[(c ^ b) & 255] ^ (c >>> 8);
@@ -216,8 +218,8 @@ export class EspSdr {
     return out;
   }
 
-  async _line(prefix = '', limit = 512) {
-    let s = '', end = performance.now() + 5000;
+  async _line(prefix = '', limit = 512, waitMs = 5000) {
+    let s = '', end = performance.now() + waitMs;
     for (let j = 0; j < limit; j++) {
       const b = (await this._read(1, end))[0];
       if (b === 10) { s = s.trim(); if (prefix && !s.startsWith(prefix)) throw new Error(s || 'Empty response'); return s; }
@@ -454,6 +456,7 @@ export class EspSdr {
     }
     // Also from the espsdr-web build: a name kept on the board, and XW_HEALTH? (asked only when something wants it,
     // because it reads the chip's temperature sensor).
+    this.hasGate = caps.includes('XW_GATE');       // XW_GATE: the board sends only a capture that holds a signal (./gate.js)
     this.hasHealth = caps.includes('XW_HEALTH'); this.hasLabel = caps.includes('XW_LABEL'); this.label = null;
     if (this.hasLabel) {
       try { await this._cmd('XW_LABEL?'); const m = /^XW_LABEL (\S+)$/.exec(await this._line()); this.label = m && m[1] !== '-' ? m[1] : null; if (this.label) this.onLog('← this board is labelled ' + this.label); }
@@ -559,7 +562,8 @@ export class EspSdr {
   // samples: leave out for a full capture; a shorter one (256 or more) is quicker to fetch, for sweeps that want many looks
   capture(opts) { return this._exclusive(() => this._capture(opts)); }
 
-  async _capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gainMode = 'HARDWARE', gain = 40, bandwidth = null, window: win = 'hann', iqCorrect = false, samples = null } = {}) {
+  async _capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gainMode = 'HARDWARE', gain = 40, bandwidth = null, window: win = 'hann', iqCorrect = false, samples = null, gate = null } = {}) {
+    if (gate && !this.hasGate) throw new Error('This firmware cannot wait for a signal: the espsdr-web build of the receiver can.');
     if (!this.port) throw new Error('Connect the board first.');
     const divider = RATE_CODES.indexOf(rate);
     if (divider < 0) throw new Error('Unsupported sample rate.');
@@ -569,15 +573,23 @@ export class EspSdr {
     const bw = bandwidth == null ? this.bwSetting : await this.setBandwidth(bandwidth);
 
     const n = Math.max(nfft, 256, Math.min(this.maxSamples, 16380, samples ?? 16380));
-    let bytes, captureUs, retries = 0, details = null;
+    let bytes, captureUs, retries = 0, details = null, gated = null;
     // Where the time of one capture goes (ms), for the self-test: applying the controls, waiting
     // for the board to capture and answer, reading the samples off the link, and the page's own DSP.
     const timing = { setupMs: performance.now() - start, waitMs: 0, readMs: 0, dspMs: 0 };
     for (let attempt = 0; ; attempt++) {
       const sent = performance.now();
-      await this._cmd(`CAP${bits * 2} ${n} ${divider}`);
+      await this._cmd(gate ? gateCommand(n, divider, bits, gate) : `CAP${bits * 2} ${n} ${divider}`);
       try {
-        const header = await this._line();
+        let header = await this._line('', 512, gate ? gate.timeoutMs + 3000 : 5000);
+        if (header.startsWith('ERR')) throw new Error(header);
+        if (gate) {
+          // first the board says how the wait ended; samples follow only after a hit
+          gated = parseGateLine(header);
+          if (!gated) throw Object.assign(new Error('Bad gate reply'), { code: 'DAMAGED' });
+          if (gated.result !== 'hit') return { gate: gated, iq: null, frequency: this.frequency, rate, bits, gain: g, bandwidth: bw, retries: attempt, elapsedMs: performance.now() - start };
+          header = await this._line();
+        }
         const answered = performance.now();
         if (header.startsWith('ERR')) throw new Error(header);
         const h = /^DATA (\d+) ([0-9a-fA-F]{1,8}) (\d+)(?: XW([12]) (\d+) (\d+) (\d+) (\d+) (\d+)(?: (\d+))?)?$/.exec(header);
@@ -634,6 +646,8 @@ export class EspSdr {
       peakHz: this.frequency * 1e6 + (peak - nfft / 2) * rate / nfft,
       peakDb: ps[peak],
       captureUs, samples: n, retries,
+      // gated captures only: how the board's wait went ({ result: 'hit', attempts, waitedUs, hits, peak }) and the share of it spent capturing
+      gate: gated && { ...gated, listening: listeningShare(gated, captureUs) },
       // espsdr-web receiver build only: gain indices the capture was taken at, and the board's clock when it finished
       gainUsed: details?.gainUsed ?? null, boardUs: details?.boardUs ?? null,
       elapsedMs: performance.now() - start,

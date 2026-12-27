@@ -2,6 +2,29 @@
 
 ## [Unreleased] — task-first layout
 
+### Receiver, espsdr-web build: wait for a signal on the board (gated capture)
+
+- **`XW_GATE`** (third patch): the board captures again and again without
+  sending, looks at each capture itself, and sends the first one that holds
+  a signal. The 43 ms a capture takes to reach the computer is then spent
+  only on captures worth having.
+- **Send** control in the main tool, next to the gain: *every capture*,
+  *only captures with a signal*, *only captures where a signal starts*.
+  Enabled when the board lists `XW_GATE`. With hardware AGC the test is the
+  chip's signal flag; with manual gain the page first takes six plain
+  captures and sets a level clear of the quietest. The line under the
+  control says how many looks each capture cost and what share of the wait
+  the radio was listening.
+- **Self-test** (format 9) measures it at every rate: the listening share
+  while waiting, beside the share when every capture is sent, and how many
+  captures with a signal arrive per second.
+- Stock ESP-SDR and earlier espsdr-web builds do not list `XW_GATE`, are
+  never asked, and keep the control disabled.
+- Run on a PC against stand-ins (353 checks for the patched receiver code)
+  and in a browser against a mock board. Not yet built or run on a board:
+  the 13 to 53 % expectation is a bound, and the self-test will replace it
+  with a measurement.
+
 ### Receiver, espsdr-web build: board health and a name for each board
 
 - **`XW_HEALTH?`** (second patch, `firmware/sdr-xw/patches/0002-…`): why the
