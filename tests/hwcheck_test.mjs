@@ -2,7 +2,7 @@
 // The hardware check's arithmetic, and one whole run against the simulated receiver.
 import assert from 'node:assert/strict';
 import { BAND_PRESETS, defaultBands, bandProblem, bandInRange, resolveGain, pickRate, halfSpan, plan, BandReading, summarize, compare, bandVerdict, antennaVerdict, choose, readingsNeeded, SAMPLES,
-  surveyPoints, surveyRow, hasXiaoC6Switch, SWITCH_STATES, FFT, toDb } from '../web/js/ui/hwcheck.js';
+  surveyPoints, surveyRow, healthFindings, BAD_RESETS, hasXiaoC6Switch, SWITCH_STATES, FFT, toDb } from '../web/js/ui/hwcheck.js';
 import { SimSdr } from '../web/js/device/sim.js';
 
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }, eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
@@ -104,5 +104,17 @@ eq(SWITCH_STATES.released, [[14, 'Z'], [3, 'Z']]); ok(Object.values(SWITCH_STATE
   ok(wifi.cellsDb.every(x => x != null) && empty.cellsDb.every(x => x != null), 'every megahertz measured');
   ok(wifi.peakOverFloorDb > empty.peakOverFloorDb + 3, `the simulator's Wi-Fi stands out (${wifi.peakOverFloorDb} dB) where the empty band does not (${empty.peakOverFloorDb} dB)`);
   ok(toDb(1) === 0);
+}
+// board health
+{
+  const good = { v: 1, reset: 'power-on', reset_code: 1, uptime_ms: 125000, temp_c: 41.5, heap_free: 262144, heap_min: 250000, captures_sent: 320, send_failures: 0, label: '' };
+  const f = h => healthFindings(h), txt = h => f(h).map(x => x.text).join('\n'), lv = h => f(h).map(x => x.level);
+  eq(lv(good), ['ok', 'ok', 'ok', 'ok']); ok(/power was applied; up for 2 min/.test(txt(good))); ok(/41\.5 °C/.test(txt(good))); ok(/256 kB free, never below 244 kB/.test(txt(good))); ok(/320 sent, none lost/.test(txt(good)));
+  for (const r of Object.keys(BAD_RESETS)) { const x = f({ ...good, reset: r }); eq(x[0].level, 'warn', r); ok(x[0].text.includes(BAD_RESETS[r])); }
+  ok(/try another cable/.test(txt({ ...good, reset: 'brownout' }))); ok(/by USB/.test(txt({ ...good, reset: 'usb' }))); eq(f({ ...good, reset: 'something-new' })[0].level, 'ok', 'a reason this page does not know is shown as the board gave it');
+  eq(f({ ...good, temp_c: 72 })[1].level, 'warn'); eq(f({ ...good, temp_c: 88 })[1].level, 'fail'); eq(f({ ...good, temp_c: null })[1].level, 'info'); eq(f({ ...good, temp_c: 250 })[1].level, 'warn'); eq(f({ ...good, temp_c: 'hot' })[1].level, 'warn');
+  eq(f({ ...good, heap_min: 9000 })[2].level, 'warn'); eq(f({ ...good, send_failures: 3 })[3].level, 'warn'); ok(/3 not delivered whole/.test(txt({ ...good, send_failures: 3 })));
+  eq(f(null)[0].level, 'fail'); eq(f('x')[0].level, 'fail'); eq(lv({}), ['warn', 'warn'], 'an empty reply says what is missing and invents nothing'); ok(/did not say why/.test(txt({})) && /did not report a temperature/.test(txt({})));
+  ok(/1\.5 h/.test(txt({ ...good, uptime_ms: 5400e3 }))); ok(/45 s/.test(txt({ ...good, uptime_ms: 45000 })));
 }
 console.log(`hwcheck_test: ${n} checks passed`);

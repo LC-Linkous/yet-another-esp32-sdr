@@ -6,7 +6,9 @@
 // checked out and patched: the sdrxw job of .github/workflows/firmware.yml, or
 //
 //   git -C <esp-sdr at the pin> apply <this repo>/firmware/sdr-xw/patches/*.patch
-//   cc -std=gnu17 -Wall -Wextra -Werror -I firmware/test/fake_sdr -I <esp-sdr>/main/common firmware/test/sdrxw_host.c -o /tmp/sdrxw_host && /tmp/sdrxw_host
+//   cc -std=gnu17 -Wall -Wextra -Werror -I firmware/test/fake_sdr -I <esp-sdr>/main/common firmware/test/sdrxw_host.c <esp-sdr>/main/common/xw_health.c -o /tmp/sdrxw_host && /tmp/sdrxw_host
+//
+// Add -DXW_TEST_NO_TSENS to both files for a chip without a temperature sensor.
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -22,8 +24,9 @@ static uint32_t words[16384];
 #define IQ_BUFFER words
 #define IQ_WORDS 16380u
 static char out[70000]; static size_t out_len;
-static bool send_bytes(const void *d, size_t n) { memcpy(out + out_len, d, n); out_len += n; out[out_len] = 0; return true; }
-static void reply(const char *s) { send_bytes(s, strlen(s)); }
+static bool send_fails_now(void);
+static bool send_bytes(const void *d, size_t n) { if (send_fails_now()) return false; memcpy(out + out_len, d, n); out_len += n; out[out_len] = 0; return true; }
+static void reply(const char *s) { memcpy(out + out_len, s, strlen(s)); out_len += strlen(s); out[out_len] = 0; }
 static int64_t now_us = 123456789012LL;
 int64_t esp_timer_get_time(void) { return now_us; }
 uint32_t esp_rom_crc32_le(uint32_t crc, const uint8_t *p, uint32_t n) { crc = ~crc; while (n--) { crc ^= *p++; for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xedb88320u & -(crc & 1)); } return ~crc; }
@@ -31,6 +34,29 @@ typedef enum { BURST_SERIAL_USB, BURST_SERIAL_UART } burst_serial_port_t;
 static burst_serial_port_t burst_serial_port(void) { return BURST_SERIAL_USB; }
 static unsigned burst_serial_baud(void) { return 0; }
 static void vTaskDelay(int t) { (void)t; }
+// ---- the board around XW_HEALTH? and XW_LABEL: reset reason, memory, temperature sensor and one NVS namespace ----
+#include "esp_system.h"
+#include "esp_heap_caps.h"
+#include "nvs.h"
+#include "driver/temperature_sensor.h"
+static esp_reset_reason_t reset_was = ESP_RST_POWERON;
+esp_reset_reason_t esp_reset_reason(void) { return reset_was; }
+size_t heap_caps_get_free_size(uint32_t caps) { (void)caps; return 123456; }
+size_t heap_caps_get_minimum_free_size(uint32_t caps) { (void)caps; return 98765; }
+static float chip_celsius = 41.46f; static int tsens_installs, tsens_reads; static bool tsens_broken;
+esp_err_t temperature_sensor_install(const temperature_sensor_config_t *c, temperature_sensor_handle_t *out) { tsens_installs++; if (tsens_broken || c->range_min != -10 || c->range_max != 80) return ESP_FAIL; *out = (temperature_sensor_handle_t)&chip_celsius; return ESP_OK; }
+esp_err_t temperature_sensor_uninstall(temperature_sensor_handle_t h) { (void)h; return ESP_OK; }
+esp_err_t temperature_sensor_enable(temperature_sensor_handle_t h) { (void)h; return ESP_OK; }
+esp_err_t temperature_sensor_get_celsius(temperature_sensor_handle_t h, float *out) { (void)h; tsens_reads++; *out = chip_celsius; return ESP_OK; }
+static char flash_label[64]; static bool flash_has_label, flash_refuses; static int flash_commits, nvs_open_handles;
+esp_err_t nvs_open(const char *name, nvs_open_mode_t mode, nvs_handle_t *out) { if (strcmp(name, "xw") || (flash_refuses && mode == NVS_READWRITE)) return ESP_FAIL; nvs_open_handles++; *out = mode == NVS_READWRITE ? 2 : 1; return ESP_OK; }
+esp_err_t nvs_get_str(nvs_handle_t h, const char *key, char *out, size_t *size) { (void)h; if (strcmp(key, "label") || !flash_has_label) return ESP_ERR_NVS_NOT_FOUND; if (strlen(flash_label) + 1 > *size) return ESP_FAIL; strcpy(out, flash_label); return ESP_OK; }
+esp_err_t nvs_set_str(nvs_handle_t h, const char *key, const char *value) { if (h != 2 || strcmp(key, "label")) return ESP_FAIL; snprintf(flash_label, sizeof flash_label, "%s", value); flash_has_label = true; return ESP_OK; }
+esp_err_t nvs_erase_key(nvs_handle_t h, const char *key) { if (h != 2 || strcmp(key, "label")) return ESP_FAIL; if (!flash_has_label) return ESP_ERR_NVS_NOT_FOUND; flash_has_label = false; return ESP_OK; }
+esp_err_t nvs_commit(nvs_handle_t h) { if (h != 2) return ESP_FAIL; flash_commits++; return ESP_OK; }
+void nvs_close(nvs_handle_t h) { (void)h; nvs_open_handles--; }
+static bool send_fails;
+static bool send_fails_now(void) { return send_fails; }
 static unsigned frequency_mhz = 2442; static bool rx_ready;
 static bool frequency_valid(unsigned mhz) { return mhz >= 2400 && mhz <= 2500; }
 static void prepare_rx(void) { rx_ready = true; }
@@ -99,6 +125,53 @@ int main(void)
     { char a[] = "XW_META ONX", b[] = "XW_META", c[] = "XW_META  ON"; CHECK(!burst_common_command(a)); CHECK(!burst_common_command(b)); CHECK(!burst_common_command(c)); }
     // the commands it sits beside still work
     CHECK(!strncmp(cmd("SYNC 1796512345678", NULL), "SYNC 1796512345678", 18)); CHECK(!strcmp(cmd("FREQ 2450", NULL), "OK"));
+
+    // ---- XW_HEALTH?: the board's own state, on one line of JSON ----
+    {
+        unsigned v, code, heap, low; unsigned long long up; unsigned long sent, failed; char reset[32], temp[16], label[40];
+        const char *fmt = "XW_HEALTH {\"v\":%u,\"reset\":\"%31[^\"]\",\"reset_code\":%u,\"uptime_ms\":%llu,\"temp_c\":%15[^,],\"heap_free\":%u,\"heap_min\":%u,\"captures_sent\":%lu,\"send_failures\":%lu,\"label\":\"%39[^\"]";
+        h = cmd("XW_HEALTH?", NULL);
+        CHECK(sscanf(h, fmt, &v, reset, &code, &up, temp, &heap, &low, &sent, &failed, label) == 9);          // the label is empty, so the last field does not match
+        CHECK(v == 1 && !strcmp(reset, "power-on") && code == 1 && up == (unsigned long long)(now_us / 1000) && heap == 123456 && low == 98765 && failed == 0);
+        CHECK(strstr(h, "\"label\":\"\"}") && strlen(h) < 300 && h[strlen(h) - 1] == '}');
+        unsigned long before = sent; CHECK(before >= 9);                                                        // every capture above went out
+#ifdef XW_TEST_NO_TSENS
+        CHECK(!strcmp(temp, "null") && tsens_installs == 0);
+#else
+        CHECK(!strcmp(temp, "41.5") && tsens_installs == 1 && tsens_reads == 1);                               // rounded to a tenth; the sensor is started once, at the first question
+        chip_celsius = -3.26f; CHECK(strstr(cmd("XW_HEALTH?", NULL), "\"temp_c\":-3.3,")); chip_celsius = -0.04f; CHECK(strstr(cmd("XW_HEALTH?", NULL), "\"temp_c\":0.0,"));
+        chip_celsius = 63.0f; CHECK(strstr(cmd("XW_HEALTH?", NULL), "\"temp_c\":63.0,") && tsens_installs == 1 && tsens_reads == 4);
+        cmd("CAP16 256 0", NULL); CHECK(tsens_reads == 4);                                                      // a capture never reads the sensor
+        before++;
+#endif
+        // the counts follow the captures, and a transfer that fails is counted as that
+        cmd("CAP16 256 0", NULL); h = cmd("XW_HEALTH?", NULL); CHECK(sscanf(h, fmt, &v, reset, &code, &up, temp, &heap, &low, &sent, &failed, label) == 9 && sent == before + 1 && failed == 0);
+        send_fails = true; out_len = 0; { char c[] = "CAP16 256 0"; CHECK(burst_common_command(c)); } send_fails = false;
+        h = cmd("XW_HEALTH?", NULL); CHECK(sscanf(h, fmt, &v, reset, &code, &up, temp, &heap, &low, &sent, &failed, label) == 9 && sent == before + 1 && failed == 1);
+        // every reset reason has a word, and an unknown number does not break the line
+        static const char *words[] = { "unknown", "power-on", "reset-pin", "software", "crash", "interrupt-watchdog", "task-watchdog", "watchdog", "deep-sleep", "brownout", "sdio", "usb", "jtag", "efuse", "power-glitch", "cpu-lockup" };
+        for (int r = 0; r < 16; r++) { reset_was = (esp_reset_reason_t)r; h = cmd("XW_HEALTH?", NULL); CHECK(sscanf(h, fmt, &v, reset, &code, &up, temp, &heap, &low, &sent, &failed, label) == 9 && !strcmp(reset, words[r]) && (int)code == r); }
+        reset_was = (esp_reset_reason_t)99; CHECK(strstr(cmd("XW_HEALTH?", NULL), "\"reset\":\"unknown\",\"reset_code\":99,")); reset_was = ESP_RST_POWERON;
+        // it does not disturb capture details or the stock protocol
+        CHECK(!strcmp(cmd("XW_META?", NULL), "XW_META 0 2")); h = cmd("CAP16 16380 0", &bytes); CHECK(!strstr(h, "XW") && bytes == 16380 * 2);
+        { char a[] = "XW_HEALTH", b[] = "XW_HEALTH? ", c[] = "XW_HEALTH?x"; CHECK(!burst_common_command(a)); CHECK(!burst_common_command(b)); CHECK(!burst_common_command(c)); }
+
+        // ---- XW_LABEL: a name kept in flash ----
+        CHECK(!strcmp(cmd("XW_LABEL?", NULL), "XW_LABEL -"));
+        CHECK(!strcmp(cmd("XW_LABEL c5-a", NULL), "OK") && flash_has_label && !strcmp(flash_label, "c5-a") && flash_commits == 1);
+        CHECK(!strcmp(cmd("XW_LABEL?", NULL), "XW_LABEL c5-a")); CHECK(strstr(cmd("XW_HEALTH?", NULL), "\"label\":\"c5-a\"}"));
+        CHECK(!strcmp(cmd("XW_LABEL Bench_2.4GHz-left-window", NULL), "OK") && !strcmp(flash_label, "Bench_2.4GHz-left-window") && strlen(flash_label) == 24);
+        const char *bad[] = { "XW_LABEL Bench_2.4GHz-left-windowX", "XW_LABEL -a", "XW_LABEL .a", "XW_LABEL a b", "XW_LABEL a\"b", "XW_LABEL a\\b", "XW_LABEL a{", "XW_LABEL \xc3\xa9", "XW_LABEL  a", "XW_LABEL a " };
+        for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) CHECK(!strcmp(cmd(bad[i], NULL), "ERR xw_label_args"));
+        CHECK(!strcmp(flash_label, "Bench_2.4GHz-left-window") && flash_commits == 2);                         // a refused label changes nothing
+        { char a[] = "XW_LABEL "; CHECK(burst_common_command(a)); }                                             // nothing after the space: taken as "no label", like "-"
+        CHECK(!flash_has_label); cmd("XW_LABEL keep", NULL);
+        flash_refuses = true; CHECK(!strcmp(cmd("XW_LABEL other", NULL), "ERR xw_label_store")); CHECK(!strcmp(cmd("XW_LABEL?", NULL), "XW_LABEL keep")); flash_refuses = false;
+        CHECK(!strcmp(cmd("XW_LABEL -", NULL), "OK") && !flash_has_label); CHECK(!strcmp(cmd("XW_LABEL?", NULL), "XW_LABEL -")); CHECK(!strcmp(cmd("XW_LABEL -", NULL), "OK"));   // removing twice is fine
+        CHECK(nvs_open_handles == 0);                                                                           // every handle opened was closed
+        CHECK(xw_label_valid("a") && !xw_label_valid("") && !xw_label_valid("_a"));
+        CHECK(!strcmp(cmd("INFO", NULL), "C5SDR 6 burst 16380"));
+    }
 
     printf("sdr-xw host test ok: %d checks\n", checks);
     return 0;

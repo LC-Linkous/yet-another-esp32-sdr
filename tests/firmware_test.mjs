@@ -41,6 +41,9 @@ assert.ok(readFileSync(new URL('../.github/workflows/upstream-watch.yml', import
   assert.equal(xw.licence, 'GPL-3.0-or-later'); assert.equal(xw.source.modified, true); assert.equal(xw.derived, true);
   const patch = readFileSync(new URL(`../${xw.source.patches}/0001-xw-meta.patch`, import.meta.url), 'utf8');
   for (const word of ['XW_META ON', 'XW_TIME?', 'CAPS XW_META VERSION', ' XW%u %']) assert.ok(patch.includes(word), `the patch has ${word}`);
+  const patch2 = readFileSync(new URL(`../${xw.source.patches}/0002-xw-health-label.patch`, import.meta.url), 'utf8');
+  for (const word of ['XW_HEALTH?', 'XW_LABEL?', 'CAPS XW_META XW_HEALTH XW_LABEL VERSION', 'common/xw_health.c', 'esp_driver_tsens']) assert.ok(patch2.includes(word), `the second patch has ${word}`);
+  assert.equal((patch2.match(/^\+.*"CAPS XW_META XW_HEALTH XW_LABEL VERSION/gm) || []).length, 3, 'all three receivers this project builds list the new words');
   assert.equal(stampFor(xw), xw.source.commit + '-dirty'); assert.equal(stampFor(stock), stock.source.commit);
   const variant = rev => ({ schema_version: 1, variants: Object.fromEntries(xw.profiles.map(p => [p, { target: p, flash_size: '2MB', git_revision: rev, parts: [{ name: '0-a.bin', offset: 0, size: 16, sha256: 'a'.repeat(64) }] }])) });
   assert.deepEqual(manifestProblems(variant(xw.source.commit + '-dirty'), xw), []);

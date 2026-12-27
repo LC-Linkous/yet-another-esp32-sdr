@@ -277,7 +277,13 @@ are flashed now. Nothing here has run on a board yet, so the first question
 is simply whether it runs.
 
 1. Connect. The list should name the chip, its build, and whether the gain
-   can be set. Note how long one reading of the 2.4 GHz band takes: it asks
+   can be set. On the espsdr-web build from 27 December on, *Board health*
+   should show the restart cause, a temperature and memory; on older builds
+   it says the firmware does not report them. Name each board (`c5-a`,
+   `c5-b`, …), unplug it, plug it back in and check the name is still there.
+   Then run a self-test in the main tool as before: if captures now fail or
+   slow down on some chip, the temperature sensor is the suspect, and the
+   report from that board is what I need. Note how long one reading of the 2.4 GHz band takes: it asks
    for 2048-sample captures, which the page has not used before.
 2. *Measure: antenna in place* once. Expect a floor and a strongest signal
    for each ticked band, and Wi-Fi well over its floor near a router.

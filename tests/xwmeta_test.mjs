@@ -20,13 +20,16 @@ function board(r, { xw }) {
       b.sent.push(cmd); b.clockUs += 50_000;
       if (xw && cmd === 'XW_META ON') { b.meta = true; push(enc.encode('OK\n')); continue; }
       if (xw && cmd === 'XW_TIME?') { push(enc.encode(`XW_TIME ${b.clockUs}\n`)); continue; }
+      if (xw === 3 && cmd === 'XW_LABEL?') { push(enc.encode(`XW_LABEL ${b.label || '-'}\n`)); continue; }
+      if (xw === 3 && cmd.startsWith('XW_LABEL ')) { const t = cmd.slice(9); if (b.flashFails) push(enc.encode('ERR xw_label_store\n')); else { b.label = t === '-' ? '' : t; push(enc.encode('OK\n')); } continue; }
+      if (xw === 3 && cmd === 'XW_HEALTH?') { push(enc.encode(`XW_HEALTH {"v":1,"reset":"brownout","reset_code":9,"uptime_ms":${Math.round(b.clockUs / 1000)},"temp_c":48.2,"heap_free":250000,"heap_min":241000,"captures_sent":12,"send_failures":0,"label":"${b.label || ''}"}\n`)); continue; }
       if (cmd === 'INFO') b.meta = false;                       // as the firmware does: INFO returns to the stock protocol
       const step = fx.steps.find(s => s.send === cmd);
       if (!step) { push(enc.encode('ERR command\n')); continue; }
       if (step.binary) {
         const data = Uint8Array.from({ length: step.binary.bytes }, (_, i) => (i * 37 + 11) & 255);
         push(enc.encode(`DATA 16380 ${crc32(data).toString(16)} 205` + (b.meta ? (xw === 1 ? ` XW1 ${b.clockUs} 43 41 207 9` : ` XW2 ${b.clockUs} 43 41 44 3 120`) : '') + '\n')); push(data);
-      } else push(enc.encode(step.example + (xw && step.id === 'caps' ? ' XW_META' : '') + '\n'));
+      } else push(enc.encode(step.example + (xw && step.id === 'caps' ? (xw === 3 ? ' XW_META XW_HEALTH XW_LABEL' : ' XW_META') : '') + '\n'));
     }
   } };
   return b;
@@ -77,4 +80,23 @@ cap = await s.capture(ask); cap = await s.capture(ask);
 assert.equal(cap.gainUsed, null); assert.equal(cap.boardUs, null);
 assert.equal(sb.sent.filter(c => c.startsWith('XW')).length, 0, 'a board that does not list XW_META in CAPS is never asked');
 await s.disconnect();
-console.log('xwmeta_test: details asked for, parsed, restored after INFO, recorded; a stock board is never asked');
+assert.equal(await s.boardHealth(), null, 'a stock board has no health to give, and is not asked'); await assert.rejects(s.setLabel('a'), /cannot store a label/);
+assert.equal(r.hasHealth, false, 'the first espsdr-web build (capture details only) is not asked for health either'); assert.equal(await r.boardHealth(), null);
+
+// ---- the build with XW_HEALTH and XW_LABEL ----
+{
+  const h = new EspSdr(), hb = board(h, { xw: 3 }); hb.label = 'c5-a';
+  await h._sync(); const hi = await h._negotiate();
+  assert.equal(hi.label, 'c5-a'); assert.equal(h.label, 'c5-a'); assert.equal(h.xwMeta, true);
+  assert.ok(!hb.sent.includes('XW_HEALTH?'), 'connecting reads the label but not the health line: that one reads the temperature sensor, so it waits until asked');
+  const health = await h.boardHealth();
+  assert.deepEqual([health.reset, health.temp_c, health.captures_sent, health.label], ['brownout', 48.2, 12, 'c5-a']);
+  await h.setLabel('bench_2'); assert.equal(h.label, 'bench_2'); assert.equal(hb.label, 'bench_2'); assert.equal((await h.boardHealth()).label, 'bench_2');
+  for (const bad of ['-a', 'a b', 'x'.repeat(25), 'é', 'a"b']) await assert.rejects(h.setLabel(bad), /1 to 24/, bad);
+  assert.equal(hb.sent.filter(c => c.startsWith('XW_LABEL ')).length, 1, 'a label the firmware would refuse is never sent');
+  hb.flashFails = true; await assert.rejects(h.setLabel('other'), /could not write its flash/); assert.equal(h.label, 'bench_2'); hb.flashFails = false;
+  await h.setLabel(''); assert.equal(h.label, null); assert.equal(hb.sent.at(-1), 'XW_LABEL -');
+  const c = await h.capture(ask); assert.equal(c.iq.length, 16380 * 2, 'captures go on as before');
+  await h.disconnect();
+}
+console.log('xwmeta_test: details asked for, parsed, restored after INFO, recorded; health and label asked only of a board that lists them; a stock board is never asked');

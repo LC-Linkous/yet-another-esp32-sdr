@@ -357,7 +357,7 @@ jobs:
           git -C upstream status --short
       - name: Test the patched capture and command code on this machine
         run: |
-          cc -std=gnu17 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I self/firmware/test/fake_sdr -I upstream/main/common self/firmware/test/sdrxw_host.c -o "$RUNNER_TEMP/sdrxw_host"
+          cc -std=gnu17 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I self/firmware/test/fake_sdr -I upstream/main/common self/firmware/test/sdrxw_host.c upstream/main/common/xw_health.c -o "$RUNNER_TEMP/sdrxw_host"
           "$RUNNER_TEMP/sdrxw_host"
       - name: Check out the ESP-IDF commit upstream pins for this target
         uses: actions/checkout@v4

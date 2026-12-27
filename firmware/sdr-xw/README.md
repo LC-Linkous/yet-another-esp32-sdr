@@ -26,18 +26,37 @@ It is all in code shared by every receiver (`burst_capture.h`,
 `burst_commands.h`), plus one word in three `CAPS` strings and a section in
 upstream's `docs/protocol.md`.
 
+`0002-xw-health-label.patch` (9 files, about 190 lines, most of them one new
+file, `main/common/xw_health.c`):
+
+- `XW_HEALTH?`: one line of JSON about the board itself: why it last
+  restarted, uptime, chip temperature, free memory, and how many captures
+  went out whole or failed on the way. The temperature sensor is started the
+  first time this is asked and read only when it is asked, so a client that
+  never asks runs exactly the code it ran before.
+- `XW_LABEL?`, `XW_LABEL <label>`, `XW_LABEL -`: a name of up to 24
+  characters kept in the board's NVS (namespace `xw`), to tell two boards
+  of a kind apart. Erasing the whole flash removes it.
+- `XW_HEALTH XW_LABEL` after `XW_META` in the same three `CAPS` strings, and
+  the ESP-IDF temperature sensor driver added to the build's dependencies.
+
+It uses Espressif's public API only (`esp_reset_reason`, the temperature
+sensor driver, `heap_caps`, NVS).
+
 ## What it does not do
 
 - The gain index is an index into the chip's gain table, not dB. Turning
   it into dB needs the calibration planned as a later step.
 - `done_us` is this board's own clock. Two boards' clocks are related only
   through the computer (`XW_TIME?`), good to a few milliseconds over USB.
-- Never run on hardware at the time of writing; the shared code compiles
-  on a PC against stand-in headers.
+- The first patch has run on a C3, an S3 and a C5 (22 December 2026). The
+  second has only run on a PC against stand-in headers: whether the
+  temperature sensor starts beside this firmware's radio code on each chip
+  is the thing to find out.
 
 ## Keeping it current
 
-The patch is made against the pin. When the pin moves (`firmware/index.json`,
+The patches are made against the pin, the second on top of the first. When the pin moves (`firmware/index.json`,
 both `sdr-stock` and `sdr-xw`), `git apply --check` it against the new
 commit and regenerate it if upstream touched the same lines; the build
 fails loudly if it no longer applies.

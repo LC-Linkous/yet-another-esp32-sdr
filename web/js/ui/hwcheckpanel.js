@@ -6,8 +6,9 @@
  * so no device addresses.
  */
 import { defaultBands, bandProblem, bandInRange, resolveGain, pickRate, plan, BandReading, summarize, bandVerdict, antennaVerdict, surveyPoints, surveyRow,
-  hasXiaoC6Switch, SWITCH_STATES, HW_FORMAT, FFT, SAMPLES, CAPTURES_PER_TUNING, SURVEY_CAPTURES, FOLLOWS_DB } from './hwcheck.js';
+  hasXiaoC6Switch, SWITCH_STATES, healthFindings, HW_FORMAT, FFT, SAMPLES, CAPTURES_PER_TUNING, SURVEY_CAPTURES, FOLLOWS_DB } from './hwcheck.js';
 import { rangeText } from '../device/ranges.js';
+import { LABEL_RE } from '../device/espsdr.js';
 
 const byId = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -19,8 +20,9 @@ const bar = (db, full = 30) => { const b = el('span', 'hwbar'); const f = el('i'
 /** @param o.open() -> a device with the shape of device/espsdr.js EspSdr (the real one, or the simulator) */
 export function initHwPanel({ canSerial, open }) {
   const ui = Object.fromEntries(['Connect', 'Disconnect', 'Download', 'Stop', 'State', 'Board', 'Bands', 'AddBand', 'ResetBands', 'SwitchRow', 'Switch', 'ReadA', 'ReadB', 'ReadBoard', 'Clear',
-    'Results', 'Verdict', 'SurveyFrom', 'SurveyTo', 'SurveyStep', 'Survey', 'SurveyRows', 'SurveyWrap', 'Work'].map(k => [k, byId('hw' + k)]));
-  let dev = null, info = null, bands = [], readings = [], survey = [], busy = false, stop = false, rate = 0;
+    'Results', 'Verdict', 'SurveyFrom', 'SurveyTo', 'SurveyStep', 'Survey', 'SurveyRows', 'SurveyWrap', 'Work', 'Health', 'HealthAgain', 'Label', 'LabelSet', 'LabelRow'].map(k => [k, byId('hw' + k)]));
+  let dev = null, info = null, bands = [], readings = [], survey = [], health = [], busy = false, stop = false, rate = 0;
+  const MARK = { ok: '✔', warn: '!', fail: '✖', info: '·' };
 
   // ---- the band table ----
   const load = family => { try { const s = JSON.parse(localStorage.getItem(STORE)); if (Array.isArray(s) && s.length && s.every(b => !bandProblem(b))) return s.map(b => ({ name: String(b.name || '').slice(0, 60), first: b.first, last: b.last, gain: b.gain, use: !!b.use })); } catch { /* nothing stored */ } return defaultBands(family); };
@@ -46,8 +48,9 @@ export function initHwPanel({ canSerial, open }) {
   // ---- the board ----
   function setOn(on) {
     ui.Connect.hidden = on; ui.Disconnect.hidden = !on; ui.Stop.hidden = !busy;
-    for (const k of ['ReadA', 'ReadB', 'ReadBoard', 'Survey']) ui[k].disabled = !on || busy;
-    ui.Disconnect.disabled = busy; ui.Download.disabled = !(readings.length || survey.length);
+    for (const k of ['ReadA', 'ReadB', 'ReadBoard', 'Survey', 'HealthAgain', 'LabelSet', 'Label']) ui[k].disabled = !on || busy;
+    ui.HealthAgain.hidden = !(on && dev?.hasHealth); ui.LabelRow.hidden = !(on && dev?.hasLabel);
+    ui.Disconnect.disabled = busy; ui.Download.disabled = !(readings.length || survey.length || health.length);
     ui.ReadBoard.hidden = !ui.Switch.checked;
   }
   const say = t => { ui.State.textContent = t; };
@@ -64,15 +67,32 @@ export function initHwPanel({ canSerial, open }) {
         ['Gain', dev.hasGain ? `manual, index ${dev.gainMin} to ${dev.gainMax}` : 'automatic only on this firmware: it can hide a change, so treat the antenna check as a hint'],
         ['Antenna switch', sw ? 'pins 3 and 14 are free: tick the box below if this is a XIAO ESP32-C6' : dev.family === 'C6' ? 'this firmware does not offer pins 3 and 14, so the switch cannot be driven from here' : 'none on this board: change the surroundings by hand']];
       ui.Board.replaceChildren(...facts.map(([k, v]) => { const li = el('li'); li.append(el('b', null, k + ': '), v); return li; }));
-      bands = load(dev.family); drawBands(); readings = []; survey = []; drawResults(); drawSurvey(); setOn(true); say('Connected. Nothing is transmitted: this firmware only receives.');
+      bands = load(dev.family); drawBands(); readings = []; survey = []; health = []; drawResults(); drawSurvey(); ui.Label.value = dev.label || ''; setOn(true);
+      await askHealth(); say('Connected. Nothing is transmitted: this firmware only receives.');
     } catch (e) { try { await dev?.disconnect(); } catch { /* already gone */ } dev = null; setOn(false); say(/No port selected/i.test(e.message) ? 'No port chosen.' : e.message); }
   });
   ui.Disconnect.addEventListener('click', async () => {
     try { if (usesSwitch()) await setSwitch('released'); } catch { /* the port may be gone */ }
     try { await dev.disconnect(); } catch { /* already gone */ }
-    dev = null; setOn(false); say('Disconnected.');
+    dev = null; setOn(false); ui.Health.replaceChildren(); say('Disconnected.');
   });
   ui.Stop.addEventListener('click', () => { stop = true; });
+
+  // ---- board health and the label (espsdr-web build of the receiver) ----
+  function drawHealth(items) { ui.Health.replaceChildren(...items.map(x => { const li = el('li', 'diag-' + x.level); li.append(el('span', 'mark', MARK[x.level]), ' ' + x.text); return li; })); }
+  async function askHealth() {
+    if (!dev.hasHealth) { drawHealth([{ level: 'info', text: 'This firmware does not report board health (restart cause, temperature, memory). The SDR receiver, espsdr-web build does, from the build that adds XW_HEALTH.' }]); return; }
+    try { const h = await dev.boardHealth(); health.push({ at: new Date().toISOString(), ...h }); drawHealth([...(dev.label ? [{ level: 'info', text: `This board is labelled ${dev.label}.` }] : []), ...healthFindings(h)]); }
+    catch (e) { drawHealth([{ level: 'fail', text: 'The board lists XW_HEALTH but did not answer it properly: ' + e.message }]); }
+    setOn(!!dev);
+  }
+  ui.HealthAgain.addEventListener('click', () => { if (!busy) askHealth(); });
+  ui.LabelSet.addEventListener('click', async () => {
+    const text = ui.Label.value.trim();
+    if (text && !LABEL_RE.test(text)) { say('A label is 1 to 24 letters, digits, dots, dashes or underscores, starting with a letter or digit.'); return; }
+    try { await dev.setLabel(text); say(text ? `This board now calls itself ${text}. It keeps the name through power cycles; flashing with "erase the whole flash" removes it.` : 'Label removed.'); await askHealth(); }
+    catch (e) { say('Label not stored: ' + e.message); }
+  });
   ui.Switch.addEventListener('change', () => setOn(!!dev));
 
   async function work(what, fn) {
@@ -113,7 +133,7 @@ export function initHwPanel({ canSerial, open }) {
     });
   }
   ui.ReadA.addEventListener('click', () => read('a')); ui.ReadB.addEventListener('click', () => read('b')); ui.ReadBoard.addEventListener('click', () => read('board'));
-  ui.Clear.addEventListener('click', () => { readings = []; survey = []; drawResults(); drawSurvey(); setOn(!!dev); });
+  ui.Clear.addEventListener('click', () => { readings = []; survey = []; health = health.slice(-1); drawResults(); drawSurvey(); setOn(!!dev); });
 
   const key = b => `${b.first}-${b.last}`;
   function antenna() {
@@ -172,13 +192,13 @@ export function initHwPanel({ canSerial, open }) {
   ui.Download.addEventListener('click', () => {
     const a = antenna(), now = new Date().toISOString();
     const report = { tool: 'espsdr-web', kind: 'hardware-check', format: HW_FORMAT, generated: now, page: location.href.split('?')[0], browser: navigator.userAgent,
-      board: info && { identity: info.identity, family: info.family, device: info.device, protocol: info.protocol, build: info.build, caps: dev?.caps ?? null, capture_details: info.capture_details, gain_range: dev?.hasGain ? [dev.gainMin, dev.gainMax] : null },
+      board: info && { identity: info.identity, label: dev?.label ?? info.label ?? null, family: info.family, device: info.device, protocol: info.protocol, build: info.build, caps: dev?.caps ?? null, capture_details: info.capture_details, gain_range: dev?.hasGain ? [dev.gainMin, dev.gainMax] : null },
       settings: { rate, fft: FFT, samples_per_capture: SAMPLES, captures_per_tuning: CAPTURES_PER_TUNING, captures_per_survey_point: SURVEY_CAPTURES, scale: 'dB on the receiver\'s own scale at the gain given, not dBm' },
       readings: readings.map(r => ({ state: r.state, what: STATE_NAME[r.state], at: r.at, antenna_switch: r.switch, bands: r.bands.map(({ linear, ...b }) => b) })),
       antenna: { overall: a.overall, bands: a.rows.filter(r => r.verdict).map(r => ({ name: r.band.name, first: r.band.first, last: r.band.last, mhz: r.band.first + r.verdict.cell, ...r.verdict })) },
-      survey };
+      survey, health };
     const link = el('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 1) + '\n'], { type: 'application/json' }));
-    link.download = `espsdr-hardware-check-${(info?.device || 'board').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${now.replace(/[:T]/g, '-').slice(0, 19)}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    link.download = `espsdr-hardware-check-${((dev?.label ? dev.label + '-' : '') + (info?.device || 'board')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${now.replace(/[:T]/g, '-').slice(0, 19)}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
 
   ui.Connect.disabled = !canSerial; bands = load(null); drawBands(); drawResults(); drawSurvey(); setOn(false);

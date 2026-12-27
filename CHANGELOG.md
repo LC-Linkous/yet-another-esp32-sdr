@@ -2,6 +2,23 @@
 
 ## [Unreleased] — task-first layout
 
+### Receiver, espsdr-web build: board health and a name for each board
+
+- **`XW_HEALTH?`** (second patch, `firmware/sdr-xw/patches/0002-…`): why the
+  board last restarted, uptime, chip temperature, free memory, and captures
+  sent whole or not. *Check hardware* and *Check a board* show it in plain
+  words: a brownout says to try another cable, a hot chip says so.
+- **`XW_LABEL`**: a name of up to 24 characters stored on the board, set from
+  *Check hardware*. The page reads it when it connects, and reports carry it,
+  so two boards of the same kind can be told apart.
+- Stock ESP-SDR and the earlier espsdr-web build list neither word in `CAPS`
+  and are never asked.
+- The temperature sensor is read only when `XW_HEALTH?` is asked, never
+  during a capture and not when connecting.
+- Run on a PC against stand-ins (220 checks). Not yet built with ESP-IDF or
+  run on a board: the build adds a dependency (`esp_driver_tsens`), so the
+  first CI run is the first real check.
+
 ### Check hardware: does the radio hear, where, and does the antenna work
 
 - **New tab on the Firmware page**, for a board running either SDR receiver
@@ -24,6 +41,7 @@
   to find what a board receives beyond the usual bands.
 - **Report** (JSON): levels and verdicts, no packets, safe to commit.
 - `capture()` takes `samples`, for shorter captures; the default is unchanged.
+- **Board health** heads the tab, for boards whose firmware reports it.
 - `firmware.html?sim=1` puts the simulated receiver behind the tab.
 - Written from the method, with this project's own band table and verdict
   rule. Not yet run on a board.

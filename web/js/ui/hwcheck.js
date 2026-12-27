@@ -214,3 +214,36 @@ export const SWITCH_STATES = {
   released: [[14, 'Z'], [3, 'Z']],          // as after power-up
 };
 export const hasXiaoC6Switch = (family, gpioPins) => family === 'C6' && [XIAO_C6_SWITCH.enable, XIAO_C6_SWITCH.select].every(p => gpioPins.some(g => g.pin === p));
+
+// ---- board health (XW_HEALTH? of the espsdr-web receiver build) ----
+/** Restarts that mean something went wrong, and what to do about each. */
+export const BAD_RESETS = {
+  crash: 'the firmware crashed',
+  'interrupt-watchdog': 'the firmware hung and the interrupt watchdog restarted it',
+  'task-watchdog': 'the firmware hung and the task watchdog restarted it',
+  watchdog: 'a watchdog restarted it',
+  brownout: 'the supply voltage dipped: try another cable or USB port, or a powered hub',
+  'power-glitch': 'a glitch on the supply was detected: try another cable or USB port',
+  'cpu-lockup': 'the processor locked up',
+};
+export const WARM_C = 70, HOT_C = 85, LOW_HEAP = 16384;
+const span = ms => ms < 90e3 ? `${Math.round(ms / 1000)} s` : ms < 5400e3 ? `${Math.round(ms / 60e3)} min` : `${(ms / 3600e3).toFixed(1)} h`;
+
+/** A health reply -> [{ level: 'ok' | 'warn' | 'fail' | 'info', text }]. Anything missing or odd is said, not guessed. */
+export function healthFindings(h) {
+  if (!h || typeof h !== 'object') return [{ level: 'fail', text: 'The board\'s health reply could not be read.' }];
+  const out = [], add = (level, text) => out.push({ level, text }), num = k => typeof h[k] === 'number' && Number.isFinite(h[k]) ? h[k] : null;
+  const up = num('uptime_ms'), reset = typeof h.reset === 'string' ? h.reset : null;
+  if (reset && BAD_RESETS[reset]) add('warn', `Last restart: ${BAD_RESETS[reset]}${up != null ? `, ${span(up)} ago` : ''}.`);
+  else add(reset ? 'ok' : 'warn', reset ? `Last restart: ${{ 'power-on': 'power was applied', usb: 'by USB (opening the port or flashing does this)', software: 'asked for by software', 'reset-pin': 'the reset button or pin', jtag: 'by the debugger' }[reset] || reset}${up != null ? `; up for ${span(up)}` : ''}.` : 'The board did not say why it last restarted.');
+  const t = num('temp_c');
+  if (h.temp_c === null) add('info', 'Chip temperature: not available on this board.');
+  else if (h.temp_c === undefined) add('warn', 'The board did not report a temperature.');
+  else if (t == null || t < -40 || t > 125) add('warn', `Chip temperature: ${JSON.stringify(h.temp_c)} is not believable; the sensor may not have started.`);
+  else add(t >= HOT_C ? 'fail' : t >= WARM_C ? 'warn' : 'ok', `Chip temperature: ${t.toFixed(1)} °C${t >= HOT_C ? `, at the top of what the chip is rated for (${HOT_C} °C): give it air or unplug it` : t >= WARM_C ? ', warm: fine for a while, better with some air' : ''}. This is the inside of the chip, a good deal above the room.`);
+  const free = num('heap_free'), low = num('heap_min');
+  if (free != null) add(low != null && low < LOW_HEAP ? 'warn' : 'ok', `Memory: ${Math.round(free / 1024)} kB free${low != null ? `, never below ${Math.round(low / 1024)} kB since power-up${low < LOW_HEAP ? ', which is close to running out' : ''}` : ''}.`);
+  const sent = num('captures_sent'), failed = num('send_failures');
+  if (sent != null) add(failed ? 'warn' : 'ok', `Captures since power-up: ${sent} sent${failed ? `, ${failed} not delivered whole (cable, hub or a busy computer)` : ', none lost on the way out'}.`);
+  return out;
+}

@@ -70,8 +70,17 @@ assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 's
   assert.match(text(v), /version 1, which reports the gain 128 too high/); assert.ok(!levels(v).includes('fail'));
   assert.ok(!b.asked.some(c => /^(CAP\d|CAP |RX|FREQ|GAIN [A-Z])/.test(c)), 'nothing that changes the receiver is sent');
   v = judge(await runDiagnostics(board({ ...c5, 'XW_META?': 'XW_META 0 2' }), quick), published); assert.match(text(v), /Capture details: version 2/); assert.ok(!levels(v).includes('warn'));
+  assert.match(text(v), /from before board health/);
+  // the build with XW_HEALTH and XW_LABEL
+  const c5h = { ...c5, CAPS: 'CAPS XW_META XW_HEALTH XW_LABEL VERSION GPIO GAIN HWAGC IQ8', 'XW_META?': 'XW_META 0 2', 'XW_LABEL?': 'XW_LABEL c5-a',
+    'XW_HEALTH?': 'XW_HEALTH {"v":1,"reset":"usb","reset_code":11,"uptime_ms":8000,"temp_c":44.5,"heap_free":260000,"heap_min":250000,"captures_sent":0,"send_failures":0,"label":"c5-a"}' };
+  v = judge(await runDiagnostics(board(c5h), quick), published);
+  assert.match(text(v), /labelled c5-a/); assert.match(text(v), /Last restart: by USB/); assert.match(text(v), /44\.5 °C/); assert.ok(!levels(v).includes('warn') && !levels(v).includes('fail'), text(v));
+  v = judge(await runDiagnostics(board({ ...c5h, 'XW_HEALTH?': c5h['XW_HEALTH?'].replace('"usb","reset_code":11', '"brownout","reset_code":9') }), quick), published);
+  assert.match(text(v), /supply voltage dipped/); assert.ok(levels(v).includes('warn'));
+  v = judge(await runDiagnostics(board({ ...c5h, 'XW_HEALTH?': 'ERR command' }), quick), published); assert.match(text(v), /XW_HEALTH\? was not answered properly/); assert.ok(levels(v).includes('fail'));
   b = board({ ...c5, CAPS: 'CAPS VERSION GPIO GAIN', INFO: 'C3SDR 6 burst 16380' }); v = judge(await runDiagnostics(b, quick), published);
-  assert.equal(v.image, 'sdr-stock'); assert.ok(!b.asked.includes('XW_META?'), 'a stock board is not asked XW_ commands'); assert.match(text(v), /Stock build: no capture details/);
+  assert.equal(v.image, 'sdr-stock'); assert.ok(!b.asked.some(c => c.startsWith('XW_')), 'a stock board is not asked XW_ commands'); assert.match(text(v), /Stock build: no capture details/);
 }
 
 // ---- sniffer: idle (asked to listen for three seconds, then stopped), and already listening (left alone) ----

@@ -26,7 +26,7 @@ build whose stamped revision is not the pinned commit or is marked dirty.
 |---|---|
 | Source | [ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr) at the same pinned commit as `sdr-stock`, plus `firmware/sdr-xw/patches/` |
 | Licence | GPL-3.0-or-later (ESP-SDR's). The patches are a modification of ESP-SDR and carry the same licence; Copyright (C) 2026 LC Linkous for the added lines. |
-| Changes | `0001-xw-meta.patch`: an optional report of each capture's finish time and gain indices on the `DATA` line (`XW_META`, `XW_TIME?`), off unless asked for and off again at every `INFO`; the word `XW_META` in three `CAPS` strings; a section in `docs/protocol.md`. About 60 lines in 6 files. |
+| Changes | `0001-xw-meta.patch`: an optional report of each capture's finish time and gain indices on the `DATA` line (`XW_META`, `XW_TIME?`), off unless asked for and off again at every `INFO`; the word `XW_META` in three `CAPS` strings; a section in `docs/protocol.md`. About 60 lines in 6 files. `0002-xw-health-label.patch`: `XW_HEALTH?` (restart cause, uptime, chip temperature, memory, capture counts) and `XW_LABEL` (a name kept in NVS), in one new file plus a few lines in the shared command and capture code, two more words in the same `CAPS` strings, and the temperature sensor driver in the build's dependencies. About 190 lines in 9 files. Written against Espressif's public API. |
 | Stored here | Only the patch. CI checks out upstream, applies it and builds with upstream's build script; the version record in the image reads `<pinned commit>-dirty`. |
 | Marked as changed | In the image's name and summary on the Firmware page, in the release notes, in `docs/protocol.md` inside the patch, and by the `-dirty` revision the board reports. |
 
@@ -75,6 +75,7 @@ build whose stamped revision is not the pinned commit or is marked dirty.
 | 2026-12-27 | tone | After a flashed board answered nothing: the console now starts before the RF test set-up (which runs in its own task and is reported by `STATUS?`), ESP-IDF's console is on the USB port so a crash prints its panic text, and settings in a new `xwcfg` partition let it start by itself at power-up and repeat (`AUTOSTART`, `REPEAT`, `SAVE`, `DEFAULTS`). Protocol 2. |
 | 2026-12-22 | sigsrc, tone, sniffer | Serial output: transmit buffer raised to 4096 bytes and lines written in pieces of 256, after a board showed that replies over 256 bytes were dropped whole. |
 | 2026-12-22 | sdr-xw | Patch revised after its first run on three chips: the gain index is taken from bits 20..26; bit 27, a flag the chips set while a signal arrives, is counted separately (`XW2` line). |
+| 2026-12-27 | sdr-xw | Second patch written: board health and a stored label (`XW_HEALTH?`, `XW_LABEL`). Run on a PC against stand-ins, with and without a temperature sensor. Not yet built or run. |
 | 2026-12-22 | all but tone | ESP32-C6 added to the chips each image is built for. |
 | 2026-12-08 | tone | First version written: carrier by frequency or channel, Wi-Fi and BLE test packets, automatic stop. Run on a PC against a stand-in. Not yet built or run. |
 | 2026-12-08 | sdr-xw | Patch written against the pin: capture details (`XW_META`). Shared code compiled on a PC against stand-in headers. Not yet built or run. |

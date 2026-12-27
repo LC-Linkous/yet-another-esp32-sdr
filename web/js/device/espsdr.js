@@ -133,6 +133,8 @@ export function spectrum(iq, n, { window: winName = 'hann', iqCorrect = false } 
 // commit the baseline was taken from; fixtures/protocol_baseline.json is the
 // conversation the tests replay.
 export const PROTOCOL_BASELINE = 6;
+/** What XW_LABEL accepts (firmware/sdr-xw). */
+export const LABEL_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,23}$/;
 
 // Rate code table from the firmware protocol doc.
 export const RATE_CODES = [80000000, 40000000, 20000000, 10000000, 8000000, 4000000, 16000000, 32000000, 10666667, 6400000];
@@ -450,7 +452,14 @@ export class EspSdr {
         }
       } catch { /* capture details are optional: the board still works without them */ }
     }
-    return { identity: info, capture_details: this.xwMeta, protocol: this.protocol, build: this.build, family: this.family, device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins };
+    // Also from the espsdr-web build: a name kept on the board, and XW_HEALTH? (asked only when something wants it,
+    // because it reads the chip's temperature sensor).
+    this.hasHealth = caps.includes('XW_HEALTH'); this.hasLabel = caps.includes('XW_LABEL'); this.label = null;
+    if (this.hasLabel) {
+      try { await this._cmd('XW_LABEL?'); const m = /^XW_LABEL (\S+)$/.exec(await this._line()); this.label = m && m[1] !== '-' ? m[1] : null; if (this.label) this.onLog('← this board is labelled ' + this.label); }
+      catch { /* a label is optional */ }
+    }
+    return { identity: info, label: this.label, capture_details: this.xwMeta, protocol: this.protocol, build: this.build, family: this.family, device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins };
   }
 
   async disconnect() {
@@ -512,6 +521,29 @@ export class EspSdr {
   }
 
   setGpio(pin, state) { return this._exclusive(() => this._setGpio(pin, state)); }
+
+  /** espsdr-web build only: the board's own state (see PROTOCOL.md, XW_HEALTH?). null when the firmware has no such command. */
+  boardHealth() {
+    if (!this.hasHealth) return Promise.resolve(null);
+    return this._exclusive(async () => {
+      await this._cmd('XW_HEALTH?');
+      const line = await this._line('', 512);
+      if (!line.startsWith('XW_HEALTH ')) throw new Error('Unexpected XW_HEALTH reply: ' + line.slice(0, 60));
+      return JSON.parse(line.slice(10));
+    });
+  }
+
+  /** espsdr-web build only: store a name on the board ('' removes it). */
+  setLabel(text) {
+    if (!this.hasLabel) return Promise.reject(new Error('This firmware cannot store a label: the espsdr-web build of the receiver can.'));
+    if (text && !LABEL_RE.test(text)) return Promise.reject(new Error('A label is 1 to 24 letters, digits, dots, dashes or underscores, starting with a letter or digit.'));
+    return this._exclusive(async () => {
+      await this._cmd('XW_LABEL ' + (text || '-'));
+      const r = await this._line();
+      if (r !== 'OK') throw new Error(r === 'ERR xw_label_store' ? 'The board could not write its flash.' : r);
+      this.label = text || null;
+    });
+  }
 
   async _setGpio(pin, state) {
     if (!this.hasGpio) throw new Error('This firmware has no spare GPIO.');

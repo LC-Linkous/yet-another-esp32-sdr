@@ -10,6 +10,8 @@
  * talks (through anything with ask(cmd, timeoutMs)), judge() only reads what
  * came back. The report holds commands, replies and counts: no addresses.
  */
+import { healthFindings } from './hwcheck.js';
+
 export const DIAG_FORMAT = 2;        // 2: SYNC is tried for several seconds; crash text is recognised; the test tone's radio state is read
 const IMAGES = { sdr: 'ESP-SDR receiver', sigsrc: 'Signal source', sniffer: 'Sniffer', tone: 'Test tone' };
 const chipOf = t => (t || '').replace(/^esp32/, 'ESP32-').replace(/-$/, '').toUpperCase();
@@ -59,6 +61,8 @@ export async function runDiagnostics(port, { onStep = () => {}, frames = () => 0
   if (id.kind === 'sdr') {
     await ask('LIMITS?'); await ask('GAIN?');
     if ((caps || []).includes('XW_META')) { await ask('XW_META?'); await ask('XW_TIME?'); }
+    if ((caps || []).includes('XW_LABEL')) await ask('XW_LABEL?');
+    if ((caps || []).includes('XW_HEALTH')) await ask('XW_HEALTH?');
   } else if (id.kind === 'sigsrc') {
     await ask('STATUS?'); await wait(2000); await ask('STATUS?');
   } else if (id.kind === 'tone') {
@@ -137,6 +141,12 @@ export function judge(run, published = () => null) {
       if (!m) add('fail', 'CAPS lists XW_META but XW_META? was not answered properly.');
       else add(Number(m[2]) >= 2 ? 'ok' : 'warn', Number(m[2]) >= 2 ? `Capture details: version ${m[2]}.` : 'Capture details: version 1, which reports the gain 128 too high while a signal arrives. The page corrects for it; flashing the current build fixes it at the source.');
       if (!/^XW_TIME \d+$/.test(time || '')) add('warn', 'XW_TIME? was not answered: board time is unavailable.');
+      const label = /^XW_LABEL (\S+)$/.exec(step('XW_LABEL?')?.reply || '');
+      if (label && label[1] !== '-') add('info', `This board is labelled ${label[1]}.`);
+      if ((run.caps || []).includes('XW_HEALTH')) {
+        const h = json(step('XW_HEALTH?')?.reply, 'XW_HEALTH');
+        if (!h) add('fail', 'CAPS lists XW_HEALTH but XW_HEALTH? was not answered properly.'); else for (const f of healthFindings(h)) add(f.level, f.text);
+      } else add('info', 'This build is from before board health (XW_HEALTH): flash the current espsdr-web build to see restart cause, temperature and memory.');
     } else add('info', 'Stock build: no capture details (gain used, board time). The espsdr-web build of the receiver adds them.');
     add('info', 'To test capturing itself, run the self-test in the main tool\'s Diagnostics tab.');
   }

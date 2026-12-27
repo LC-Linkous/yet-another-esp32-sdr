@@ -44,6 +44,10 @@ export class SimSdr {
     return { identity: 'S3SDR 6 burst 16380', family: 'S3', device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins, simulated: true };
   }
   async disconnect() {}
+  // what the espsdr-web receiver build reports about itself, made up: a board that has been up since the page loaded
+  hasHealth = true; hasLabel = true; label = null; _sent = 0; _since = Date.now();
+  async boardHealth() { return { v: 1, reset: 'power-on', reset_code: 1, uptime_ms: Date.now() - this._since, temp_c: 41.5 + Math.round(Math.random() * 10) / 10, heap_free: 262144, heap_min: 251904, captures_sent: this._sent, send_failures: 0, label: this.label || '' }; }
+  async setLabel(text) { this.label = text || null; }
   async tune(f) { this.frequency = f; }
   async setGain(mode = 'HARDWARE', index = 40) { return { mode, index: mode === 'MANUAL' ? index : null }; }
   async setBandwidth(mhz = 'auto') { this.bwSetting = mhz; return mhz; }
@@ -53,7 +57,7 @@ export class SimSdr {
     // The analog filter: 'auto'/0 behave as the widest setting (~62 MHz).
     const bwMHz = typeof this.bwSetting === 'number' && this.bwSetting > 0 ? this.bwSetting : 62;
     const filt = dfMHz => 1 / Math.sqrt(1 + (dfMHz / (bwMHz / 2)) ** 8);   // 4th-order Butterworth-ish
-    const f0 = this.frequency, n = Math.max(nfft, Math.min(this.maxSamples, samples ?? this.maxSamples));   // 16 380, like the real burst
+    const f0 = this.frequency, n = Math.max(nfft, Math.min(this.maxSamples, samples ?? this.maxSamples)); this._sent++;   // 16 380, like the real burst
     const iq = new Float32Array(n * 2);
     const span = rate / 1e6; // MHz across the capture
     const perUs = rate / 1e6; // samples per microsecond

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmware · espsdr-web</title>
 <meta name="description" content="Put firmware on an ESP32 board from the browser: the images espsdr-web builds, what each is and where it comes from.">
-<link rel="stylesheet" href="css/style.css?v=1.22.0">
+<link rel="stylesheet" href="css/style.css?v=1.23.0">
 </head>
 <body>
 <header>
@@ -62,7 +62,7 @@
     <details class="fwlog"><summary>Serial log</summary><pre id="diagLog"></pre></details>
   </div>
   <div class="toolpane" id="hardware" role="tabpanel" aria-labelledby="tab-hardware" hidden>
-    <p>For a board running either <em>SDR receiver</em> image: does the radio hear anything, where, and does the antenna do its work? The board is stepped across each band
+    <p>For a board running either <em>SDR receiver</em> image: is the board itself well, does the radio hear anything, where, and does the antenna do its work? The board is stepped across each band
       and the level in every megahertz is measured. Nothing is transmitted. Levels are dB on the receiver's own scale, good for comparing, and are not dBm.</p>
     <div class="logrow">
       <button id="hwConnect" class="small primary">Connect to a receiver…</button>
@@ -72,6 +72,13 @@
       <span id="hwState" class="recstatus" role="status">Not connected.</span>
     </div>
     <ul id="hwBoard" class="stsummary"></ul>
+    <h3>Board health</h3>
+    <ul id="hwHealth" class="diagfindings"></ul>
+    <div class="logrow">
+      <button id="hwHealthAgain" class="small" type="button" hidden disabled>Ask again</button>
+      <span id="hwLabelRow" hidden><label>name this board <input type="text" id="hwLabel" size="26" maxlength="24" placeholder="e.g. c5-a" disabled></label>
+        <button id="hwLabelSet" class="small" type="button" disabled title="Stored on the board. Empty removes it.">Store on the board</button></span>
+    </div>
     <h3>Bands</h3>
     <p class="hint">Tick what to measure, change the edges, or add your own rows: anything from 100 to 6000 MHz is accepted by the firmware, though each chip only receives over part of that.
       Gain is <em>mid</em>, <em>high</em> or a gain index of the board. Your table is remembered in this browser.</p>
@@ -208,6 +215,6 @@
 <footer>
   <p>espsdr-web · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">licences</a></p>
 </footer>
-<script type="module" src="js/firmware-page.js?v=1.22.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.23.0"></script>
 </body>
 </html>
