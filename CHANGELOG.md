@@ -2,6 +2,33 @@
 
 ## [Unreleased] — task-first layout
 
+### Packet filter: expressions, filter on a cell, saved filters
+
+- The dock's filter box still takes plain words, and now also expressions in
+  the manner of a protocol analyzer: `proto == ble && rssi > -70`,
+  `addr == aa:bb:cc:*`, `ch in 36..48`, `info contains "heart rate"`,
+  `source`, `!crc`, `has name`, with `&&`, `||`, `!` and brackets.
+- The box is green while an expression is in force and red, with the reason
+  under it, for one that cannot be read. A filter that cannot be read changes
+  nothing.
+- **Right-click a cell** to filter on its value: show only this, hide this,
+  and (when an expression is there) and / or / and not.
+- **Saved filters** as buttons under the box, kept in the browser. Three to
+  start with: my source, BLE, good checksum.
+- The Devices tab filters on plain words only.
+
+### Tabs read as tabs
+
+- The tab rows on the Firmware page and the Advanced / Recording / Board /
+  Settings / Diagnostics row on the main page sit on a darker strip; the
+  selected tab takes the pane's colour with an accent line on top.
+
+### Documentation
+
+- `docs/using-the-page.md`: a guide to every part of the site, including the
+  filter language. `docs/roadmap.md`: what is agreed, what waits on bench
+  results, and what needs planning (the anomaly detector among them).
+
 ### Build: one site deploy per firmware run, not five
 
 - Each of the five publish jobs started the Pages deploy itself, so a push

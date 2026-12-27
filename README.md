@@ -277,3 +277,8 @@ adapted from ESPARGOS/esp-web-sdr and keeps the licence it arrived with. Both
 are GPL version 3, so the project as a whole is one work under GPLv3 and can be
 redistributed under those terms. (Through v1.0.0 the author's files were
 GPL-2.0-only; `LICENSES.md` has the history.)
+
+## Guides
+
+- [Using the page](docs/using-the-page.md): every part of the site, including the packet filter.
+- [Roadmap](docs/roadmap.md): what is planned and what still needs planning.

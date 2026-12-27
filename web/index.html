@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.24.0">
+<link rel="stylesheet" href="css/style.css?v=1.25.0">
 </head>
 <body>
 <div class="wrap">
@@ -298,11 +298,22 @@
     <div id="decCounters" class="spechint"></div>
     <p id="decNote" class="hint decnote" hidden></p>
     <div class="pkttools">
-      <input type="search" id="pktFilter" placeholder="Filter by address, type, channel or info" aria-label="Filter packets and devices">
+      <input type="search" id="pktFilter" placeholder="Filter: plain words, or  proto == ble && rssi > -70" aria-label="Filter packets: plain words, or an expression" aria-describedby="pktFilterError" spellcheck="false" autocomplete="off">
+      <button id="pktSave" class="small" disabled title="Keep this filter as a button">Save</button>
       <span id="pktShown" class="hint"></span>
       <span class="selstate" id="pktSelection" role="status">Selection: the newest packet</span>
       <button id="pktFollow" class="small" hidden title="Stop staying on the clicked packet; the Selection views go back to following the newest one that passes the filter">Follow newest</button>
       <span class="tracechips" id="traceChips" aria-label="Traces"></span>
+    </div>
+    <div class="pktfilterrow">
+      <span id="pktSaved" class="pktsaved" aria-label="Saved filters"></span>
+      <span id="pktFilterError" class="warn" role="status"></span>
+      <details class="pktfilterhelp"><summary>Filter help</summary>
+        <p class="hint">Plain words find rows that hold every word. With an operator it is an expression: <code>proto == ble &amp;&amp; rssi &gt; -70</code>, <code>addr == aa:bb:cc:*</code>, <code>ch in 36..48</code>,
+          <code>info contains "heart rate"</code>, <code>source</code>, <code>!crc</code>, <code>has name</code>. Join with <code>&amp;&amp;</code>, <code>||</code>, <code>!</code> and brackets (or the words and, or, not).
+          Right-click a cell in the table to filter on its value. The box turns green for an expression in force and red for one that cannot be read; a filter that cannot be read changes nothing.</p>
+        <ul id="pktFilterHelp" class="hint"></ul>
+      </details>
     </div>
     <div id="dockPackets" role="tabpanel" aria-labelledby="dockTabPackets">
     <p id="pktEmpty" class="hint">No packets yet. Pick a decoder (or a <em>Decode…</em> preset above), then hold a phone near a live board, or use <em>Open recording…</em> with <code>fixtures/ble_adv_15db.sigmf</code> from the repo. Only CRC-valid packets are listed (truncated ones are marked); the counters keep the honest totals. Click a row to select it: the Selection views follow it, and the row opens to show its fields, bytes and the trace, hold and save buttons.</p>
@@ -465,6 +476,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.24.0"></script>
+<script type="module" src="js/app.js?v=1.25.0"></script>
 </body>
 </html>

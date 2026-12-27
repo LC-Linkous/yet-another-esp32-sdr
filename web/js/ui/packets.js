@@ -10,6 +10,7 @@
  */
 
 import { $ } from '../plot/dom.js';
+import { compile, conditionFor, combine, FIELDS, COLUMN_FIELDS } from './pktfilter.js';
 import { Cal } from '../plot/cal.js';
 import { toJson, toPcap } from '../decode/export.js';
 import { ADV_CHANNELS } from '../decode/ble.js';
@@ -77,7 +78,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   const ui = {
     decoder: $('#decDecoder'), auto: $('#decAuto'), optRate: $('#decOptRate'), counters: $('#decCounters'),
     body: $('#pktBody'), empty: $('#pktEmpty'),
-    filter: $('#pktFilter'), shown: $('#pktShown'),
+    filter: $('#pktFilter'), shown: $('#pktShown'), filterError: $('#pktFilterError'), saved: $('#pktSaved'), save: $('#pktSave'), help: $('#pktFilterHelp'),
     clear: $('#pktClear'), format: $('#pktFormat'), export: $('#pktExport'), pause: $('#pktPause'),
     holdNext: $('#pktHoldNext'), note: $('#decNote'), freq: $('#freq'),
     selection: $('#pktSelection'), follow: $('#pktFollow'),
@@ -139,7 +140,9 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
       info, p.len ?? '', p.crcOk ? '✓' : '✗',
     ];
   }
-  const matches = cells => !state.filter || cells.join(' ').toLowerCase().includes(state.filter);
+  // The filter in force (./pktfilter.js): plain words, or an expression such as  type == ble && rssi > -70
+  let flt = compile('');
+  const matches = (cells, p) => flt.test(p, cells, { t0: state.t0 });
 
   // Everything the decoder knew about one packet, as label/value pairs:
   // scalars first, then the parsed fields, then the raw bytes.
@@ -236,7 +239,8 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
 
   function makeRow(p, cells) {
     const tr = document.createElement('tr');
-    for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
+    cells.forEach((c, i) => { const td = document.createElement('td'); td.textContent = c; td.dataset.field = COLUMN_FIELDS[i]; tr.appendChild(td); });
+    tr.addEventListener('contextmenu', e => { const td = e.target.closest('td[data-field]'); if (td && cellMenu(p, td.dataset.field, e.clientX, e.clientY)) e.preventDefault(); });
     tr.className = (p.crcOk ? 'pkt' : 'pkt pkt-bad') + (state.heldPacket === p ? ' held' : '') + (state.selected === p ? ' selected' : '');
     tr._packet = p;
     const letter = traceOf(p); if (letter) tr.dataset.trace = letter;   // tinted with its trace's colour
@@ -249,7 +253,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
 
   function shownNote() {
     if (!state.filter) { ui.shown.textContent = ''; return; }
-    const n = state.packets.reduce((k, p) => k + (matches(cellsFor(p)) ? 1 : 0), 0);
+    const n = state.packets.reduce((k, p) => k + (matches(cellsFor(p), p) ? 1 : 0), 0);
     ui.shown.textContent = `${n} of ${state.packets.length} match`;
   }
 
@@ -258,7 +262,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     const rows = [];
     for (let i = state.packets.length - 1; i >= 0 && rows.length < MAX_ROWS; i--) {
       const p = state.packets[i], cells = cellsFor(p);
-      if (matches(cells)) rows.push(makeRow(p, cells));
+      if (matches(cells, p)) rows.push(makeRow(p, cells));
     }
     state.open = 0;
     ui.body.replaceChildren(...rows);
@@ -270,15 +274,16 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (p.truncated) state.truncated++; else state.valid++;
     if (p.airtimeUs && p.rateMbps) state.airByRate.set(p.rateMbps, (state.airByRate.get(p.rateMbps) || 0) + p.airtimeUs);
     if (state.t0 == null) state.t0 = p.t;
+    Object.defineProperty(p, '_decoder', { value: state.decoder, enumerable: false });   // for the filter's proto and source fields; kept out of exports
     state.packets.push(p);
     if (state.packets.length > MAX_KEPT) state.packets.shift();
-    const passes = matches(cellsFor(p));
+    const passes = matches(cellsFor(p), p);
     if (state.holdNext && passes && bursts.has(p.burst)) { armHoldNext(false); hold(p); }
     onPacket(p, passes);                // the device list and traces see every packet; the Selection views only those that pass
     if (state.paused) return;
     ui.empty.hidden = true;
     const cells = cellsFor(p);
-    if (!matches(cells)) return;
+    if (!matches(cells, p)) return;
     ui.body.prepend(makeRow(p, cells));
     while (ui.body.children.length > MAX_ROWS + state.open) {
       if (ui.body.lastChild.classList.contains('pkt-detail')) state.open--;
@@ -362,7 +367,56 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   });
   ui.follow.addEventListener('click', () => select(null));
 
-  const applyFilter = () => { state.filter = ui.filter.value.trim().toLowerCase(); rebuild(); if (!state.selected) select(null); };
+  // A filter that cannot be read is said under the box and changes nothing: the table keeps the last one that could.
+  const applyFilter = () => {
+    const f = compile(ui.filter.value);
+    ui.filter.classList.toggle('bad', !f.ok); ui.filter.classList.toggle('expr', f.ok && f.mode === 'expr');
+    ui.filterError.textContent = f.ok ? '' : f.error; ui.save.disabled = !f.ok || f.mode === 'none';
+    if (!f.ok) return;
+    flt = f; state.filter = f.source.toLowerCase(); rebuild(); if (!state.selected) select(null);
+  };
+
+  // ---- "filter on this cell": right-click a cell (or the menu key on a focused row's cell) ----
+  let menu = null;
+  const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
+  function cellMenu(p, field, x, y) {
+    closeMenu();
+    const cond = conditionFor(field, p, { t0: state.t0 }); if (!cond) return false;
+    menu = document.createElement('div'); menu.className = 'pktmenu'; menu.setAttribute('role', 'menu');
+    const head = document.createElement('div'); head.className = 'pktmenu-head'; head.textContent = cond; menu.appendChild(head);
+    const joined = flt.mode === 'expr';
+    for (const [how, label] of [['only', 'Show only this'], ...(joined ? [['and', '… and this'], ['or', '… or this']] : []), ['not', 'Hide this'], ...(joined ? [['and-not', '… and not this']] : [])]) {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = label;
+      b.addEventListener('click', () => { closeMenu(); setFilter(combine(ui.filter.value, cond, how)); });
+      menu.appendChild(b);
+    }
+    document.body.appendChild(menu);
+    menu.style.left = Math.min(x, innerWidth - menu.offsetWidth - 8) + 'px'; menu.style.top = Math.min(y, innerHeight - menu.offsetHeight - 8) + 'px';
+    menu.querySelector('button').focus();
+    return true;
+  }
+  document.addEventListener('click', e => { if (menu && !menu.contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+
+  // ---- saved filters: chips under the box ----
+  const SAVED_KEY = 'espsdr.pktfilters', STARTERS = [{ name: 'my source', text: 'source' }, { name: 'BLE', text: 'proto == ble' }, { name: 'good checksum', text: 'crc' }];
+  let saved = STARTERS; try { const s = JSON.parse(localStorage.getItem(SAVED_KEY)); if (Array.isArray(s)) saved = s.filter(x => x && typeof x.name === 'string' && typeof x.text === 'string').slice(0, 12); } catch { /* the starters */ }
+  const storeSaved = () => { try { localStorage.setItem(SAVED_KEY, JSON.stringify(saved)); } catch { /* not remembered */ } };
+  function drawSaved() {
+    ui.saved.replaceChildren(...saved.map((s, i) => {
+      const chip = document.createElement('span'); chip.className = 'pktchip' + (s.text === ui.filter.value.trim() ? ' on' : '');
+      const use = document.createElement('button'); use.type = 'button'; use.textContent = s.name; use.title = s.text; use.addEventListener('click', () => setFilter(s.text === ui.filter.value.trim() ? '' : s.text));
+      const drop = document.createElement('button'); drop.type = 'button'; drop.className = 'x'; drop.textContent = '×'; drop.setAttribute('aria-label', `Forget the filter "${s.name}"`); drop.addEventListener('click', () => { saved.splice(i, 1); storeSaved(); drawSaved(); });
+      chip.append(use, drop); return chip;
+    }));
+  }
+  ui.save.addEventListener('click', () => {
+    const text = ui.filter.value.trim(); if (!text || !compile(text).ok) return;
+    const name = (prompt('A short name for this filter:', text.length > 24 ? '' : text) || '').trim().slice(0, 24); if (!name) return;
+    saved = [...saved.filter(s => s.name !== name), { name, text }].slice(-12); storeSaved(); drawSaved();
+  });
+  ui.help.replaceChildren(...Object.entries(FIELDS).map(([k, f]) => { const li = document.createElement('li'); const c = document.createElement('code'); c.textContent = k; li.append(c, ` ${f.kind === 'number' ? '(number)' : f.kind === 'flag' ? '(yes/no)' : '(text)'}: ${f.help}`); return li; }));
+  ui.filter.addEventListener('input', drawSaved); ui.filter.addEventListener('filterset', drawSaved); drawSaved(); ui.save.disabled = true;
   ui.filter.addEventListener('input', applyFilter);
   /** Set the filter text from code (the Devices tab's "show its packets"). */
   function setFilter(text) { ui.filter.value = text; applyFilter(); ui.filter.dispatchEvent(new Event('filterset')); }
@@ -405,7 +459,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     return null;
   }
   /** The newest packet that passes the table filter and whose burst is still in memory, or null. */
-  const latestMatching = () => latestWhere(p => matches(cellsFor(p)));
+  const latestMatching = () => latestWhere(p => matches(cellsFor(p), p));
 
-  return { push, refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, hold, count: () => state.packets.length, t0: () => state.t0 };
+  return { push, refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, filterText: () => flt.mode === 'text' ? flt.source : '', hold, count: () => state.packets.length, t0: () => state.t0 };
 }
