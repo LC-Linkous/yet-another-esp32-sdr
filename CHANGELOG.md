@@ -2,6 +2,22 @@
 
 ## [Unreleased] — task-first layout
 
+### Fixed: the site could go out with an old firmware build while every workflow was green
+
+- On 22 December the espsdr-web receiver build was rebuilt with the ESP32-C6
+  and published correctly, but the Firmware page still showed the build of
+  16 December and said "no build for esp32c6". The release was right; the
+  site's copy was not. The deploy that followed the upload by a few seconds
+  fetched the file being replaced.
+- The firmware workflow now waits until the public download address serves
+  the file it just uploaded before it starts the deploy
+  (`tools/release_wait.mjs`).
+- The deploy now fetches release files through the GitHub API by asset id,
+  and afterwards checks what it unpacked against `firmware/index.json`: a
+  mismatch shows as a warning on the run, so it cannot pass silently.
+- The Pages workflow no longer cancels a deploy in progress when another is
+  requested; the newer one runs after it.
+
 ### First hardware results: a serial fix, a gain fix, the C6, and firmware diagnostics
 
 - **Fixed: the signal source never answered `STATUS?`** (seen on an ESP32-C3).

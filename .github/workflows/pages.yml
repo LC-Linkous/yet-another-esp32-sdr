@@ -15,9 +15,11 @@ permissions:
   pages: write
   id-token: write
 
+# Several firmware publish jobs start this within minutes of each other. A deploy in progress is left to finish
+# and the newest request runs after it: cancelling a deployment part-way is what GitHub advises against.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -31,6 +33,8 @@ jobs:
         with:
           node-version: 22
       - name: Put the built firmware into the site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}     # release assets are fetched through the API, by id
         run: node tools/firmware_fetch.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

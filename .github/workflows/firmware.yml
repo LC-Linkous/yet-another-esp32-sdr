@@ -200,7 +200,11 @@ jobs:
       - name: Deploy the site so the page serves this build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          # the public download address can keep serving the replaced file for a while: wait for the new one first
+          node tools/release_wait.mjs "$TAG" firmware-sdr-stock.tar.gz || true
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # ---- sigsrc: this project's own signal source ----
   sigsrc:
@@ -321,7 +325,11 @@ jobs:
       - name: Deploy the site so the page serves this build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          TAG: firmware-sigsrc
+        run: |
+          # the public download address can keep serving the replaced file for a while: wait for the new one first
+          node tools/release_wait.mjs "$TAG" firmware-sigsrc.tar.gz || true
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # ---- sdr-xw: ESP-SDR at the pin with this repository's patches ----
   sdrxw:
@@ -449,7 +457,11 @@ jobs:
       - name: Deploy the site so the page serves this build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          TAG: ${{ needs.plan.outputs.xwtag }}
+        run: |
+          # the public download address can keep serving the replaced file for a while: wait for the new one first
+          node tools/release_wait.mjs "$TAG" firmware-sdr-xw.tar.gz || true
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # ---- sniffer: this project's own sniffer ----
   sniffer:
@@ -565,7 +577,11 @@ jobs:
       - name: Deploy the site so the page serves this build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          TAG: firmware-sniffer
+        run: |
+          # the public download address can keep serving the replaced file for a while: wait for the new one first
+          node tools/release_wait.mjs "$TAG" firmware-sniffer.tar.gz || true
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # ---- tone: this project's own test tone ----
   tone:
@@ -681,4 +697,8 @@ jobs:
       - name: Deploy the site so the page serves this build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+          TAG: firmware-tone
+        run: |
+          # the public download address can keep serving the replaced file for a while: wait for the new one first
+          node tools/release_wait.mjs "$TAG" firmware-tone.tar.gz || true
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
