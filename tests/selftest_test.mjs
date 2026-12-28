@@ -57,6 +57,7 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
     await new Promise(res => setTimeout(res, 2));
     // a gate nothing can pass: 250 looks in half a second. the real one: a hit after 12 looks and 30 ms
     if (o.gate.level === 511) return { gate: { result: 'timeout', attempts: 250, waitedUs: 500000, hits: 0, peak: 37 }, iq: null, retries: 0 };
+    if (o.gate.count === 4095) return { gate: { result: 'timeout', attempts: 40, waitedUs: 80000, hits: 5, peak: 37 }, iq: null, retries: 0 };      // a probe: quiet captures hold five flagged looks here
     return { ...(await plain(o)), gate: { result: 'hit', attempts: 12, waitedUs: 30000, hits: 90, peak: 210, listening: 0.4 } };
   };
   const said = [], { report } = await runSelfTest({ radio, settings, options: quick, progress: t => said.push(t), pageRate: async s => ({ captures: 90, seconds: s }) });
@@ -66,7 +67,8 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
     assert.equal(r.idle.listening, 0.5, 'one capture is 1 ms long and a look takes 2 ms: the radio listens half the time');
     assert.ok(r.live.hits > 0 && r.live.attemptsPerHit === 12 && r.live.listening === 0.4 && r.live.hitsPerSecond > 0); assert.ok(r.plainListening > 0 && r.plainListening < 0.5);
   }
-  assert.ok(asked.every(g => g.gainMode === 'HARDWARE' && g.bits === 8)); assert.ok(asked.some(g => g.test === 'FLAG' && g.count === 4 && g.timeoutMs === 500));
+  assert.ok(asked.every(g => g.gainMode === 'HARDWARE' && g.bits === 8)); assert.ok(asked.some(g => g.test === 'FLAG' && g.count === 14 && g.timeoutMs === 500), 'the live gate asks for more than the quiet captures hold');
+  assert.deepEqual(report.steps.gate[0].flag, { probes: [5, 5, 5, 5, 5, 5], quietest: 5, busiest: 5, count_used: 14 }); assert.ok(said.some(t => /signal flag on quiet captures: 5 to 5 flagged looks at 16 MS\/s/.test(t)));
   assert.ok(said.some(t => /the radio listens 50 % of the time at 16 MS\/s \(\d+ % when every capture is sent\)/.test(t)), said.join('\n')); assert.ok(said.some(t => /12 looks each/.test(t)));
   // a board that refuses the gate: said, and the rest of the test goes on
   radio.capture = async o => { if (o.gate) throw new Error('ERR xw_gate_args'); return plain(o); };

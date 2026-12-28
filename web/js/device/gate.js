@@ -8,7 +8,11 @@
  *
  *  - Automatic gain: the test is the chip's own "a signal is arriving" flag
  *    (bit 27 of a sample), because the gain follows the signal and the level
- *    of the samples says little.
+ *    of the samples says little. The flag is not silent on quiet air on every
+ *    chip and rate: an ESP32-S3 at 80 MS/s showed 17 flagged samples in almost
+ *    every capture (28 December 2026). So a few short gates that nothing can
+ *    pass are run first, the board says how many flagged looks its captures
+ *    held, and the count asked for is set clear of the quietest of them.
  *  - Fixed gain: the test is the size of the samples against a level, and the
  *    level comes from a few plain captures taken first: the quietest of them
  *    is taken to be noise, and the level is set well clear of it.
@@ -17,6 +21,11 @@ export const GATE_TIMEOUT_MS = 500;      // how long the board waits before sayi
 export const GATE_CALIBRATION = 6;       // plain captures taken first at a fixed gain
 export const GATE_STRIDE = 4;            // the firmware looks at every fourth sample
 export const MAG_COUNT = 8, FLAG_COUNT = 4;
+export const FLAG_PROBES = 6, FLAG_PROBE_MS = 80, LOOKS_MAX = 4095;   // probes before a flag gate; LOOKS_MAX is every look of a full capture, which nothing reaches
+/** The count to ask of a flag gate, from what the probes saw: clear of the quietest. */
+export const flagCountFrom = bests => Math.min(LOOKS_MAX, Math.max(FLAG_COUNT, 2 * Math.min(...bests) + 4));
+/** The gate that only measures: it cannot pass, and its reply says the most flagged looks any capture held. */
+export const FLAG_PROBE = { test: 'FLAG', level: 0, count: LOOKS_MAX, timeoutMs: FLAG_PROBE_MS };
 export const MODES = { all: 'every capture', signal: 'only captures with a signal', rise: 'only captures where a signal starts' };
 
 /** The level 99.5 % of a capture's samples stay under: max(|I|, |Q|) in 10-bit units, looking where the firmware looks. */
@@ -37,15 +46,19 @@ export const calibrationKey = s => [s.frequency, s.rate, s.bandwidth, s.gainMode
  * What to ask for next.
  * @param mode 'all' | 'signal' | 'rise'
  * @param s the capture settings
- * @param cal { key, ceilings: number[] }, kept by the caller between captures
- * @returns { gate } to ask for a gated capture, { calibrate: true } to take a plain capture and add
- *   noiseCeiling(cap.iq) to cal.ceilings, or {} for a plain capture
+ * @param cal { key, ceilings: number[], bests: number[] }, kept by the caller between captures
+ * @returns { gate } to ask for a gated capture; { calibrate: true } to take a plain capture and add
+ *   noiseCeiling(cap.iq) to cal.ceilings; { probe } to run that gate and add its reply's `hits` to cal.bests;
+ *   or {} for a plain capture
  */
 export function gateFor(mode, s, cal) {
   if (mode !== 'signal' && mode !== 'rise') return {};
   const rise = mode === 'rise';
-  if (s.gainMode === 'HARDWARE') return { gate: { test: 'FLAG', level: 0, count: FLAG_COUNT, rise, timeoutMs: GATE_TIMEOUT_MS } };
-  if (cal.key !== calibrationKey(s)) { cal.key = calibrationKey(s); cal.ceilings = []; }
+  if (cal.key !== calibrationKey(s)) { cal.key = calibrationKey(s); cal.ceilings = []; cal.bests = []; }
+  if (s.gainMode === 'HARDWARE') {
+    if (cal.bests.length < FLAG_PROBES) return { probe: FLAG_PROBE };
+    return { gate: { test: 'FLAG', level: 0, count: flagCountFrom(cal.bests), rise, timeoutMs: GATE_TIMEOUT_MS } };
+  }
   if (cal.ceilings.length < GATE_CALIBRATION) return { calibrate: true };
   return { gate: { test: 'MAG', level: levelFrom(cal.ceilings), count: MAG_COUNT, rise, timeoutMs: GATE_TIMEOUT_MS } };
 }

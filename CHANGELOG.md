@@ -2,6 +2,24 @@
 
 ## [Unreleased] — task-first layout
 
+### From the first S3 run of the new firmware (28 December)
+
+- **Check a board lets the port go when the check ends.** It used to keep it
+  until Disconnect, which blocked the main tool and the other tabs. *Check
+  again* and the command box now reopen it by themselves; the command box
+  lets go after ten quiet seconds.
+- **Let the decoder tune again**: after *Take manual control* there was no
+  button to hand tuning back. The note above the controls now always says
+  who is tuning and offers the way to the other.
+- **The gate no longer trusts the chip's signal flag blindly.** The S3
+  recording showed 17 flagged samples in nearly every capture at 80 MS/s, so
+  a fixed small count would pass everything. With hardware AGC the page now
+  runs six short waits that nothing can pass, learns how many flagged looks
+  quiet captures hold, and asks for clearly more. The self-test records the
+  figure per rate (`steps.gate[].flag`).
+- Health, label and gate commands all answered on the S3, and the
+  temperature reading follows the chip. Free memory there is 32 kB.
+
 ### Documentation: one manual
 
 - `docs/manual.md` replaces the five files that were in `docs/`. It has the

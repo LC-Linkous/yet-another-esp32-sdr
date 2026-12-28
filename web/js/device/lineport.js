@@ -12,7 +12,15 @@ export class LinePort {
     this.enc = new TextEncoder(); this.dec = new TextDecoder();
   }
   async connect() {
-    this.port = await navigator.serial.requestPort(); await this.port.open({ baudRate: 115200 });
+    this.port = this.last = await navigator.serial.requestPort(); await this._open();
+  }
+  /** Open the port chosen last time again, without asking. Throws when there is none, or it cannot be opened (unplugged, or in use elsewhere). */
+  async reopen() {
+    if (this.open) return; if (!this.last) throw new Error('no port chosen yet');
+    this.port = this.last; await this._open();
+  }
+  async _open() {
+    await this.port.open({ baudRate: 115200 });
     this.reader = this.port.readable.getReader(); this.writer = this.port.writable.getWriter(); this.buffer = ''; this.open = true;
     this._pump();
   }
@@ -46,6 +54,7 @@ export class LinePort {
     this.open = false;
     try { if (last && this.writer) await this.writer.write(this.enc.encode(last + '\n')); } catch { /* already gone */ }
     try { await this.reader?.cancel(); } catch { /* already gone */ }
+    try { this.reader?.releaseLock(); } catch { /* already gone */ }
     try { this.writer?.releaseLock(); } catch { /* already gone */ }
     try { await this.port?.close(); } catch { /* already gone */ }
     this.port = this.reader = this.writer = null;

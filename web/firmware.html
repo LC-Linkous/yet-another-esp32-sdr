@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmware · espsdr-web</title>
 <meta name="description" content="Put firmware on an ESP32 board from the browser: the images espsdr-web builds, what each is and where it comes from.">
-<link rel="stylesheet" href="css/style.css?v=1.32.0">
+<link rel="stylesheet" href="css/style.css?v=1.33.0">
 </head>
 <body>
 <header>
@@ -43,11 +43,11 @@
   <div class="toolpane" id="diagnostics" role="tabpanel" aria-labelledby="tab-diagnostics">
     <p>Not sure what a board is running, or whether a flash worked? This connects to it, works out which image it has, asks that image its own questions,
       and says what is right and what is not. It only asks questions, with one exception: a sniffer that is idle is told to listen for BLE for three seconds.
-      Close the main tool's connection and the other panels' connections to that board first.</p>
+      Close the main tool's connection and the other panels' connections to that board first. The port is let go as soon as the check is done; <em>Check again</em> and the command box open it again by themselves.</p>
     <div class="logrow">
       <button id="diagRun" class="small primary">Connect and check a board…</button>
       <button id="diagAgain" class="small" hidden>Check again</button>
-      <button id="diagDisconnect" class="small" hidden>Disconnect</button>
+      <button id="diagDisconnect" class="small" hidden>Release the port now</button>
       <button id="diagDownload" class="small" disabled title="Commands, replies, timings and findings. No device addresses.">Download report (JSON)</button>
       <span id="diagState" class="recstatus" role="status">Not connected.</span>
     </div>
@@ -215,6 +215,6 @@
 <footer>
   <p>espsdr-web · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">licences</a></p>
 </footer>
-<script type="module" src="js/firmware-page.js?v=1.32.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.33.0"></script>
 </body>
 </html>

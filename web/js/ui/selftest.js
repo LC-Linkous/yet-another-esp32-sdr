@@ -13,7 +13,7 @@
  * It retunes the radio and can reboot the board. The page's own capture loop
  * is paused by the caller while it runs.
  */
-import { GateTally, FLAG_COUNT, GATE_TIMEOUT_MS } from '../device/gate.js';
+import { GateTally, GATE_TIMEOUT_MS, FLAG_PROBE, FLAG_PROBES, flagCountFrom } from '../device/gate.js';
 import { $ } from '../plot/dom.js';
 import { decodeFrame } from '../decode/pipeline.js';
 import { WIFI5_CHANNELS } from '../decode/ieee80211g.js';
@@ -149,8 +149,11 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
       const row = { rate, errors: 0, plainListening: plain && captureUs ? round(plain.perSecond * captureUs / 1e6, 3) : null }, idle = new GateTally(), live = new GateTally();
       const gated = async (gate, tally) => { try { const cap = await radio.capture({ ...base, rate, bits: 8, gainMode: 'HARDWARE', gate }); tally.add(cap.gate, cap.captureUs ?? captureUs); return cap; } catch (e) { row.errors++; row.lastError = message(e); return null; } };
       for (let i = 0; i < 4 && row.errors < 3 && !radio.failed; i++) await gated({ test: 'MAG', level: 511, count: 4095, timeoutMs: 500 }, idle);
+      // what the chip's signal flag does on this frequency when nothing is asked of it: the most flagged looks in any capture of each short probe
+      const bests = []; for (let i = 0; i < FLAG_PROBES && row.errors < 3 && !radio.failed; i++) { const cap = await gated(FLAG_PROBE, new GateTally()); if (cap?.gate) bests.push(cap.gate.result === 'hit' ? FLAG_PROBE.count : cap.gate.hits); }
+      row.flag = bests.length ? { probes: bests, quietest: Math.min(...bests), busiest: Math.max(...bests), count_used: flagCountFrom(bests) } : null;
       const t0 = now(); let hitRetries = 0;
-      while (now() - t0 < opt.secondsPerRate * 1000 && row.errors < 3 && !radio.failed) { const cap = await gated({ test: 'FLAG', level: 0, count: FLAG_COUNT, timeoutMs: GATE_TIMEOUT_MS }, live); hitRetries += cap?.retries || 0; }
+      while (bests.length && now() - t0 < opt.secondsPerRate * 1000 && row.errors < 3 && !radio.failed) { const cap = await gated({ test: 'FLAG', level: 0, count: flagCountFrom(bests), timeoutMs: GATE_TIMEOUT_MS }, live); hitRetries += cap?.retries || 0; }
       row.idle = idle.summary(); row.live = live.summary(); row.live.seconds = round((now() - t0) / 1000, 2); row.live.hitsPerSecond = round(live.hits / ((now() - t0) / 1000)); row.live.retries = hitRetries;
       // idle: nothing was sent, so the capture length comes from the plain run at this rate
       row.idle.listening = captureUs && row.idle.msPerAttempt ? round(Math.min(1, captureUs / 1000 / row.idle.msPerAttempt), 3) : null;
@@ -159,6 +162,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     const ok = steps.gate.filter(r => r.idle.listening != null), pc = x => Math.round(x * 100) + ' %';
     if (ok.length) say(`Waiting for a signal on the board: the radio listens ${ok.map(r => `${pc(r.idle.listening)} of the time at ${r.rate / 1e6} MS/s (${r.plainListening != null ? pc(r.plainListening) : '?'} when every capture is sent)`).join(', ')}.`);
     else if (steps.gate.length) say('Waiting for a signal on the board: no measurement succeeded' + (steps.gate[0].lastError ? ` (${steps.gate[0].lastError})` : '') + '.');
+    const fl = steps.gate.filter(r => r.flag); if (fl.length) say(`The chip's signal flag on quiet captures: ${fl.map(r => `${r.flag.quietest} to ${r.flag.busiest} flagged looks at ${r.rate / 1e6} MS/s`).join(', ')}. Zero means the flag is silent without a signal; more means the gate has to ask for more than that.`);
     const got = steps.gate.filter(r => r.live.hits);
     if (got.length) say(`With the gate on: ${got.map(r => `${r.live.hitsPerSecond} captures/s with a signal at ${r.rate / 1e6} MS/s, ${r.live.attemptsPerHit} looks each`).join('; ')}.`);
   }

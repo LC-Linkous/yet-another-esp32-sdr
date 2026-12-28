@@ -89,8 +89,15 @@ Which firmware a board runs decides what is available:
   board keeps capturing by itself and sends only what passes, so far less air
   time is lost while a capture travels to the computer. The line under the
   control says how many looks each capture cost and what share of the wait
-  the radio was listening. With manual gain the page first measures the noise
-  with six plain captures.
+  the radio was listening. Before it starts, the page measures the quiet
+  air for a moment: with manual gain, six plain captures to set a level; with
+  hardware AGC, six short waits that nothing can pass, to learn how many
+  samples the chip flags when there is no signal, and it then asks for
+  clearly more than that. Changing the frequency, rate, filter or gain
+  measures again.
+- **When a decoder is on**, a note above the controls says who is tuning.
+  *Take manual control* stops the decoder hopping between its channels and
+  choosing the sample rate; *Let the decoder tune again* hands both back.
 
 ## The views
 
@@ -459,7 +466,10 @@ and is safe to share.
   its build is written, each file checked against its SHA-256.
 - **Check a board**: works out what a board is running and whether it
   answers as it should, including restart cause and temperature where the
-  firmware reports them.
+  firmware reports them. The port is let go as soon as the check ends, so
+  the main tool or another tab can use the board straight away; *Check
+  again* and the command box open it again by themselves, and the command
+  box lets go after ten quiet seconds.
 - **Check hardware**: for a receiver board. Board health, a name for the
   board, the level in each band, an antenna check (alternate two readings,
   changing one thing in between, until the page is sure), and a tuning
@@ -607,8 +617,13 @@ Two tests decide whether a capture holds a signal. With a fixed gain it is
 the size of the samples against a level. With automatic gain the level says
 little, so it is a flag the chips set on samples taken while a signal
 arrives (bit 27 of each sample). That flag was found by measurement on the
-C3, S3 and C5 on 22 December 2026 and is not documented by Espressif: if a
-chip sets it differently, use manual gain. A strong signal that never stops
+C3, S3 and C5 on 22 December 2026 and is not documented by Espressif. It is
+not silent on quiet air everywhere: an ESP32-S3 at 80 MS/s showed 17
+flagged samples in 105 of 109 captures on 28 December, with the gain moving
+several times inside every capture. So the page first asks the board what
+its quiet captures hold and sets the count clear of that, and the self-test
+records the figure for each rate. If the flag turns out not to separate
+signal from quiet on a chip, use manual gain there. A strong signal that never stops
 passes every time, and the gate then gains nothing.
 
 ### The test tone

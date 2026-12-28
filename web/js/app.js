@@ -23,7 +23,7 @@
 
 import { EspSdr, PROTOCOL_BASELINE } from './device/espsdr.js';
 import { SimSdr } from './device/sim.js';
-import { gateFor, noiseCeiling, GateTally, GATE_CALIBRATION } from './device/gate.js';
+import { gateFor, noiseCeiling, GateTally, GATE_CALIBRATION, FLAG_PROBES } from './device/gate.js';
 import { SigmfPlayer } from './device/player.js';
 import { initRecorder } from './ui/recorder.js';
 import { initPackets } from './ui/packets.js';
@@ -406,7 +406,7 @@ function scheduleDraw() {
 }
 
 // Waiting for a signal on the board (the Send control): what the fixed-gain level was measured for, and how the waits are going.
-const gateCal = { key: null, ceilings: [] };
+const gateCal = { key: null, ceilings: [], bests: [] };
 let gateTally = new GateTally(), gateShown = 0;
 function showGate(text) { $('#gateInfo').textContent = text; }
 
@@ -417,16 +417,18 @@ async function loop() {
     if (session.paused) { await new Promise(r => setTimeout(r, 100)); continue; }
     try {
       const s = settings(), want = radio.hasGate ? gateFor($('#gate').value, s, gateCal) : {};
-      if (want.gate) s.gate = want.gate;
+      if (want.gate) s.gate = want.gate; else if (want.probe) s.gate = want.probe;
       const cap = await radio.capture(s);
       if (!session.running) break;              // Disconnect landed while the capture was in flight
+      // automatic gain: a few gates that nothing passes come first; each says how many flagged looks quiet captures hold here
+      if (want.probe) { gateCal.bests.push(cap.gate.result === 'hit' ? want.probe.count : cap.gate.hits); showGate(`Measuring the chip's signal flag on this frequency: ${gateCal.bests.length} of ${FLAG_PROBES}…`); continue; }
       if (want.calibrate) { gateCal.ceilings.push(noiseCeiling(cap.iq)); showGate(`Measuring the noise at this gain: ${gateCal.ceilings.length} of ${GATE_CALIBRATION}…`); }
       if (cap.gate) {
         gateTally.add(cap.gate, cap.captureUs);
         if (performance.now() - gateShown > 500 || !cap.iq) {
           gateShown = performance.now(); const t = gateTally.summary(); gateTally = new GateTally();
           showGate(`${cap.iq ? '' : 'Nothing passed in the last wait. '}${t.attemptsPerHit != null ? `${t.attemptsPerHit} looks per capture sent` : `${t.attempts} looks, none sent`}${t.listening != null ? `, listening ${Math.round(t.listening * 100)} % of the wait` : ''}`
-            + (s.gate.test === 'MAG' ? `. Level ${s.gate.level} of 511; largest sample seen ${cap.gate.peak}.` : '. Test: the chip\'s signal flag.'));
+            + (s.gate.test === 'MAG' ? `. Level ${s.gate.level} of 511; largest sample seen ${cap.gate.peak}.` : `. Test: the chip's signal flag, ${s.gate.count} or more flagged looks (its quietest captures here held ${Math.min(...gateCal.bests)}).`));
         }
         if (!cap.iq) continue;                  // the wait ran out with nothing to show: ask again
       }
@@ -602,8 +604,12 @@ function updateTakeover() {
   const rateLocked = live && dec !== 'off' && $('#decOptRate').checked;
   for (const id of ['#freq', '#freqDown', '#freqUp', '#chanJump']) $(id).disabled = hopping;
   $('#rate').disabled = rateLocked || $('#rate').dataset.single === '1';
-  $('#tuneAuto').hidden = !(hopping || rateLocked);
-  $('#tuneAutoText').textContent = [
+  // With a decoder on, the note is always there: either the decoder is tuning, or you are, and each offers the way to the other.
+  const byHand = live && dec !== 'off' && !hopping && !rateLocked, partly = live && dec !== 'off' && hopping !== rateLocked;
+  $('#tuneAuto').hidden = !(hopping || rateLocked || byHand);
+  $('#tuneAutoHead').textContent = byHand ? 'You are tuning by hand' : 'The decoder is tuning for you';
+  $('#tuneManual').hidden = byHand; $('#tuneBack').hidden = !(byHand || partly);
+  $('#tuneAutoText').textContent = byHand ? 'The decoder reads whatever frequency and span you set, and does not hop between its channels.' : [
     hopping && 'It steps across its channels every 3 s, so the frequency is locked.',
     rateLocked && 'The span is held at the lowest rate the decoder can use.',
   ].filter(Boolean).join(' ');
@@ -613,7 +619,11 @@ $('#decAuto').addEventListener('change', updateTakeover);
 $('#decOptRate').addEventListener('change', updateTakeover);
 $('#tuneManual').addEventListener('click', () => {
   for (const id of ['#decAuto', '#decOptRate']) if ($(id).checked) { $(id).checked = false; $(id).dispatchEvent(new Event('change')); }
-  log('[decode] manual tuning: auto tune + hop and optimize rate are off (tick them in the Packets panel to hand control back)');
+  log('[decode] manual tuning: auto tune + hop and optimize rate are off');
+});
+$('#tuneBack').addEventListener('click', () => {
+  for (const id of ['#decAuto', '#decOptRate']) if (!$(id).checked) { $(id).checked = true; $(id).dispatchEvent(new Event('change')); }
+  log('[decode] the decoder is tuning again: auto tune + hop and optimize rate are on');
 });
 
 // ---- theme: dark by default, light on request ----
@@ -818,7 +828,7 @@ function activityText() {
   else if (held) parts.push('Holding one capture: the spectrum, time domain and I/Q are frozen on it, the rest is live');
   else {
     const mode = $('#gate').value, gating = !!session.radio.hasGate && mode !== 'all';
-    parts.push(session.replay ? 'Replaying a recording' : session.simulated ? 'Simulated board' : gating && s.gainMode !== 'HARDWARE' && gateCal.ceilings.length < GATE_CALIBRATION ? `Measuring the noise on ${s.frequency} MHz before waiting for a signal`
+    parts.push(session.replay ? 'Replaying a recording' : session.simulated ? 'Simulated board' : gating && (s.gainMode !== 'HARDWARE' ? gateCal.ceilings.length < GATE_CALIBRATION : gateCal.bests.length < FLAG_PROBES) ? `Measuring the quiet air on ${s.frequency} MHz before waiting for a signal`
       : gating ? `Waiting on the board for ${mode === 'rise' ? 'a signal that starts' : 'a signal'} on ${s.frequency} MHz` : `Capturing on ${s.frequency} MHz at ${s.rate / 1e6} MS/s`);
   }
   if ($('#decDecoder').value !== 'off') parts.push(`decoding ${$('#decDecoder').selectedOptions[0].textContent}${$('#decAuto').checked && !session.replay && !session.simulated ? ', hopping channels' : ''}`);

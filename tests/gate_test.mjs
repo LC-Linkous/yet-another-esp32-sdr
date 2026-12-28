@@ -4,18 +4,23 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EspSdr, crc32 } from '../web/js/device/espsdr.js';
-import { gateFor, gateCommand, parseGateLine, noiseCeiling, levelFrom, calibrationKey, listeningShare, GateTally, GATE_CALIBRATION, GATE_TIMEOUT_MS, MAG_COUNT, FLAG_COUNT } from '../web/js/device/gate.js';
+import { gateFor, gateCommand, parseGateLine, noiseCeiling, levelFrom, calibrationKey, listeningShare, GateTally, GATE_CALIBRATION, GATE_TIMEOUT_MS, MAG_COUNT, FLAG_COUNT, FLAG_PROBES, FLAG_PROBE, LOOKS_MAX, flagCountFrom } from '../web/js/device/gate.js';
 
 // ---- choosing ----
 const s = { frequency: 2442, rate: 16e6, bandwidth: 'auto', gainMode: 'HARDWARE', gain: 40 };
 assert.deepEqual(gateFor('all', s, {}), {}); assert.deepEqual(gateFor(undefined, s, {}), {});
-assert.deepEqual(gateFor('signal', s, {}), { gate: { test: 'FLAG', level: 0, count: FLAG_COUNT, rise: false, timeoutMs: GATE_TIMEOUT_MS } }, 'automatic gain: the chip\'s signal flag, no calibration');
-assert.equal(gateFor('rise', s, {}).gate.rise, true);
+{ // automatic gain: the chip's signal flag, after probes that say what quiet captures hold
+  const cal = {}; for (let i = 0; i < FLAG_PROBES; i++) { assert.deepEqual(gateFor('signal', s, cal), { probe: FLAG_PROBE }); cal.bests.push([5, 5, 40, 5, 6, 5][i]); }
+  assert.deepEqual(FLAG_PROBE, { test: 'FLAG', level: 0, count: LOOKS_MAX, timeoutMs: 80 }); assert.equal(gateCommand(16380, 0, 8, FLAG_PROBE), 'XW_GATE 16380 0 16 80 FLAG 0 4095', 'a gate nothing can pass');
+  assert.deepEqual(gateFor('signal', s, cal), { gate: { test: 'FLAG', level: 0, count: 14, rise: false, timeoutMs: GATE_TIMEOUT_MS } }, 'clear of the quietest probe (5): one busy probe does not raise it');
+  assert.equal(gateFor('rise', s, cal).gate.rise, true);
+  assert.deepEqual(gateFor('signal', { ...s, frequency: 2460 }, cal), { probe: FLAG_PROBE }, 'another frequency: measured again'); assert.equal(cal.bests.length, 0);
+  assert.equal(flagCountFrom([0, 0, 0]), FLAG_COUNT, 'a flag that is silent on quiet air keeps the small count'); assert.equal(flagCountFrom([17, 20, 17]), 38); assert.equal(flagCountFrom([4095, 4095]), LOOKS_MAX, 'a flag that is set everywhere: the count stays one the firmware accepts'); }
 {
-  const m = { ...s, gainMode: 'MANUAL' }, cal = { key: null, ceilings: [] };
+  const m = { ...s, gainMode: 'MANUAL' }, cal = { key: null, ceilings: [], bests: [] };
   for (let i = 0; i < GATE_CALIBRATION; i++) { assert.deepEqual(gateFor('signal', m, cal), { calibrate: true }, 'fixed gain: plain captures first'); cal.ceilings.push(20 + i); }
   assert.deepEqual(gateFor('signal', m, cal), { gate: { test: 'MAG', level: 34, count: MAG_COUNT, rise: false, timeoutMs: GATE_TIMEOUT_MS } }, 'the level is clear of the quietest capture: ceil(20 * 1.6) + 2');
-  for (const change of [{ gain: 41 }, { frequency: 2443 }, { rate: 8e6 }, { bandwidth: 20 }]) { const c = { key: cal.key, ceilings: [...cal.ceilings] }; assert.deepEqual(gateFor('signal', { ...m, ...change }, c), { calibrate: true }, 'anything that moves the noise starts the calibration again'); assert.equal(c.ceilings.length, 0); }
+  for (const change of [{ gain: 41 }, { frequency: 2443 }, { rate: 8e6 }, { bandwidth: 20 }]) { const c = { key: cal.key, ceilings: [...cal.ceilings], bests: [] }; assert.deepEqual(gateFor('signal', { ...m, ...change }, c), { calibrate: true }, 'anything that moves the noise starts the calibration again'); assert.equal(c.ceilings.length, 0); }
   assert.notEqual(calibrationKey(m), calibrationKey(s));
 }
 assert.equal(levelFrom([0.5]), 4); assert.equal(levelFrom([400, 500]), 511); assert.equal(levelFrom([30, 12, 80]), 22);
