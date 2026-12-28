@@ -1,13 +1,20 @@
-# Using the page
+# espsdr-web manual
 
-What each part of the site does and how to use it. The technical side of the
-board protocol is in `PROTOCOL.md`; what was measured on real boards is in
-`docs/measured-limits.md` and `hardware-log/`.
+How to use the site: every part of the page, what each setting does, and what
+the hardware was measured to do. The board protocol is in `PROTOCOL.md`;
+where each firmware image comes from is in `firmware/PROVENANCE.md`; the raw
+results from real boards are in `hardware-log/`.
 
-This guide is updated with each feature. If something here is not on the
-page, the page is older than the guide: reload it.
+The manual is updated with each feature. If something here is not on the
+page, the page is older than the manual: reload it. Pictures are in
+`media/` and were taken from the page running its simulator and the bundled
+recordings, so the addresses in them are made up.
+
+![The main page on the simulated board: source bar, controls, spectrum and waterfall](../media/main-overview.png)
 
 ## Contents
+
+**Using the page**
 
 1. [Connecting](#connecting)
 2. [The top of the page](#the-top-of-the-page)
@@ -19,9 +26,18 @@ page, the page is older than the guide: reload it.
 8. [The census](#the-census)
 9. [Traces](#traces)
 10. [Recording and replay](#recording-and-replay)
-11. [Diagnostics and the self-test](#diagnostics-and-the-self-test)
-12. [The Firmware page](#the-firmware-page)
-13. [Keyboard](#keyboard)
+11. [Settings](#settings)
+12. [Diagnostics and the self-test](#diagnostics-and-the-self-test)
+13. [The Firmware page](#the-firmware-page)
+14. [Keyboard](#keyboard)
+15. [What to keep private](#what-to-keep-private)
+
+**Reference**
+
+- [A. What the hardware was measured to do](#a-what-the-hardware-was-measured-to-do)
+- [B. How the firmware additions work](#b-how-the-firmware-additions-work)
+- [C. What is checked automatically](#c-what-is-checked-automatically)
+- [D. Not built yet](#d-not-built-yet)
 
 ## Connecting
 
@@ -97,6 +113,8 @@ dock under the views lists what was decoded: *Packets* one row each,
 
 ## The packet filter
 
+![The packet dock with an expression in the filter box and the saved filters under it](../media/packets-filter.png)
+
 The box above the table. Two ways to use it.
 
 **Plain words** find rows that hold every word, in any column:
@@ -139,6 +157,8 @@ words only. Export writes every packet kept, filtered or not.
 
 ## Following one device
 
+![The follow bar](../media/follow-bar.png)
+
 *Follow this device* (in an opened packet row, or *Follow* on the Devices
 tab) singles one device out. A bar appears above the spectrum naming it,
 with how many of its packets were heard, how long ago, and how often.
@@ -175,6 +195,8 @@ advertises too little to be recognised by.
 A follow ends with *Stop following*, or when you connect again.
 
 ### The Track view
+
+![The Track view beside the I/Q scatter with its trail](../media/track-view.png)
 
 *Track* is one of the views a window can show. It needs a follow. Time runs
 left to right and every packet from the followed device is a point, in four
@@ -327,6 +349,8 @@ different thing: it is the conversation with the board.
 
 ## The census
 
+![The Census tab](../media/census.png)
+
 The dock's third tab, *Census*, counts everything heard, not one device: who
 is in range, who arrived, who left.
 
@@ -376,6 +400,49 @@ decodes. Recordings replay through *Open recording…* with the same views and
 decoders. Recordings hold other people's device addresses: keep them
 private.
 
+## Settings
+
+The row of tabs under the dock.
+
+**Display** (in the control strip, not a tab)
+
+| Control | What it does |
+|---|---|
+| Floor, Range | the bottom of the level scale and how many dB it spans, for the spectrum and waterfall |
+| Trace averaging | off, short, medium or high: how many captures the spectrum trace is averaged over |
+| Band overlay | channel marks for Wi-Fi, BLE or 802.15.4 on the spectrum |
+| Trace | live alone, or with a peak hold that decays, a frozen maximum, or a frozen minimum; *Reset hold* starts the hold again |
+| persistence | colours each point by how often the spectrum has been there lately, so rare bursts stay visible under the trace |
+
+**Advanced**
+
+| Control | What it does |
+|---|---|
+| Analog filter | the radio's low-pass filter before the converter. *Auto* leaves the chip's calibrated setting alone |
+| FFT bins | how finely the spectrum is divided: more bins, narrower bins, slower drawing |
+| FFT window | trades sharpness against leakage. Hann is the default; Blackman-Harris for dynamic range; flat-top for accurate amplitude; rectangular is sharpest and leakiest |
+| Image reject | estimates the mismatch between I and Q over each capture and suppresses the mirror image in the spectrum. The I/Q scatter stays uncorrected, so the imbalance can still be seen there |
+| Sample depth | 8-bit or 10-bit samples. 10-bit is about a fifth slower over USB |
+| Level units | raw dBFS, or approximate dBm after a one-point calibration: point a known signal at the radio, enter its level under *cal to*, and press *set from peak*. Differences (SNR, marker deltas) never change |
+
+**Recording options**: keep *all bursts* (a faithful capture, the default)
+or *only bursts that decode* (smaller, but it drops the misses and needs a
+decoder on).
+
+**Board**: what the connected board reports about itself, and its spare
+GPIO pins. *Float* leaves a pin unconnected. Check what is wired to a pin
+before driving it, and leave pins marked *boot* alone unless you know the
+board: a level left on one can stop it starting.
+
+**Settings**: *Remember settings on this device* keeps the Tune, Display,
+Decode, Advanced and Recording controls and the options inside the windows.
+*Export* and *Import* move them between browsers; *Reset to defaults* puts
+them back. Kept separately, and not in the exported file: the theme, the
+window layout, which panels are minimised, saved filters, baselines, the
+band table from Check hardware, and the census and follow switches.
+
+**Diagnostics**: the next section.
+
 ## Diagnostics and the self-test
 
 The *Diagnostics* tab has the link's error counts and the hardware
@@ -385,6 +452,8 @@ radio listens while it waits for a signal. Its JSON report holds counts only
 and is safe to share.
 
 ## The Firmware page
+
+![Flash a board: one tab per firmware image](../media/firmware-flash.png)
 
 - **Flash a board**: one tab per firmware image. The chip is detected and
   its build is written, each file checked against its SHA-256.
@@ -398,6 +467,8 @@ and is safe to share.
 - **Signal source**, **Test tone**, **Sniffer**: control boards running
   those images. Each tab has its own connection, so several boards can be
   connected at once.
+
+![Check hardware, on the simulated board](../media/check-hardware.png)
 
 ## Keyboard
 
@@ -414,3 +485,189 @@ These work when no box, button or table row has the focus:
 Firmware page tabs: arrow keys, Home, End. Packet table: Tab to a row, Enter
 to open it. The cell menu is opened with a right-click (there is no key for
 it yet).
+
+## What to keep private
+
+Other people's devices have addresses, and an address identifies a device.
+
+| File | Holds | Share it? |
+|---|---|---|
+| Self-test JSON, sniffer summary, firmware diagnostics, hardware-check report | counts, levels, the board's replies | yes |
+| Baseline file | levels and spreads | yes |
+| Event log whose first line says `"addresses":"stand-ins"` | stand-ins such as device-1 | yes |
+| Event log whose first line says `"addresses":"real"` | real addresses and names | no |
+| Recordings (`.sigmf`, self-test `.tar`), packet exports (JSON, pcap), sniffer frame logs | whatever was on the air | no |
+
+"Yes" means it can go in the repository or be shown in a demo.
+
+---
+
+# Reference
+
+## A. What the hardware was measured to do
+
+Measured, as opposed to what a datasheet says. Every number comes from a
+file in `hardware-log/`. The tables are from the self-test runs of 6 and 7
+December 2026 on stock ESP-SDR `3ab3b65` (Edge 158 on Windows, native USB
+Serial/JTAG). Later runs are listed in `hardware-log/README.md`.
+
+### The USB link is the ceiling on capture rate
+
+| | ESP32-C3 | ESP32-S3 | ESP32-C5 |
+|---|---|---|---|
+| Captures per second, 8-bit (32,760 bytes each) | 17.9 to 18.4 | 18.6 to 20.7 | 17.7 to 19.1 |
+| Captures per second, 10-bit (40,950 bytes each) | 14.9 to 15.0 | 14.9 to 16.6 | 14.6 to 15.5 |
+| Time reading one 8-bit capture off the link | 44 ms | 43 to 46 ms | 45 ms |
+| Time the board spends capturing and answering | 7.5 to 8.6 ms | 3.8 to 5.5 ms | 4.3 to 8.1 ms |
+| Page DSP per capture | about 4 ms | 1 to 4 ms | 2 to 4 ms |
+| Through the page's own loop, drawing | 18.4 /s | 19.4 to 19.8 /s | 15.1 to 18.2 /s |
+
+- **Throughput is about 730 kB/s on all three chips** (32,760 bytes in about
+  45 ms), whatever the sample rate. That is the full-speed USB Serial/JTAG
+  port, not the chip.
+- Roughly 80 % of every capture cycle is transfer. A faster chip does not
+  help; fewer bytes per capture, or a high-speed USB or Ethernet path, does.
+- Gap-free I/Q over this link is limited to about 365 kS/s at 8 bits.
+
+### How much of the air a burst receiver sees
+
+| Capture rate | Length of one capture (16,380 samples) | Share of time listening at 20 captures/s |
+|---|---|---|
+| 80 MS/s | 0.20 ms | 0.4 % |
+| 40 MS/s | 0.41 ms | 0.8 % |
+| 20 MS/s (C5) | 0.82 ms | 1.6 % |
+| 16 MS/s (C3, S3) | 1.02 ms | 2.0 % |
+| 4 MS/s (C5) | 4.10 ms | 8.2 % |
+
+- A frame longer than one capture can be recognised but never checked: a
+  1 Mbit/s Wi-Fi beacon (2 to 4 ms) does not fit at 16 MS/s.
+- On a busy 5 GHz channel, 23 of 50 captures held any signal.
+
+### What the decoders were seen to do on real air
+
+| Decoder | Confirmed on | Result |
+|---|---|---|
+| Wi-Fi OFDM headers | ESP32-C5, 5 GHz | 416 frame headers in 20 s on channel 44, each matching its measured airtime |
+| BLE advertising | ESP32-C3, ESP32-S3, ESP32-C5 | 38, 54 and 58 packets with a good CRC-24 in 10 s, from 31, 33 and 39 addresses (the C5 at 8 MS/s, a 2.05 ms capture). About half of what is found passes; a fifth to a quarter runs past the 1.02 ms capture |
+| Wi-Fi 802.11b | ESP32-S3 | ACK, RTS and CTS frames with a good FCS. Beacons are found but never fit in one capture |
+| 802.15.4 | none yet | Nothing was on the air in any run |
+
+### Levels
+
+- With hardware AGC on, frames arrive at about -10 dBFS regardless of how
+  strong they were on the air. Stock ESP-SDR does not report the gain it
+  used, so levels cannot be compared between captures. The espsdr-web build
+  reports the gain index of every capture (an index into the chip's gain
+  table, not dB), which makes a comparison possible once it is calibrated.
+
+### Control path
+
+| | ESP32-C3 | ESP32-S3 | ESP32-C5 |
+|---|---|---|---|
+| A text command and its reply | about 155 ms | about 160 ms | about 160 ms |
+| Interrupt: resynchronised after | 24 ms | 39 to 41 ms | 12 ms |
+| Reset: board answering again after | 1.6 s | 1.6 to 1.7 s | 1.7 s (2.9 s once) |
+| Port survives a reset | yes | yes | yes |
+
+### Reception range
+
+| Chip | Measured to receive |
+|---|---|
+| ESP32-C3, ESP32-S3 | 1850 to 2750 MHz. Nothing at 5 GHz: captures succeed and hold noise. |
+| ESP32-C5 | 2200 to 2650 MHz and 5180 to 5805 MHz. Frames were decoded on channel 161 (5805 MHz) on 7 December. Channel 165 (5825 MHz) shows signal but no confirmed frame. |
+
+## B. How the firmware additions work
+
+Background for the parts of this project's own firmware that change what
+the page can do. The commands themselves are in `PROTOCOL.md`.
+
+### Why the board waits for a signal itself (`XW_GATE`)
+
+A capture is one snapshot: the chip writes 16,380 samples into a memory
+bank and raises a "done" bit. The hardware appears to have trigger inputs,
+but none is documented, so this project does not use them. What costs the
+time is not the capture but sending it: the radio is idle for the 43 ms a
+capture takes to reach the computer, so it listens 2 to 8 % of the time.
+
+| Chip | Rate | Capture itself | Board answers after | USB transfer | Listening share, every capture sent |
+|---|---|---|---|---|---|
+| C5 | 4 MS/s | 4.1 ms | 7.8 ms | 43.7 ms | 8 % |
+| C5 | 8 MS/s | 2.1 ms | 5.7 ms | 43.8 ms | 4 % |
+| S3 | 16 MS/s | 1.0 ms | 5.0 ms | 43.9 ms | 2 % |
+| C3 | 16 MS/s | 1.0 ms | 8.1 ms | 42.5 ms | 2 % |
+
+With the gate, the board captures again and again, looks at each capture
+itself, and sends only one that holds a signal. Worked out from the table,
+the listening share while waiting should be at least 53 % on the C5 at
+4 MS/s, 36 % at 8 MS/s, 21 % on the S3 and 13 % on the C3. Those are bounds
+from the stock firmware, not measurements of the gate; the self-test
+measures the real figure on your board.
+
+Two tests decide whether a capture holds a signal. With a fixed gain it is
+the size of the samples against a level. With automatic gain the level says
+little, so it is a flag the chips set on samples taken while a signal
+arrives (bit 27 of each sample). That flag was found by measurement on the
+C3, S3 and C5 on 22 December 2026 and is not documented by Espressif: if a
+chip sets it differently, use manual gain. A strong signal that never stops
+passes every time, and the gate then gains nothing.
+
+### The test tone
+
+Espressif publishes a small set of RF test functions for certification
+(`esp_phy_cert_test.h`): a carrier at a chosen frequency, and Wi-Fi and BLE
+test packets. The *Test tone* image is a thin command layer over them. It
+is the only image here that can hold a steady carrier, which is what a
+calibration needs. A carrier blocks its frequency completely: keep it
+attenuated, short, and off channels in use.
+
+### Sample rates
+
+The chips differ. The C5 offers 80, 40, 20, 10, 8 and 4 MS/s. The C3 and S3
+offer 80, 40 and 16 MS/s through two divider bits; a further division to
+8 MS/s looks possible from the register layout and has not been tried. The
+S3 alone has a continuous narrowband stream in stock ESP-SDR (`IQS`, up to
+about 250 kS/s), which the page does not use yet.
+
+### Gain
+
+The espsdr-web receiver build reports, with each capture, the gain index
+it was taken at. The index is a position in the chip's gain table, not dB.
+Turning it into relative dB needs a steady signal at each index, which the
+test tone can supply: capture the same carrier at every index and note the
+level. That calibration has not been built. It would give relative dB, not
+dBm, since nothing here knows the absolute power at the antenna.
+
+## C. What is checked automatically
+
+So that you know what a green run of the repository's checks means.
+
+| Layer | What is exercised |
+|---|---|
+| Decoders | BLE, 802.15.4, 802.11b and OFDM against made-up signals with known contents |
+| Serial client | the stock conversation, interrupts, and every `XW_` addition, against a stand-in board |
+| Page logic | the filter language, follow and its carry-over rule, the track's measurements, the flags, the causes, the census, the log, each with made-up data |
+| Recording | SigMF written and read back, bit for bit |
+| Firmware images | the real source of the signal source, sniffer and test tone, and the patched receiver code, run on a PC against stand-in headers |
+| Firmware pipeline | the index, manifests and the flasher against a stand-in ROM |
+
+What only a board can show: that the images compile and link with the real
+ESP-IDF (the build workflow does this), that the radios do what the calls
+ask, how the gate and the temperature sensor behave on each chip, and the
+page itself in a browser, which is checked by hand during development and
+not in the automatic run.
+
+## D. Not built yet
+
+- Watching a frequency or band for changes, to narrow where to capture.
+- The board's temperature in the offset cause; a chart of how many devices
+  are here over time; a tick box to leave the census out of the log.
+- Band presets taken from your own tuning surveys.
+- Gain calibration with the test tone; the test tone on the ESP32-C6; faster
+  sample rates on the C3 and S3; the board's own spectrum (`SPEC`) and the
+  S3's continuous stream (`IQS`) in the page.
+- Colouring rules for the packet table; dragging a time span on the
+  waterfall; aligning several captures of one packet type; measurement
+  cursors on a time axis.
+- BPSK and QPSK payload decoding; a timed start and BLE transmit power for
+  the signal source.
+- A browser test in the automatic checks; a key for the cell menu.
