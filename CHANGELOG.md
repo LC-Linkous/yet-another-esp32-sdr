@@ -2,6 +2,27 @@
 
 ## [Unreleased] — task-first layout
 
+### A local option
+
+- **`node tools/serve.mjs` runs the site from your own copy of the
+  repository**: it serves `web/`, prints the address and opens it in the
+  system's browser (or a named one, or none). Settings in `.env` or as
+  flags: port, browser, starting page, and where the Firmware page's
+  builds come from. Only this computer can open it unless `--host 0.0.0.0`
+  is given; the README says what that opens up. It only hands out files,
+  and the live site does not depend on it.
+
+### A deploy can no longer be half old
+
+- **Fixed: after a deploy, a browser could run the new page with old copies
+  of some of its scripts.** Only the first script of each page carried a
+  version in its address; the sixty files it imports did not, and a browser
+  keeps each for a while. On 28 December this showed the new Firmware page
+  with the old Check hardware and Check a board tabs. The deploy now puts
+  the commit into every script and stylesheet address
+  (`tools/stamp_site.mjs`), the decode worker included.
+- **Every page says which build it is**, at its foot.
+
 ### The About page
 
 - The page linked as *About & limits* is now just **About**, and is brought

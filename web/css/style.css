@@ -836,3 +836,4 @@ tr.hwhit td:first-child { font-weight: 600; }
 .hwchip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 5px; border-radius: 50%; } .hwchip button:hover:not(:disabled) { background: var(--line); } .hwchip button:disabled { opacity: .35; cursor: default; }
 /* once one band has passed, every band that has not is shown as short of proof, not as a failure */
 .hwverdict.hw-pass .hwbands > li.hwk-none { border-color: #d39a1c; }
+.build { font-family: var(--mono); }

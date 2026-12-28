@@ -36,6 +36,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}     # release assets are fetched through the API, by id
         run: node tools/firmware_fetch.mjs
+      - name: Put the commit into every script and stylesheet address, so a browser never mixes two deploys
+        run: node tools/stamp_site.mjs web "${GITHUB_SHA::7}"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

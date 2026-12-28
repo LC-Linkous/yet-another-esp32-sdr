@@ -261,10 +261,80 @@ audio demod** (AM/FM/SSB) and **no real-time wideband monitoring** — the
 
 ## Running locally
 
+The live site at <https://lc-linkous.github.io/espsdr-web/> is the whole
+tool and needs nothing below. This is for running the same pages from your
+own copy of the repository: to try a change before pushing it, or to work
+without the hosted site. It needs [Node](https://nodejs.org) 22 or newer
+and nothing else.
+
 ```bash
-python3 -m http.server 8000 -d web
-# open http://localhost:8000 — Web Serial needs localhost or HTTPS
+node tools/serve.mjs
 ```
+
+It prints an address (`http://localhost:8000/`), opens it in your system's
+browser, and serves the files in `web/` until you press Ctrl+C. A board
+connects exactly as on the live site, because browsers allow Web Serial on
+`localhost`. The foot of each page says `build dev`, so a local copy cannot
+be mistaken for the deployed one, and a refresh always shows your files as
+they are now. The server only hands out files: it has no other function and
+writes nothing.
+
+Connecting a board needs Chrome or Edge. If your system browser is another
+one, name the browser to open (below) or paste the address into Chrome or
+Edge yourself.
+
+### Settings
+
+Copy `.env.example` to `.env` (which is not committed) and change what you
+need, or give the same thing as a flag, which wins over the file.
+
+| In `.env` | Flag | What it does | Default |
+|---|---|---|---|
+| `ESPSDR_PORT` | `--port` | The port. If it is taken, the next free one is used and printed. | `8000` |
+| `ESPSDR_BROWSER` | `--browser` | `edge`, `chrome` or `firefox`, the full path of a program, or `none` to only print the address. | your system's default browser |
+| `ESPSDR_PAGE` | `--page` | The page that opens: `tool`, `firmware` or `about`. | `tool` |
+| `ESPSDR_FIRMWARE` | `--firmware` | What the Firmware page offers: `fetch` downloads the published builds into `web/firmware/` first; a folder serves your own builds from it. | whatever is in `web/firmware/` |
+| `ESPSDR_HOST` | `--host` | Who can open the page. See below. | `127.0.0.1` |
+
+```bash
+node tools/serve.mjs --browser edge --page firmware --firmware fetch
+```
+
+The Firmware page has nothing to flash until the builds are there: they are
+made by this repository's workflow and kept as GitHub releases, not in the
+repository. `--firmware fetch` downloads them (that needs GitHub, but not
+the hosted site); after that they stay in `web/firmware/`.
+
+### Letting other devices open it
+
+By default the server listens on `127.0.0.1`, which means only the computer
+it runs on can open the page. To open it from a phone, a tablet or a second
+computer on the same network, ask for that:
+
+```bash
+node tools/serve.mjs --host 0.0.0.0
+```
+
+It then prints the addresses to use from the other devices. Know what this
+does and does not do:
+
+- **A board still connects only from the computer running the server.**
+  Browsers allow Web Serial on `localhost` and on https, and an address such
+  as `http://192.168.1.20:8000/` is neither. On other devices the simulator
+  and recordings work; *Connect board* does not.
+- **Everyone on that network can read the files in `web/`** while the
+  server runs. They are the same files the public site serves, so that is
+  harmless on its own, but do not keep recordings or logs inside `web/`.
+- The server still only hands out files; nobody can change anything
+  through it.
+- Use it on a network you trust, and stop the server when you are done.
+  Your computer's firewall may ask whether to allow Node; without that the
+  other devices cannot reach it.
+
+Without Node, any static file server does the basic job
+(`python3 -m http.server 8000 -d web`); opening `index.html` straight from
+the disk does not, because browsers will not load the page's scripts that
+way.
 
 ## License
 

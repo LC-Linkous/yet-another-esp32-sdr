@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 # built firmware, copied in by tools/firmware_fetch.mjs at deploy time
 web/firmware/
+# local settings for tools/serve.mjs
+.env

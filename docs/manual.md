@@ -694,6 +694,24 @@ ask, how the gate and the temperature sensor behave on each chip, and the
 page itself in a browser, which is checked by hand during development and
 not in the automatic run.
 
+### Running the site from your own copy
+
+`node tools/serve.mjs` serves the pages from the repository folder, prints
+the address and opens it in your browser; a board connects as on the live
+site. The README's *Running locally* section has the settings, the `.env`
+file, and what opening it to other devices on your network means. The live
+site never depends on it.
+
+### Which build am I looking at?
+
+The foot of every page says `build` and seven characters: the commit that
+copy of the site was made from (`dev` on a local copy). Compare it with the
+newest commit on GitHub when something you expect is not there. At each
+deploy that same mark is put into the address of every script and
+stylesheet (`tools/stamp_site.mjs`), so a browser cannot run a new page
+with an older copy of one of its files. A page that is still the old build
+ten minutes after a green deploy wants a hard reload (Ctrl+F5).
+
 ## D. Not built yet
 
 - Watching a frequency or band for changes, to narrow where to capture.
