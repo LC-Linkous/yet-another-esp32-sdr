@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.28.0">
+<link rel="stylesheet" href="css/style.css?v=1.29.0">
 </head>
 <body>
 <div class="wrap">
@@ -314,9 +314,17 @@
       <button id="trackPrev" class="small" title="The packet before the selected one (left arrow, with the track focused)">← earlier</button>
       <button id="trackNext" class="small" title="The packet after the selected one (right arrow)">later →</button>
       <button id="trackNewest" class="small" title="Stop staying on one packet: the Selection views follow the newest again (Esc)">Newest</button>
+      <label class="inline" title="Flags for interest: says when the followed device departs from what was normal for it. Not an alarm; some flags will turn out to be nothing. Low flags only large changes, high flags small ones and more false ones.">Flags <select id="anomSens"><option value="off">off</option><option value="low">low</option><option value="medium" selected>medium</option><option value="high">high</option></select></label>
+      <button id="anomFreeze" class="small" title="Keep what is normal for this device right now (its last 40 packets) as a named baseline. Unlike the recent past, a frozen baseline does not move, so a slow drift shows against it.">Freeze baseline</button>
+      <label class="inline" title="The frozen baseline to compare against. The recent past is always compared as well.">against <select id="anomBase"><option value="">recent only</option></select></label>
+      <button id="anomExport" class="small" disabled title="Download the chosen baseline as a file. It holds levels and spreads, and no device address.">Export</button>
+      <button id="anomImport" class="small" title="Add a baseline that was exported earlier">Import</button>
+      <input type="file" id="anomFile" accept=".json,application/json" hidden>
     </div>
     <canvas id="trackView" tabindex="0" role="img" aria-label="The followed device over time: one point per packet, with lanes for level, frequency offset, I/Q error and the gap since the previous packet. Click a point to select that packet; left and right arrows step." title="One point per packet from the followed device. Click a point to put that packet in the Selection views; arrow keys step."></canvas>
     <div class="spechint" id="trackreadout">Follow a device (open a packet and press Follow this device) to see each of its packets here over time.</div>
+    <div class="anomhead" id="anomHead" hidden><strong id="anomCount"></strong> <button id="anomClear" class="small">Clear flags</button> <span class="hint">Flags are for interest, not alarms. Click one to look at the packet it was raised on.</span></div>
+    <ol id="anomList" class="anomlist" aria-label="Flags raised on the followed device, newest first"></ol>
   </div>
 </div>
 
@@ -518,6 +526,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.28.0"></script>
+<script type="module" src="js/app.js?v=1.29.0"></script>
 </body>
 </html>

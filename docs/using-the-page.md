@@ -216,6 +216,62 @@ What the numbers mean, and do not:
   point older than that still shows its numbers, but the other views can no
   longer show its samples; the readout says so.
 
+### Flags for interest
+
+The Track view can also say when the followed device departs from what was
+normal for it. These are flags for interest, not alarms: some will turn out
+to be nothing, and each one says what changed, by how much and over how many
+packets so that you can judge it. Flags appear as small marks at the top of
+the lane they are about, as a list under the track (click one to look at the
+packet it was raised on), and in the log.
+
+**Flags** (off, low, medium, high) sets how small a change is flagged.
+
+Two kinds of "normal" are compared:
+
+- **The recent past**, always: the last 40 packets, leaving out the newest
+  five. A change has to hold for five packets in a row to be flagged, so one
+  odd packet is ignored. This catches a sudden change that stays. It moves
+  with the device, so it never notices a slow drift.
+- **A frozen baseline**, when you choose one: *Freeze baseline* keeps what is
+  normal right now under a name. It does not move, so a slow drift shows
+  against it, flagged once when the device leaves it and once when it comes
+  back. Several can be kept and chosen under *against*; *Export* and *Import*
+  move them between browsers. A baseline file holds levels and spreads, and
+  no device address.
+
+What gets flagged:
+
+| Flag | Meaning |
+|---|---|
+| level, offset or I/Q error rose or fell | a change that stayed, against the recent past |
+| above or below the baseline, and back within it | against the frozen baseline in use |
+| heard more or less often | the gaps between packets changed, over fifteen packets |
+| not heard, and heard again | silent for several of its usual gaps (ten seconds at least) |
+| the board restarted | a Signal source board's packet number went back |
+
+How it does on made-up data (a steady device with planted changes; 60 runs
+of 300 to 400 packets each, 27 December 2026). Real devices will differ:
+
+| | low | medium | high |
+|---|---|---|---|
+| False flags on a steady device, per 1000 packets | under 0.1 | under 1 | about 9 |
+| A 10 dB drop in level, caught | 98 % | 100 % | 100 % |
+| A 6 dB drop in level, caught | 28 % | 78 % | 100 % |
+| A 3 dB rise in level, caught | 0 % | 0 % | 38 % |
+| I/Q error 6 dB worse, caught | 42 % | 100 % | 100 % |
+| Sending four times less often, caught | 48 % | 90 % | 98 % |
+| A slow drift, recent past only | 0 % | 0 % | 22 % |
+| A slow drift, against a frozen baseline | 100 % | 100 % | 100 % |
+| One packet 15 dB off (should not flag) | 0 % | 0 % | 0 % |
+
+All the false flags were of the "heard more or less often" kind: a receiver
+that misses most packets sees erratic gaps. With gated capture they should
+be rarer.
+
+It does not say why something changed, and it runs on the page, not on the
+board. It works the same on a recording as on a live board.
+
 ## Traces
 
 A trace follows one device or keeps one packet, with its own colour in the

@@ -53,6 +53,8 @@ import { Follower } from './ui/follow.js';
 import { initMinimise } from './ui/minimise.js';
 import { BAND_PRESETS, healthFindings } from './ui/hwcheck.js';
 import { Track, measure, thin, LANES } from './ui/track.js';
+import { Watcher } from './ui/anomaly.js';
+import { FIELDS as PACKET_FIELDS } from './ui/pktfilter.js';
 import { TraceSet } from './ui/traces.js';
 import { initTracePanel, TRACE_STYLE } from './ui/tracepanel.js';
 
@@ -126,6 +128,7 @@ const book = new DeviceBook(), traces = new TraceSet();
 const follower = new Follower();     // one device singled out; its controls are set up further down ("Follow")
 const track = new Track();           // the followed device's packets over time (the Track view)
 let trackLayout = null, trackQueued = false;
+const watcher = new Watcher();       // flags for interest on the followed device (ui/anomaly.js)
 const agoText = s => s < 1.5 ? 'just now' : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`;
 let tracePanel = null;
 let selectedFrame = null;         // the selected packet's burst, held here so it outlives the burst memory
@@ -807,7 +810,57 @@ function measurePacket(p) {
   }
   return { t: p.t, level: p.rssiDbfs ?? null, offsetKHz, errDb, packet: p, trail, ofdm };
 }
-function trackPacket(p) { track.add(measurePacket(p)); drawTrack(); }
+function trackPacket(p) { watch(track.add(measurePacket(p)), false); drawTrack(); }
+
+// ---- flags for interest (ui/anomaly.js): the followed device against its own recent past, and against a frozen baseline ----
+const anomOn = () => $('#anomSens').value !== 'off';
+/** Give a track point to the watcher. learn: history being filled in, so nothing is flagged. */
+function watch(pt, learn) {
+  if (!anomOn()) return;
+  const raised = watcher.add({ t: pt.t, level: pt.level, offsetKHz: pt.offsetKHz, errDb: pt.errDb, gapS: pt.gapS, seq: PACKET_FIELDS.seq.get(pt.packet) }, learn);
+  for (const f of raised) { f.point = pt; if (!learn) log('[flag] ' + f.text); }
+  if (raised.length && !learn) drawFlags();
+}
+/** Start the watcher afresh on whatever the track holds: nothing in it is flagged, it is what "normal" starts from. */
+function rewatch() { watcher.reset(); for (const pt of track.points) watch(pt, true); drawFlags(); }
+function drawFlags() {
+  const flags = watcher.flags;
+  $('#anomHead').hidden = !flags.length; $('#anomCount').textContent = `${flags.length} flag${flags.length === 1 ? '' : 's'} for interest`;
+  $('#anomList').replaceChildren(...flags.slice(-40).reverse().map(f => {
+    const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'linklike';
+    b.textContent = `${new Date(f.t * 1000).toLocaleTimeString()}  ${f.text}`; b.disabled = !f.point; b.addEventListener('click', () => trackSelect(f.point));
+    li.append(b); return li;
+  }));
+  drawTrack();
+}
+function fillBaselines() {
+  $('#anomBase').replaceChildren(new Option('recent only', ''), ...watcher.baselines.map(b => new Option(b.name, b.name)));
+  $('#anomBase').value = watcher.inUse?.name || ''; $('#anomExport').disabled = !watcher.inUse;
+  remember('espsdr.baselines', JSON.stringify(watcher.baselines));
+}
+try { for (const b of JSON.parse(recall('espsdr.baselines') || '[]')) watcher.load(b); } catch { /* none kept, or not readable */ }
+{ const s = recall('espsdr.anomSens'); if (['off', 'low', 'medium', 'high'].includes(s)) $('#anomSens').value = s; if (anomOn()) watcher.sensitivity = $('#anomSens').value; }
+fillBaselines();
+$('#anomSens').addEventListener('change', () => { remember('espsdr.anomSens', $('#anomSens').value); if (anomOn()) { watcher.sensitivity = $('#anomSens').value; if (!watcher.points.length) rewatch(); } else { watcher.reset(); drawFlags(); } log(`[flag] flags for interest: ${$('#anomSens').value}`); });
+$('#anomFreeze').addEventListener('click', () => {
+  if (!follower.active || !anomOn()) { log('[flag] follow a device, with Flags on, before freezing a baseline'); return; }
+  const name = (prompt('A name for this baseline (what is normal for this device right now):', `baseline ${watcher.baselines.length + 1}`) || '').trim(); if (!name) return;
+  const b = watcher.freeze(name, { device_type: follower.summary(Date.now() / 1000)?.type || '' });
+  if (!b) { log('[flag] not enough packets yet for a baseline: 15 are needed'); return; }
+  fillBaselines(); log(`[flag] baseline "${b.name}" frozen from the last ${b.packets} packets, and in use`);
+});
+$('#anomBase').addEventListener('change', () => { watcher.use($('#anomBase').value || null); fillBaselines(); log(`[flag] comparing against ${watcher.inUse ? `the baseline "${watcher.inUse.name}" as well as the recent past` : 'the recent past only'}`); });
+$('#anomExport').addEventListener('click', () => {
+  const b = watcher.inUse; if (!b) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(b, null, 1) + '\n'], { type: 'application/json' }));
+  a.download = `espsdr-baseline-${b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'baseline'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('#anomImport').addEventListener('click', () => $('#anomFile').click());
+$('#anomFile').addEventListener('change', async () => {
+  const file = $('#anomFile').files[0]; $('#anomFile').value = ''; if (!file) return;
+  try { const b = watcher.load(JSON.parse(await file.text())); fillBaselines(); log(`[flag] baseline "${b.name}" added; choose it under "against" to use it`); } catch (e) { log('⚠ ' + (e instanceof SyntaxError ? 'That file is not JSON.' : e.message)); }
+});
+$('#anomClear').addEventListener('click', () => { watcher.flags = []; drawFlags(); });
 /** The scatter's trail: earlier packets of the followed device, when asked for and comparable (OFDM subcarriers and plain samples are not mixed). */
 function trailFor(p, ofdm) {
   if (!follower.active || !$('#iqTrail').checked || track.indexOf(p) < 0) return null;
@@ -820,8 +873,8 @@ function drawTrack() {
     trackQueued = false;
     const canvas = $('#trackView'); if (!canvas.clientWidth || !canvas.clientHeight) return;          // the view is not in a window
     const ctx = canvas.getContext('2d'), { W, H } = fit(canvas, ctx), sel = packets.selected();
-    trackLayout = track.draw(ctx, W, H, { now: Date.now() / 1000, windowS: Number($('#trackWindow').value), selected: sel,
-      colors: { text: cssVar('--text'), muted: cssVar('--muted'), grid: cssVar('--grid'), accent: cssVar('--accent'), panel: cssVar('--panel'), band: cssVar('--accent-dim') } });
+    trackLayout = track.draw(ctx, W, H, { now: Date.now() / 1000, windowS: Number($('#trackWindow').value), selected: sel, flags: watcher.flags,
+      colors: { text: cssVar('--text'), muted: cssVar('--muted'), grid: cssVar('--grid'), accent: cssVar('--accent'), panel: cssVar('--panel'), band: cssVar('--accent-dim'), flag: cssVar('--yellow') || '#d39a1c' } });
     const pt = track.points[track.indexOf(sel)] || null, shown = trackLayout.points.length;
     const val = (l, x) => x[l.key] == null ? null : `${l.label} ${x[l.key].toFixed(l.digits)} ${l.key === 'level' ? ($('#peakUnit').textContent.replace('peak ', '') || 'dB') : l.unit}`;
     $('#trackreadout').textContent = !follower.active ? 'Follow a device (open a packet and press Follow this device) to see each of its packets here over time.'
@@ -863,18 +916,18 @@ function drawFollow() {
 function noteFollow(p) {
   if (!follower.active) return;
   const r = follower.note(p, key => book.get(key)?.last ?? null);          // the device list has not seen this packet yet: "last" is before it
-  if (r.carried) { log(`[follow] carried over from ${r.carried.from} to ${r.carried.to}: ${r.carried.why}`); queueMicrotask(() => { packets.rebuild(); drawFollow(); track.clear(); for (const q of packets.where(x => follower.owns(x))) track.add(measurePacket(q)); drawTrack(); }); }
+  if (r.carried) { log(`[follow] carried over from ${r.carried.from} to ${r.carried.to}: ${r.carried.why}`); queueMicrotask(() => { packets.rebuild(); drawFollow(); track.clear(); for (const q of packets.where(x => follower.owns(x))) track.add(measurePacket(q)); rewatch(); drawTrack(); }); }
 }
 function startFollow(p) {
   follower.start(p); packets.select(null); packets.rebuild(); drawFollow();
   if (!stripFolded()) { foldStrip(true); stripAuto = true; }                // more room for the views while one device is watched
   track.clear(); for (const q of packets.where(x => follower.owns(x))) track.add(measurePacket(q));      // what is already known of it
-  drawTrack(); refreshSelection();
+  rewatch(); drawTrack(); refreshSelection();
   log(`[follow] ${follower.key}: the packet table and the Selection views show only this device. The live views are unchanged.`);
 }
 function stopFollow(silent) {
   if (!follower.active) return;
-  follower.stop(); track.clear(); drawTrack(); drawFollow(); packets.rebuild(); refreshSelection();
+  follower.stop(); track.clear(); watcher.reset(); drawFlags(); drawTrack(); drawFollow(); packets.rebuild(); refreshSelection();
   if (stripAuto) { foldStrip(false); stripAuto = false; } if (!silent) log('[follow] stopped: every device is shown again');
 }
 function followAction(p) {
@@ -895,7 +948,7 @@ $('#followViews').addEventListener('click', () => {
   for (const [id, v] of [['#iqMode', 'packet'], ['#tdSource', 'selected']]) if ($(id).value !== v && !($(id).value === 'ofdm' && id === '#iqMode')) { $(id).value = v; $(id).dispatchEvent(new Event('change')); }
   log('[follow] the I/Q scatter and the time domain now show this device\'s packets (Selection). Set them back to Live in each view.');
 });
-setInterval(() => { if (follower.active) { drawFollow(); drawTrack(); } }, 1000);
+setInterval(() => { if (follower.active) { drawFollow(); drawTrack(); if (anomOn()) { const f = watcher.tick(Date.now() / 1000); if (f) { f.point = track.points.at(-1) || null; log('[flag] ' + f.text); drawFlags(); } } } }, 1000);
 
 $('#gate').addEventListener('change', () => { gateCal.key = null; gateTally = new GateTally(); showGate($('#gate').value === 'all' ? '' : 'Waiting for a signal…'); });
 $('#hold').addEventListener('change', () => { spectrum.resetHold(); $('#holdreset').disabled = $('#hold').value === 'live'; });

@@ -788,3 +788,9 @@ tr.hwhit td:first-child { font-weight: 600; }
 .boardchip.chip-ok { border-color: #2e9e5b; } .boardchip.chip-warn { border-color: #d39a1c; } .boardchip.chip-fail { border-color: #d9534f; }
 .boardhealth { border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px 14px; margin: 8px 0 0; background: var(--panel); }
 .boardhealth .diagfindings { margin: 0 0 8px; }
+
+/* flags for interest, under the track */
+.anomhead { margin: 8px 0 4px; font-size: 13px; }
+.anomlist { list-style: none; margin: 0; padding: 0; max-height: 150px; overflow: auto; font: 12.5px var(--mono); }
+.anomlist li { border-left: 3px solid var(--yellow, #d39a1c); padding: 2px 8px; margin: 2px 0; }
+.anomlist button.linklike { text-align: left; white-space: normal; }

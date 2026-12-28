@@ -2,6 +2,22 @@
 
 ## [Unreleased] — task-first layout
 
+### Flags for interest on the followed device
+
+- The Track view can flag when the followed device departs from what was
+  normal for it: a change in level, offset or I/Q error that stays, being
+  heard more or less often, going quiet and coming back, and a restart of a
+  Signal source board. Flags are marks on the lanes, a clickable list under
+  the track, and lines in the log. They are for interest, not alarms.
+- **Flags**: off, low, medium, high.
+- **Frozen baselines**: *Freeze baseline* keeps what is normal now under a
+  name; a slow drift shows against it, which the always-on recent comparison
+  cannot see. Several can be kept, chosen between, exported and imported. A
+  baseline file holds no device address.
+- Measured on made-up packet histories with planted changes
+  (`tests/helpers/synth_track.mjs`); the guide has the table. Not yet tried
+  on a real device over time.
+
 ### Main page: less to scroll, more said
 
 - **Minimise**: the spectrum, dock and console panels fold down to their

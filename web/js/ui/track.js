@@ -111,7 +111,7 @@ export class Track {
     return best;
   }
 
-  /** @param o { now, windowS, selected (a packet or null), colors: { text, muted, grid, accent, panel, band } } */
+  /** @param o { now, windowS, selected (a packet or null), flags: [{ t, lane }] to mark, colors: { text, muted, grid, accent, panel, band, flag } } */
   draw(ctx, W, H, o) {
     const L = this.layout(W, H, o.now, o.windowS), c = o.colors;
     ctx.fillStyle = c.panel; ctx.fillRect(0, 0, W, H);
@@ -129,6 +129,12 @@ export class Track {
         ctx.strokeStyle = c.accent; ctx.globalAlpha = 0.35; ctx.beginPath(); pts.forEach((p, i) => { const X = L.x(p.t), Y = y(p[lane.key]); if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }); ctx.stroke(); ctx.globalAlpha = 1;
         ctx.fillStyle = c.accent; for (const p of pts) { ctx.beginPath(); ctx.arc(L.x(p.t), y(p[lane.key]), p === sel ? 4.5 : 2.5, 0, 2 * Math.PI); ctx.fill(); }
       }
+    }
+    // flags for interest (./anomaly.js): a small mark at the top of the lane it is about
+    for (const f of o.flags || []) {
+      if (f.t < L.t0 || f.t > L.t1 + 1) continue;
+      const lane = L.lanes.find(l => l.key === f.lane) || L.lanes.at(-1), X = L.x(f.t), Y = lane.top + 3;
+      ctx.fillStyle = c.flag || c.accent; ctx.beginPath(); ctx.moveTo(X - 5, Y); ctx.lineTo(X + 5, Y); ctx.lineTo(X, Y + 8); ctx.closePath(); ctx.fill();
     }
     // time axis: seconds before now
     ctx.fillStyle = c.muted; ctx.textAlign = 'center'; const span = L.t1 - L.t0, tick = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600].find(s => span / s <= 8) || 7200;

@@ -28,12 +28,22 @@ entries are when the item was agreed, not when it will be done.
 
 ## Needs planning before it is agreed
 
-- **Anomaly detector** (asked for 27 December). Flag a followed device, or a
-  frequency, when something departs from its own recent behaviour: level,
-  timing, frequency offset, I/Q error, a sequence gap. Open questions: what
-  counts as normal and over how long, how to keep false alarms down, and
-  whether it runs on the page or on the board. Depends on Follow and the
-  track view, which produce the numbers it would watch.
+- **Flags for interest** (the anomaly detector; planned 27 December).
+  1. ~~The watcher and its made-up test data.~~ Done.
+  2. ~~Marks on the track, a list of flags, sensitivity, frozen baselines
+     with export and import.~~ Done.
+  3. A log that can be switched on: appended to a file you choose where the
+     browser allows it. Addresses are written as stand-ins by default (the
+     same one for the same address within a log, meaningless outside it),
+     with a tick box for real addresses, for your own devices.
+  4. Possible causes: this device only or every device at once, drift with
+     warming, a changed interval, a restart, a changed address. Labelled as
+     possible, with the evidence.
+  5. A census: who is in range, who arrived, who left, as a range ("at least
+     N devices, at most M addresses"). Joining changed addresses is a
+     switch, off by default as in Follow, and any join can be undone by hand
+     for the session when two devices are known not to be the same.
+  6. Watching a frequency or band, to narrow where to capture.
 - Colouring rules: tint rows by a filter without hiding the others.
 - Drag a time span on the waterfall and see only that slice in the other
   views.
