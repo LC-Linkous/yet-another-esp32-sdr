@@ -469,11 +469,16 @@ and is safe to share.
   firmware reports them. The port is let go as soon as the check ends, so
   the main tool or another tab can use the board straight away; *Check
   again* and the command box open it again by themselves, and the command
-  box lets go after ten quiet seconds.
+  box lets go after ten quiet seconds. *Check another board…* moves on to
+  the next board on the bench. If a board is unplugged, the tab says so and
+  offers the choice again.
 - **Check hardware**: for a receiver board. Board health, a name for the
-  board, the level in each band, an antenna check (alternate two readings,
-  changing one thing in between, until the page is sure), and a tuning
-  survey across any range.
+  board, the level in each band, an antenna check and a tuning survey across
+  any range. For the antenna check: measure with the antenna near a signal,
+  move it well away or cover it and measure again, and repeat both in turn
+  until the page gives a verdict (three or four rounds is usual). Do not
+  unplug the antenna to make the change: U.FL connectors wear out after a
+  few dozen uses.
 - **Signal source**, **Test tone**, **Sniffer**: control boards running
   those images. Each tab has its own connection, so several boards can be
   connected at once.

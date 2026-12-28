@@ -20,10 +20,12 @@ export function initDiagPanel({ canSerial, loadPublished }) {
   const RELEASED = ' The port is released, so the main tool and the other tabs can use this board.';
   const log = t => { ui.Log.textContent = (ui.Log.textContent + t + '\n').split('\n').slice(-300).join('\n'); ui.Log.scrollTop = ui.Log.scrollHeight; };
   const port = new LinePort({ eventPrefix: 'F ', onEvent: () => { frames++; }, onStray: l => { stray.push(l); log('← ' + l); },
-    onClose: () => { chosen = false; setOn(false); ui.State.textContent = 'The port closed.'; } });
+    onClose: () => { chosen = false; busy = false; port.forget(); setOn(false); ui.State.textContent = 'The board went away (unplugged, or restarted into another mode). Choose it again to check it.'; } });
   // The port is held only while it is being used: during a check, and for a few seconds after a typed command.
   // `on` here means "a board has been chosen": Check again and the command box open it again by themselves.
-  function setOn(on) { ui.Run.hidden = on; ui.Again.hidden = !on; ui.Disconnect.hidden = !port.open; ui.Cmd.disabled = ui.Send.disabled = !on || busy; ui.Again.disabled = busy; }
+  // The first button is always there: with a board chosen it becomes "Check another board…", for the next one on the bench.
+  function setOn(on) { ui.Run.hidden = false; ui.Run.disabled = !canSerial || busy; ui.Run.textContent = on ? 'Check another board…' : 'Connect and check a board…'; ui.Run.classList.toggle('primary', !on); ui.Again.classList.toggle('primary', on);
+    ui.Again.hidden = !on; ui.Disconnect.hidden = !port.open; ui.Cmd.disabled = ui.Send.disabled = !on || busy; ui.Again.disabled = busy; }
   async function release(note = true) { clearTimeout(idle); idle = null; if (port.open) await port.close(); setOn(chosen); if (note && chosen && !/released/.test(ui.State.textContent)) ui.State.textContent += RELEASED; }
   async function claim() { clearTimeout(idle); if (!port.open) { await port.reopen(); await new Promise(r => setTimeout(r, 400)); } setOn(true); }
 
@@ -46,10 +48,11 @@ export function initDiagPanel({ canSerial, loadPublished }) {
     ui.Download.disabled = false; busy = false; await release();
   }
   ui.Run.addEventListener('click', async () => {
-    try { frames = 0; stray = []; ui.Log.textContent = ''; await port.connect(); chosen = true; await new Promise(r => setTimeout(r, 400)); await run(); }   // a moment for boot text, if opening the port restarted the board
-    catch (e) { busy = false; chosen = false; await release(false); setOn(false); ui.State.textContent = /No port selected/i.test(e.message) ? 'No port chosen.' : 'Could not open the port: ' + e.message + (/open/i.test(e.message) ? ' (is the tool, another panel on this page, or another program holding it?)' : ''); await port.close(); }
+    try { await release(false); frames = 0; stray = []; ui.Log.textContent = ''; ui.Findings.replaceChildren(); await port.connect(); chosen = true; await new Promise(r => setTimeout(r, 400)); await run(); }   // a moment for boot text, if opening the port restarted the board
+    catch (e) { busy = false; if (!/No port selected/i.test(e.message)) { chosen = false; port.forget(); } await release(false); setOn(chosen); ui.State.textContent = /No port selected/i.test(e.message) ? 'No port chosen.' : 'Could not open the port: ' + e.message + (/open/i.test(e.message) ? ' (is the tool, another panel on this page, or another program holding it?)' : ''); await port.close(); }
   });
-  const cannot = e => { ui.State.textContent = `Could not open the port again: ${e.message}. Is the board still plugged in, and is the main tool or another tab connected to it?`; };
+  // the board chosen before cannot be opened: it is forgotten, so the panel goes back to offering a choice
+  const cannot = e => { chosen = false; port.forget(); setOn(false); ui.State.textContent = `That board cannot be opened again (${e.message}). If it was unplugged or swapped for another, choose the board again; if the main tool or another tab is connected to it, disconnect there first.`; };
   ui.Again.addEventListener('click', async () => { try { await claim(); } catch (e) { cannot(e); return; } stray = []; run(); });
   ui.Disconnect.addEventListener('click', async () => { await release(false); ui.State.textContent = 'Port released.'; });
   // a typed command opens the port, and it is let go again after ten quiet seconds
@@ -64,7 +67,7 @@ export function initDiagPanel({ canSerial, loadPublished }) {
     const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 1) + '\n'], { type: 'application/json' }));
     a.download = `espsdr-firmware-diagnostics-${report.identity.target || 'board'}-${report.image || 'unknown'}-${report.generated.replace(/[:T]/g, '-').slice(0, 19)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  ui.Run.disabled = !canSerial; setOn(false);
+  setOn(false);
 }
 
 /** Builds the lookup judge() wants from the site's firmware index and manifests. */

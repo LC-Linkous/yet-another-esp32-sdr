@@ -2,6 +2,20 @@
 
 ## [Unreleased] — task-first layout
 
+### From the S3 and C6 runs (28 December, second round)
+
+- **Check a board: on to the next board.** After one board, the tab could not
+  be pointed at another: its first button was hidden, and *Check again*
+  only knew the old port. The button now stays, as *Check another board…*.
+- **An unplugged board no longer leaves the tab looking connected.** The tab
+  says the board went away and offers the choice again. Closing a port
+  whose board has gone could hang; every step of closing now gives up after
+  a second.
+- **Check hardware: shorter instructions** for the antenna check, as three
+  steps.
+- Check hardware ran on an S3 for the first time, and the C6 answered the
+  health command. `hardware-log/README.md` has what they showed.
+
 ### From the first S3 run of the new firmware (28 December)
 
 - **Check a board lets the port go when the check ends.** It used to keep it

@@ -807,3 +807,4 @@ tr.hwhit td:first-child { font-weight: 600; }
 .anomlist li.census-arrived, .anomlist li.census-returned { border-left-color: #2e9e5b; }
 .anomlist li.census-left { border-left-color: var(--line-strong); color: var(--muted); }
 .anomlist li.census-joined, .anomlist li.census-unjoined { border-left-color: var(--accent); }
+.hwsteps { margin: 4px 0 4px 20px; padding: 0; } .hwsteps li { margin: 2px 0; }

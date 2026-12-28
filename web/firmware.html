@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmware · espsdr-web</title>
 <meta name="description" content="Put firmware on an ESP32 board from the browser: the images espsdr-web builds, what each is and where it comes from.">
-<link rel="stylesheet" href="css/style.css?v=1.33.0">
+<link rel="stylesheet" href="css/style.css?v=1.34.0">
 </head>
 <body>
 <header>
@@ -85,9 +85,13 @@
     <div class="snfwrap"><table class="snftable hwbands"><thead><tr><th></th><th>band</th><th>first MHz</th><th>last MHz</th><th>gain</th><th></th><th></th></tr></thead><tbody id="hwBands"></tbody></table></div>
     <div class="logrow"><button id="hwAddBand" class="small" type="button">Add a band</button><button id="hwResetBands" class="small" type="button">Back to the presets</button></div>
     <h3>Measure, and check the antenna</h3>
-    <p class="hint">One reading shows the noise floor and the strongest signal of each band. For the antenna check, alternate the two buttons, changing one thing in between (three or four rounds is usual; the page says when it is sure):
-      move the antenna next to a Wi-Fi router and away again, or to a window and back into the room. Leave the U.FL plug alone: those connectors are made for a few dozen matings.
-      A band passes when a signal is there in every first reading and gone in every second, more often than traffic that comes and goes would manage by luck.</p>
+    <p class="hint"><strong>To see what each band holds:</strong> press the first button once.</p>
+    <ol class="hint hwsteps">
+      <li><strong>To check the antenna:</strong> with the antenna near a signal (a Wi-Fi router, a window), press <em>Measure: antenna in place</em>.</li>
+      <li>Move the antenna well away, or cover it, and press <em>Measure: after the change</em>.</li>
+      <li>Repeat both, in turn, until the page gives a verdict. Three or four rounds is usual.</li>
+    </ol>
+    <p class="hint">Do not unplug the antenna to make the change: U.FL connectors wear out after a few dozen uses.</p>
     <p id="hwSwitchRow" hidden><label><input type="checkbox" id="hwSwitch"> This is a XIAO ESP32-C6: flip its antenna switch for me (pins 3 and 14). The first button then measures the U.FL connector, the second with the switch off,
       and nothing needs moving. The pins are released again at Disconnect. Not yet tried on a board.</label></p>
     <div class="logrow">
@@ -215,6 +219,6 @@
 <footer>
   <p>espsdr-web · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">licences</a></p>
 </footer>
-<script type="module" src="js/firmware-page.js?v=1.33.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.34.0"></script>
 </body>
 </html>
