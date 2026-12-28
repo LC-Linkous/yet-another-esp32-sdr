@@ -5,6 +5,7 @@
  * The board stops any output by itself after its hold time; the panel shows
  * the countdown and turns the output off when it disconnects.
  */
+import { registerHolder, takePort, portChanged } from './portdesk.js';
 import { LinePort } from '../device/lineport.js';
 import { crc32 } from '../decode/xwsource.js';
 
@@ -51,7 +52,8 @@ export function describeTone(st) {
 export function initTonePanel({ canSerial }) {
   const ui = Object.fromEntries(['Connect', 'Disconnect', 'State', 'Status', 'Controls', 'Mhz', 'Atten', 'Hold', 'Repeat', 'Start', 'Off', 'PktCh', 'PktRate', 'PktStart', 'Auto', 'Save'].map(k => [k, byId('tone' + k)]));
   let timer = null;
-  const setOn = on => { ui.Connect.hidden = on; ui.Disconnect.hidden = !on; for (const b of [...ui.Controls.querySelectorAll('button, select, input'), ui.Auto, ui.Save]) b.disabled = !on; };
+  let chip = null;
+  const setOn = on => { portChanged(); ui.Connect.hidden = on; ui.Disconnect.hidden = !on; for (const b of [...ui.Controls.querySelectorAll('button, select, input'), ui.Auto, ui.Save]) b.disabled = !on; };
   const port = new LinePort({ onClose: () => { clearInterval(timer); setOn(false); ui.State.textContent = 'The port closed. The board stops its output by itself when the hold time runs out.'; } });
   async function refresh() { try { const line = await port.ask('STATUS?'); if (line.startsWith('STATUS ')) { const st = JSON.parse(line.slice(7)); standalone = !!st.autostart; ui.Status.textContent = st.saved ? describeTone(st) : 'This board has an older build of the test tone: flash the current one.'; } } catch (e) { ui.State.textContent = 'No answer: ' + e.message; } }
   async function send(cmd) {
@@ -65,8 +67,10 @@ export function initTonePanel({ canSerial }) {
   }
   ui.Connect.addEventListener('click', async () => {
     try {
+      await takePort(holder); chip = null;
       await port.connect(); setOn(true);
       const info = await port.ask('INFO');
+      if (/^XWTONE\b/.test(info)) { chip = info.split(' ')[2] || null; portChanged(); }
       if (!/^XWTONE\b/.test(info)) { ui.State.textContent = `That board is not running the test tone image (it answered "${info.slice(0, 40)}"). Flash the Test tone image first.`; await port.close(); setOn(false); return; }
       ui.State.textContent = `Connected: test tone on ${info.split(' ')[2]}.`;
       await refresh(); timer = setInterval(refresh, 1000);
@@ -75,6 +79,8 @@ export function initTonePanel({ canSerial }) {
   // Disconnecting turns the output off, unless the board has been set to run by itself: then it is left as it is.
   let standalone = false;
   ui.Disconnect.addEventListener('click', async () => { clearInterval(timer); await port.close(standalone ? null : 'OFF'); setOn(false); ui.State.textContent = standalone ? 'Disconnected; the board carries on by itself.' : 'Disconnected; the output was turned off.'; ui.Status.textContent = ''; });
+  const holder = registerHolder({ tab: 'Test tone', holding: () => port.open, board: () => chip, release: async why => { clearInterval(timer); await port.close(standalone ? null : 'OFF'); setOn(false); ui.Status.textContent = '';
+    ui.State.textContent = 'Disconnected' + why + (standalone ? ' The board carries on by itself.' : ' Its output was turned off.'); } });
   ui.Start.addEventListener('click', () => send(toneCommand(Number(ui.Mhz.value), Number(ui.Atten.value))));
   ui.PktStart.addEventListener('click', () => send(packetCommand(Number(ui.PktCh.value), ui.PktRate.value, Number(ui.Atten.value), 100)));
   ui.Off.addEventListener('click', async () => { try { await port.ask('OFF'); ui.State.textContent = 'Off.'; await refresh(); } catch (e) { ui.State.textContent = e.message; } });

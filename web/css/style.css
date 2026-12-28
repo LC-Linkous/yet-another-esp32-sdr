@@ -808,3 +808,31 @@ tr.hwhit td:first-child { font-weight: 600; }
 .anomlist li.census-left { border-left-color: var(--line-strong); color: var(--muted); }
 .anomlist li.census-joined, .anomlist li.census-unjoined { border-left-color: var(--accent); }
 .hwsteps { margin: 4px 0 4px 20px; padding: 0; } .hwsteps li { margin: 2px 0; }
+/* the antenna verdict: one bullet per band */
+.hwverdict .hwword { letter-spacing: .04em; }
+.hwbands { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.hwbands > li { padding-left: 14px; border-left: 3px solid var(--line); }
+.hwbands > li.hwk-follows { border-color: #2e9e5b; } .hwbands > li.hwk-likely, .hwbands > li.hwk-slight, .hwbands > li.hwk-unsteady { border-color: #d39a1c; } .hwbands > li.hwk-none { border-color: #d9534f; }
+.hwbands .hwres { margin-left: 8px; }
+.hwbands ul { margin: 2px 0 0 18px; padding: 0; }
+/* the Firmware page's connection strip */
+.linkstrip { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 6px; background: var(--panel, var(--bg)); }
+.linkstrip.on { border-left-color: #2e9e5b; }
+.linkstrip .linkstate { font-weight: 700; } .linkstrip .linkstate::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; background: #8a8f98; }
+.linkstrip.on .linkstate::before { background: #2e9e5b; }
+.linkstrip .linkboard { font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.linkstrip .linktab { opacity: .8; }
+/* the antenna check's progress bar */
+.hwprogress { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; }
+.hwprogress.passed { border-color: #2e9e5b; }
+.hwdotrow { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.hwdots { display: inline-flex; align-items: center; gap: 6px; } .hwdotlabel { font-weight: 600; min-width: 9.5em; }
+.hwdots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted, #8a8f98); box-sizing: border-box; }
+.hwdots i.done { background: #2e9e5b; border-color: #2e9e5b; } .hwdots i.short { border-color: #d39a1c; }
+.hwnext { font-weight: 600; }
+.hwhist { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .hwhist:empty { display: none; }
+.hwchip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 4px 2px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.hwchip.hws-a { border-color: #2e9e5b; } .hwchip.hws-b { border-color: #5b8dd9; }
+.hwchip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 5px; border-radius: 50%; } .hwchip button:hover:not(:disabled) { background: var(--line); } .hwchip button:disabled { opacity: .35; cursor: default; }
+/* once one band has passed, every band that has not is shown as short of proof, not as a failure */
+.hwverdict.hw-pass .hwbands > li.hwk-none { border-color: #d39a1c; }

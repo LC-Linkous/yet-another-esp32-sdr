@@ -5,6 +5,7 @@
  * and a box for typing commands. The report can be downloaded; it holds
  * commands, replies and counts, and no device addresses.
  */
+import { registerHolder, takePort, portChanged } from './portdesk.js';
 import { LinePort } from '../device/lineport.js';
 import { runDiagnostics, judge } from './fwdiag.js';
 import { variantFor } from './firmware.js';
@@ -16,7 +17,7 @@ const MARK = { ok: '✔', warn: '!', fail: '✖', info: '·' };
 /** @param o.loadPublished() -> Promise<(imageId, target) => { version, git_revision, build_timestamp } | null> */
 export function initDiagPanel({ canSerial, loadPublished }) {
   const ui = Object.fromEntries(['Run', 'Again', 'Disconnect', 'State', 'Findings', 'Steps', 'StepsWrap', 'Log', 'Cmd', 'Send', 'Download'].map(k => [k, byId('diag' + k)]));
-  let frames = 0, stray = [], report = null, busy = false, chosen = false, idle = null;
+  let frames = 0, stray = [], report = null, busy = false, chosen = false, idle = null, chip = null;
   const RELEASED = ' The port is released, so the main tool and the other tabs can use this board.';
   const log = t => { ui.Log.textContent = (ui.Log.textContent + t + '\n').split('\n').slice(-300).join('\n'); ui.Log.scrollTop = ui.Log.scrollHeight; };
   const port = new LinePort({ eventPrefix: 'F ', onEvent: () => { frames++; }, onStray: l => { stray.push(l); log('← ' + l); },
@@ -25,9 +26,9 @@ export function initDiagPanel({ canSerial, loadPublished }) {
   // `on` here means "a board has been chosen": Check again and the command box open it again by themselves.
   // The first button is always there: with a board chosen it becomes "Check another board…", for the next one on the bench.
   function setOn(on) { ui.Run.hidden = false; ui.Run.disabled = !canSerial || busy; ui.Run.textContent = on ? 'Check another board…' : 'Connect and check a board…'; ui.Run.classList.toggle('primary', !on); ui.Again.classList.toggle('primary', on);
-    ui.Again.hidden = !on; ui.Disconnect.hidden = !port.open; ui.Cmd.disabled = ui.Send.disabled = !on || busy; ui.Again.disabled = busy; }
+    ui.Again.hidden = !on; ui.Disconnect.hidden = !port.open; portChanged(); ui.Cmd.disabled = ui.Send.disabled = !on || busy; ui.Again.disabled = busy; }
   async function release(note = true) { clearTimeout(idle); idle = null; if (port.open) await port.close(); setOn(chosen); if (note && chosen && !/released/.test(ui.State.textContent)) ui.State.textContent += RELEASED; }
-  async function claim() { clearTimeout(idle); if (!port.open) { await port.reopen(); await new Promise(r => setTimeout(r, 400)); } setOn(true); }
+  async function claim() { clearTimeout(idle); if (!port.open) { await takePort(holder); await port.reopen(); await new Promise(r => setTimeout(r, 400)); } setOn(true); }
 
   async function run() {
     busy = true; setOn(true); ui.Findings.replaceChildren(); ui.Steps.replaceChildren(); ui.StepsWrap.hidden = false; ui.Download.disabled = true;
@@ -40,7 +41,7 @@ export function initDiagPanel({ canSerial, loadPublished }) {
     } });
     let published = () => null;
     try { published = await loadPublished(); } catch { /* no published builds to compare with: judge() says so */ }
-    const verdict = judge(result, published);
+    const verdict = judge(result, published); chip = result.identity?.chip || null;
     ui.Findings.replaceChildren(...verdict.findings.map(x => { const li = el('li', 'diag-' + x.level); li.append(el('span', 'mark', MARK[x.level]), ' ' + x.text); return li; }));
     const fails = verdict.findings.filter(x => x.level === 'fail').length, warns = verdict.findings.filter(x => x.level === 'warn').length;
     ui.State.textContent = fails ? `${fails} problem${fails > 1 ? 's' : ''} found.` : warns ? `Working, with ${warns} thing${warns > 1 ? 's' : ''} to look at.` : 'Everything asked was answered as expected.';
@@ -48,13 +49,14 @@ export function initDiagPanel({ canSerial, loadPublished }) {
     ui.Download.disabled = false; busy = false; await release();
   }
   ui.Run.addEventListener('click', async () => {
-    try { await release(false); frames = 0; stray = []; ui.Log.textContent = ''; ui.Findings.replaceChildren(); await port.connect(); chosen = true; await new Promise(r => setTimeout(r, 400)); await run(); }   // a moment for boot text, if opening the port restarted the board
+    try { await release(false); await takePort(holder); chip = null; frames = 0; stray = []; ui.Log.textContent = ''; ui.Findings.replaceChildren(); await port.connect(); chosen = true; await new Promise(r => setTimeout(r, 400)); await run(); }   // a moment for boot text, if opening the port restarted the board
     catch (e) { busy = false; if (!/No port selected/i.test(e.message)) { chosen = false; port.forget(); } await release(false); setOn(chosen); ui.State.textContent = /No port selected/i.test(e.message) ? 'No port chosen.' : 'Could not open the port: ' + e.message + (/open/i.test(e.message) ? ' (is the tool, another panel on this page, or another program holding it?)' : ''); await port.close(); }
   });
   // the board chosen before cannot be opened: it is forgotten, so the panel goes back to offering a choice
   const cannot = e => { chosen = false; port.forget(); setOn(false); ui.State.textContent = `That board cannot be opened again (${e.message}). If it was unplugged or swapped for another, choose the board again; if the main tool or another tab is connected to it, disconnect there first.`; };
   ui.Again.addEventListener('click', async () => { try { await claim(); } catch (e) { cannot(e); return; } stray = []; run(); });
   ui.Disconnect.addEventListener('click', async () => { await release(false); ui.State.textContent = 'Port released.'; });
+  const holder = registerHolder({ tab: 'Check a board', holding: () => port.open, board: () => chip, release: async why => { await release(false); ui.State.textContent = 'Port released' + why; } });
   // a typed command opens the port, and it is let go again after ten quiet seconds
   const send = async () => {
     const c = ui.Cmd.value.trim(); if (!c) return; ui.Cmd.value = '';

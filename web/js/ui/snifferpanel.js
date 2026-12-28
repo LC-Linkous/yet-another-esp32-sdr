@@ -7,6 +7,7 @@
  * Frames from other people's devices are shown while the panel is open and
  * are part of the optional frame log; the summary holds counts only.
  */
+import { registerHolder, takePort, portChanged } from './portdesk.js';
 import { parseFrameLine, describe, SniffTally, SNIFF_KIND } from '../decode/sniffer.js';
 
 const byId = id => document.getElementById(id);
@@ -19,7 +20,7 @@ export function initSnifferPanel({ canSerial }) {
   const enc = new TextEncoder(), dec = new TextDecoder(), tally = new SniffTally(), log = [];
   let pending = [], drawQueued = false;
 
-  const setOn = on => { alive = on; ui.Connect.hidden = on; ui.Disconnect.hidden = !on; for (const b of ui.Buttons.querySelectorAll('button, select, input')) b.disabled = !on; ui.Summary.disabled = ui.Log.disabled = !tally.frames; };
+  const setOn = on => { alive = on; portChanged(); ui.Connect.hidden = on; ui.Disconnect.hidden = !on; for (const b of ui.Buttons.querySelectorAll('button, select, input')) b.disabled = !on; ui.Summary.disabled = ui.Log.disabled = !tally.frames; };
   function draw() {
     drawQueued = false;
     const rows = pending.splice(0).slice(-ROWS).map(f => {
@@ -89,13 +90,14 @@ export function initSnifferPanel({ canSerial }) {
   }
   ui.Connect.addEventListener('click', async () => {
     try {
+      await takePort(holder); board = null;
       port = await navigator.serial.requestPort(); await port.open({ baudRate: 115200 });
       reader = port.readable.getReader(); writer = port.writable.getWriter(); buffer = ''; setOn(true); pump();
       const info = await ask('INFO');
       if (!/^XWSNF\b/.test(info)) { ui.State.textContent = `That board is not running the sniffer (it answered "${info.slice(0, 40)}"). Flash the Sniffer image first.`; await close(); return; }
       const caps = (await ask('CAPS')).split(' ');
       board = { chip: info.split(' ')[2], z154: caps.includes('Z154'), wifi5: caps.includes('WIFI5') };
-      ui.Z154.disabled = ui.ZCh.disabled = !board.z154; ui.Z154.title = board.z154 ? '' : 'This chip has no 802.15.4 radio';
+      portChanged(); ui.Z154.disabled = ui.ZCh.disabled = !board.z154; ui.Z154.title = board.z154 ? '' : 'This chip has no 802.15.4 radio';
       for (const o of ui.WifiCh.querySelectorAll('option[data-band="5"]')) o.disabled = !board.wifi5;
       ui.State.textContent = `Connected: sniffer on ${board.chip}` + (board.z154 ? '' : ' (no 802.15.4 radio)') + (board.wifi5 ? '' : ' (2.4 GHz only)') + '.';
       await ask('FILTER ' + (ui.Filter.checked ? 'XW' : 'ALL')); await ask('SNAP ' + ui.Snap.value);
@@ -103,6 +105,7 @@ export function initSnifferPanel({ canSerial }) {
     } catch (e) { ui.State.textContent = /No port selected/i.test(e.message) ? 'No port chosen.' : 'Could not connect: ' + e.message + (/open/i.test(e.message) ? ' (is the tool or another tab holding the port?)' : ''); await close(); }
   });
   ui.Disconnect.addEventListener('click', async () => { await close(); ui.State.textContent = 'Disconnected; the board has stopped listening.'; });
+  const holder = registerHolder({ tab: 'Sniffer', holding: () => alive, board: () => board?.chip || null, release: async why => { await close(); ui.State.textContent = 'Disconnected' + why + ' The board has stopped listening.'; } });
   ui.Ble.addEventListener('click', () => listen('BLE'));
   ui.Wifi.addEventListener('click', () => listen('WIFI ' + ui.WifiCh.value));
   ui.Z154.addEventListener('click', () => listen('Z154 ' + ui.ZCh.value));

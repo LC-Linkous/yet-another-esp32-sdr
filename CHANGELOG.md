@@ -2,6 +2,32 @@
 
 ## [Unreleased] — task-first layout
 
+### The antenna check says where it stands
+
+- **A progress bar under the two Measure buttons**: a dot for every reading
+  taken of each state against the number the earliest verdict takes, a
+  line saying what to do next, and each reading as a chip that can be
+  taken out. The button to press next carries the emphasis.
+- **Good enough is said plainly.** Once one band passes, the bar and the
+  verdict say so, and every band that has not passed is yellow, with "4 of
+  5" against the readings it would take. The bar does not promise a verdict
+  when no band is following the change.
+- Reports gain the seconds each reading took.
+
+### From the four-chip round (28 December, third round)
+
+- **One connection for the Firmware page.** A tab left connected (Check
+  hardware, in the report) kept the port, so the next tab could not open
+  it. A tab that connects, and a flash, now make whichever tab holds the
+  board let go; that tab says why, and Check hardware keeps its readings.
+- **A connection strip at the top of the Firmware page**: connected or not,
+  the chip, which tab holds it, and a Disconnect button. It stays in view
+  while scrolling.
+- **The antenna verdict is a list**, one entry per band: the result first,
+  the figures underneath as short points.
+- All four chips ran diagnostics and Check hardware on the new build.
+  `hardware-log/README.md` has what they showed.
+
 ### From the S3 and C6 runs (28 December, second round)
 
 - **Check a board: on to the next board.** After one board, the tab could not

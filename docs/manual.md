@@ -464,6 +464,13 @@ and is safe to share.
 
 - **Flash a board**: one tab per firmware image. The chip is detected and
   its build is written, each file checked against its SHA-256.
+The strip at the top of the page says whether the page holds a board right
+now, which chip it is and which tab has it, with a Disconnect button. Only one
+tab holds the board at a time: connecting in one tab, or starting a flash,
+makes whichever tab had it let go, and that tab says why. Readings already
+taken in *Check hardware* stay on the page. The main tool is a different
+browser tab and has to be disconnected by hand.
+
 - **Check a board**: works out what a board is running and whether it
   answers as it should, including restart cause and temperature where the
   firmware reports them. The port is let go as soon as the check ends, so
@@ -476,7 +483,18 @@ and is safe to share.
   board, the level in each band, an antenna check and a tuning survey across
   any range. For the antenna check: measure with the antenna near a signal,
   move it well away or cover it and measure again, and repeat both in turn
-  until the page gives a verdict (three or four rounds is usual). Do not
+  until the page gives a verdict (three or four rounds is usual). A progress
+  bar under the buttons shows the readings taken of each state as dots, what
+  to do next and how many readings the earliest verdict still takes, and
+  every reading as a chip whose × takes it out again (for one made with the
+  antenna in the wrong place). The count is not fixed: a band with one
+  signal settles in three readings of each, a busy band takes five or six.
+  One band passing is good enough, and the bar says so; bands that have not
+  passed stay yellow, with the readings they have against the readings they
+  would take. The verdict
+  is a list with one entry per band: the result in a few words, then how
+  large the change was and where, how many readings went into it, and how
+  often luck alone would have done the same. Do not
   unplug the antenna to make the change: U.FL connectors wear out after a
   few dozen uses.
 - **Signal source**, **Test tone**, **Sniffer**: control boards running

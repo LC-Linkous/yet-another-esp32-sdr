@@ -183,6 +183,28 @@ export function antennaVerdict(bandVerdicts) {
   return has('follows') ? 'pass' : has('likely') ? 'more' : has('slight') || has('unsteady') ? 'unclear' : has('none') ? 'fail' : 'quiet';
 }
 
+/**
+ * Where the antenna check stands, for the progress bar.
+ *   states    the state of every reading taken so far, in order ('a', 'b', and 'board' which is not counted)
+ *   verdicts  bandVerdict() of every band that has readings of both states
+ *   overall   antennaVerdict() of those, or null
+ * The target is the number of readings of each state that the earliest possible verdict takes: the smallest
+ * `need` among the bands that are following so far. Once one band has passed, that is good enough, and the
+ * target becomes what the bands still short of readings ('likely') would take.
+ */
+export function checkProgress(states, verdicts = [], overall = null) {
+  const a = states.filter(s => s === 'a').length, b = states.filter(s => s === 'b').length;
+  const passed = overall === 'pass', open = verdicts.filter(v => v.kind === 'likely'), heard = verdicts.filter(v => v.need);
+  const pool = passed || open.length ? open : heard;
+  const target = pool.length ? (passed ? Math.max : Math.min)(...pool.map(v => v.need)) : passed ? 0 : readingsNeeded(1);   // passed with nothing short of readings: no more are asked for
+  const left = Math.max(0, target - a) + Math.max(0, target - b);
+  return { a, b, target, left, next: a <= b ? 'a' : 'b', passed,
+    hopeful: !verdicts.length || open.length > 0,                                               // nothing judged yet, or a band follows so far
+    short: open.length,                                                                         // bands that follow so far and lack readings
+    unsettled: verdicts.filter(v => v.kind !== 'follows' && v.kind !== 'quiet').length,         // every band with a signal that has not passed
+    spent: !passed && left === 0 };                                                             // the readings are there, and nothing has passed
+}
+
 /** The tunings of a survey. */
 export function surveyPoints(from, to, step) {
   if (![from, to, step].every(Number.isInteger)) throw new Error('Whole MHz, please.');

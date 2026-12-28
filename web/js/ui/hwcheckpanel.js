@@ -5,7 +5,8 @@
  * The report holds levels per megahertz and the board's replies: no packets,
  * so no device addresses.
  */
-import { defaultBands, bandProblem, bandInRange, resolveGain, pickRate, plan, BandReading, summarize, bandVerdict, antennaVerdict, surveyPoints, surveyRow,
+import { registerHolder, takePort, portChanged } from './portdesk.js';
+import { defaultBands, bandProblem, bandInRange, resolveGain, pickRate, plan, BandReading, summarize, bandVerdict, antennaVerdict, checkProgress, surveyPoints, surveyRow,
   hasXiaoC6Switch, SWITCH_STATES, healthFindings, HW_FORMAT, FFT, SAMPLES, CAPTURES_PER_TUNING, SURVEY_CAPTURES, FOLLOWS_DB } from './hwcheck.js';
 import { rangeText } from '../device/ranges.js';
 import { LABEL_RE } from '../device/espsdr.js';
@@ -17,10 +18,30 @@ const STATE_NAME = { a: 'antenna in place', b: 'after the change', board: 'anten
 const KIND_TEXT = { follows: 'follows the change', likely: 'follows so far', slight: 'follows, but only slightly', unsteady: 'large, but not every time', none: 'does not follow', quiet: 'no signal here to test with' };
 const bar = (db, full = 30) => { const b = el('span', 'hwbar'); const f = el('i'); f.style.width = Math.max(0, Math.min(100, db / full * 100)) + '%'; b.append(f); return b; };
 
+/** One band of the antenna verdict as a bullet: the name, the result in a few words, and the working as short points. */
+export function verdictLine(band, v, luck) {
+  if (v.kind === 'quiet') return { kind: 'quiet', name: band.name, result: KIND_TEXT.quiet, detail: [] };
+  const of = n => v.kind === 'likely' ? `${n} of ${v.need}` : String(n);   // only a band that is short of readings gets a target
+  const detail = [`${v.riseDb} dB at ${band.first + v.cell} MHz`, `${of(v.readings[0])} readings in place, ${of(v.readings[1])} after the change`];
+  if (['follows', 'likely', 'slight'].includes(v.kind)) detail.push(`${v.signals} signal${v.signals > 1 ? 's' : ''} in the band: ${luck(v.chance)}`);
+  return { kind: v.kind, name: band.name, result: KIND_TEXT[v.kind], detail };
+}
+
+/** The line under the progress dots: what to do next, and how far it is. */
+export function nextStep(p, { seconds = null, hands = true } = {}) {
+  const n = k => `${k} more reading${k === 1 ? '' : 's'}`, each = seconds ? `, about ${Math.round(seconds)} s each` : '';
+  if (!p.a && !p.b) return `Start: ${hands ? 'with the antenna near a signal, ' : ''}press "antenna in place". The earliest verdict takes ${p.target} readings of each${each}.`;
+  if (p.passed) return p.short && p.left ? `Good enough: one band has passed. ${n(p.left)} would settle the band${p.short > 1 ? 's' : ''} in yellow that follow${p.short > 1 ? '' : 's'} so far.`
+    : p.unsettled ? 'Good enough: one band has passed. The bands in yellow show no steady change, and more readings alone will not settle them.' : 'Done: every band with a signal has passed.';
+  if (p.spent) return 'The readings are there and no band has passed: the verdict below says what to try.';
+  const act = p.next === 'b' ? `${hands ? 'move the antenna well away or cover it, then ' : ''}press "after the change"` : `${hands ? 'put the antenna back near the signal, then ' : ''}press "antenna in place"`;
+  return `Next: ${act}. ` + (p.hopeful ? `Earliest verdict in ${n(p.left)}${each}.` : `No band follows the change so far, so make the change a bigger one; ${n(p.left)} fill${p.left === 1 ? 's' : ''} the count.`);
+}
+
 /** @param o.open() -> a device with the shape of device/espsdr.js EspSdr (the real one, or the simulator) */
 export function initHwPanel({ canSerial, open }) {
   const ui = Object.fromEntries(['Connect', 'Disconnect', 'Download', 'Stop', 'State', 'Board', 'Bands', 'AddBand', 'ResetBands', 'SwitchRow', 'Switch', 'ReadA', 'ReadB', 'ReadBoard', 'Clear',
-    'Results', 'Verdict', 'SurveyFrom', 'SurveyTo', 'SurveyStep', 'Survey', 'SurveyRows', 'SurveyWrap', 'Work', 'Health', 'HealthAgain', 'Label', 'LabelSet', 'LabelRow'].map(k => [k, byId('hw' + k)]));
+    'Results', 'Verdict', 'Progress', 'SurveyFrom', 'SurveyTo', 'SurveyStep', 'Survey', 'SurveyRows', 'SurveyWrap', 'Work', 'Health', 'HealthAgain', 'Label', 'LabelSet', 'LabelRow'].map(k => [k, byId('hw' + k)]));
   let dev = null, info = null, bands = [], readings = [], survey = [], health = [], busy = false, stop = false, rate = 0;
   const MARK = { ok: '✔', warn: '!', fail: '✖', info: '·' };
 
@@ -51,7 +72,7 @@ export function initHwPanel({ canSerial, open }) {
     for (const k of ['ReadA', 'ReadB', 'ReadBoard', 'Survey', 'HealthAgain', 'LabelSet', 'Label']) ui[k].disabled = !on || busy;
     ui.HealthAgain.hidden = !(on && dev?.hasHealth); ui.LabelRow.hidden = !(on && dev?.hasLabel);
     ui.Disconnect.disabled = busy; ui.Download.disabled = !(readings.length || survey.length || health.length);
-    ui.ReadBoard.hidden = !ui.Switch.checked;
+    ui.ReadBoard.hidden = !ui.Switch.checked; portChanged(); drawProgress();
   }
   const say = t => { ui.State.textContent = t; };
   const usesSwitch = () => !!dev && !ui.SwitchRow.hidden && ui.Switch.checked;
@@ -59,7 +80,7 @@ export function initHwPanel({ canSerial, open }) {
 
   ui.Connect.addEventListener('click', async () => {
     try {
-      say('Choose the board…'); dev = open(); info = await dev.connect(); rate = pickRate(dev.rxRates);
+      await takePort(holder); say('Choose the board…'); info = null; dev = open(); info = await dev.connect(); rate = pickRate(dev.rxRates);
       const sw = dev.hasGpio && hasXiaoC6Switch(dev.family, dev.gpioPins);
       ui.SwitchRow.hidden = !sw; ui.Switch.checked = false;
       const facts = [['Board', `${info.device}, ${info.identity}`], ['Build', info.build?.revision ? `${info.build.revision.slice(0, 8)}${info.build.revision.endsWith('-dirty') ? '-dirty' : ''}, ${info.build.build_timestamp || info.build.build_date || 'date not given'}` : 'does not say'],
@@ -71,11 +92,15 @@ export function initHwPanel({ canSerial, open }) {
       await askHealth(); say('Connected. Nothing is transmitted: this firmware only receives.');
     } catch (e) { try { await dev?.disconnect(); } catch { /* already gone */ } dev = null; setOn(false); say(/No port selected/i.test(e.message) ? 'No port chosen.' : e.message); }
   });
-  ui.Disconnect.addEventListener('click', async () => {
+  async function letGo(note) {
+    stop = true;   // a sweep that is running ends at its next capture
     try { if (usesSwitch()) await setSwitch('released'); } catch { /* the port may be gone */ }
-    try { await dev.disconnect(); } catch { /* already gone */ }
-    dev = null; setOn(false); ui.Health.replaceChildren(); say('Disconnected.');
-  });
+    try { await dev?.disconnect(); } catch { /* already gone */ }
+    dev = null; setOn(false); ui.Health.replaceChildren(); say(note);
+  }
+  ui.Disconnect.addEventListener('click', () => letGo('Disconnected.'));
+  // the readings stay on the page when another tab takes the board, so the report can still be downloaded
+  const holder = registerHolder({ tab: 'Check hardware', holding: () => !!dev, board: () => (dev && info?.device) || null, release: why => letGo('Disconnected' + why + (readings.length || survey.length ? ' The readings are kept.' : '')) });
   ui.Stop.addEventListener('click', () => { stop = true; });
 
   // ---- board health and the label (espsdr-web build of the receiver) ----
@@ -99,7 +124,7 @@ export function initHwPanel({ canSerial, open }) {
     busy = true; stop = false; setOn(true);
     try { await fn(); say(stop ? 'Stopped.' : what + ' done.'); }
     catch (e) { say('Stopped: ' + e.message + (dev?.failed ? ' The port is gone: connect again.' : '')); }
-    finally { try { if (dev && dev.hasGain) await dev.setGain('HARDWARE'); } catch { /* leave it */ } busy = false; setOn(!!dev); }
+    finally { try { if (dev && dev.hasGain) await dev.setGain('HARDWARE'); } catch { /* leave it */ } busy = false; setOn(!!dev); if (!dev) say('Stopped: the board was disconnected.'); }
   }
   async function spectraAt(mhz, gain, count = CAPTURES_PER_TUNING) {
     const out = []; let clipped = false, gainUsed = null;
@@ -118,6 +143,7 @@ export function initHwPanel({ canSerial, open }) {
     if (!use.length) { say('Tick at least one band.'); return; }
     const bad = use.find(bandProblem); if (bad) { say(`"${bad.name}": ${bandProblem(bad)}.`); return; }
     await work('Reading', async () => {
+      const began = performance.now();
       if (usesSwitch()) await setSwitch(state === 'a' ? 'connector' : state === 'b' ? 'off' : 'board');
       const out = [];
       for (const band of use) {
@@ -129,13 +155,30 @@ export function initHwPanel({ canSerial, open }) {
         }
         out.push({ name: band.name, first: band.first, last: band.last, gain: dev.hasGain ? gain : null, clipped, linear: r.linear(), ...summarize(band, r.linear()) });
       }
-      readings.push({ state, at: new Date().toISOString(), switch: usesSwitch(), bands: out }); drawResults();
+      readings.push({ state, at: new Date().toISOString(), seconds: Math.round((performance.now() - began) / 100) / 10, switch: usesSwitch(), bands: out }); drawResults();
     });
   }
   ui.ReadA.addEventListener('click', () => read('a')); ui.ReadB.addEventListener('click', () => read('b')); ui.ReadBoard.addEventListener('click', () => read('board'));
   ui.Clear.addEventListener('click', () => { readings = []; survey = []; health = health.slice(-1); drawResults(); drawSurvey(); setOn(!!dev); });
 
   const key = b => `${b.first}-${b.last}`;
+  // ---- the progress bar: dots for the readings of each state, what to do next, and every reading as a chip that can be taken out ----
+  function drawProgress() {
+    const a = antenna(), p = checkProgress(readings.map(r => r.state), a.rows.filter(r => r.verdict).map(r => r.verdict), a.overall), on = !!dev;
+    ui.Progress.hidden = !(on || readings.length); if (ui.Progress.hidden) return;
+    const row = (label, have) => { const d = el('span', 'hwdots'); d.append(el('span', 'hwdotlabel', label));
+      for (let i = 0; i < Math.max(p.target, have); i++) d.append(el('i', i < have ? 'done' : p.passed ? 'short' : null)); d.append(el('span', 'hint', `${have} of ${Math.max(p.target, have)}`)); return d; };
+    const times = readings.map(r => r.seconds).filter(Boolean), seconds = times.length ? times.reduce((x, y) => x + y, 0) / times.length : null;
+    const hist = el('div', 'hwhist'); if (readings.length) hist.append(el('span', 'hint', 'Taken: '), ...readings.map((r, i) => {
+      const c = el('span', 'hwchip hws-' + r.state, `${i + 1} ${r.state === 'a' ? 'in place' : r.state === 'b' ? 'after' : 'on the board'}`);
+      const x = el('button', null, '×'); x.type = 'button'; x.title = `Take reading ${i + 1} out, for one made with the antenna in the wrong place`; x.setAttribute('aria-label', x.title); x.disabled = busy;
+      x.addEventListener('click', () => { readings.splice(i, 1); drawResults(); setOn(!!dev); }); c.append(x); return c; }));
+    const dots = el('div', 'hwdotrow'); dots.append(row('in place', p.a), row('after the change', p.b));
+    ui.Progress.className = 'hwprogress' + (p.passed ? ' passed' : '');
+    ui.Progress.replaceChildren(dots, el('div', 'hwnext', on ? nextStep(p, { seconds, hands: !usesSwitch() }) : 'Connect again to take more readings.'), hist);
+    // the button to press next carries the emphasis; once one band has passed, neither does
+    ui.ReadA.classList.toggle('primary', !p.passed && p.next === 'a'); ui.ReadB.classList.toggle('primary', !p.passed && p.next === 'b');
+  }
   function antenna() {
     const names = new Map(); for (const r of readings) for (const b of r.bands) names.set(key(b), b);
     const rows = [...names.values()].map(b => {
@@ -156,14 +199,15 @@ export function initHwPanel({ canSerial, open }) {
     })));
     const a = antenna(), lines = [];
     const luck = c => c >= 0.995 ? 'luck alone would do this' : `luck alone would do this ${c < 0.01 ? 'less than 1' : Math.round(c * 100)} time${c >= 0.015 ? 's' : ''} in 100`;
-    for (const { band, verdict: v } of a.rows) if (v) lines.push(v.kind === 'quiet' ? `${band.name}: ${KIND_TEXT.quiet}.`
-      : `${band.name}: ${v.riseDb} dB at ${band.first + v.cell} MHz, ${KIND_TEXT[v.kind]} (${v.readings[0]} + ${v.readings[1]} readings${['follows', 'likely', 'slight'].includes(v.kind) ? `, ${v.signals} signal${v.signals > 1 ? 's' : ''} in the band: ${luck(v.chance)}` : ''}${v.kind === 'likely' ? `; ${v.need} readings of each would settle it` : ''}).`);
-    const head = { pass: 'PASS: a signal follows the change, so the antenna is receiving.', unclear: 'UNCLEAR: something changes, but not clearly. Make the change bigger (nearer to or further from a router, or a window) and measure again.',
+    for (const { band, verdict: v } of a.rows) if (v) lines.push(verdictLine(band, v, luck));
+    const head = { pass: 'PASS: a signal follows the change, so the antenna is receiving.' + (a.rows.some(r => r.verdict && !['follows', 'quiet'].includes(r.verdict.kind)) ? ' That is good enough. The bands in yellow have not passed: too few readings yet, or no steady change.' : ''), unclear: 'UNCLEAR: something changes, but not clearly. Make the change bigger (nearer to or further from a router, or a window) and measure again.',
       fail: `FAIL: there are signals, and none follows the change by ${FOLLOWS_DB} dB. Check the antenna is seated and that the change is a real one.`, more: 'NOT SURE YET: with this few readings, traffic that comes and goes could do the same by luck. Keep alternating the two buttons.',
       quiet: 'NOTHING TO TEST WITH: no signal stood out in any band. Try nearer to a Wi-Fi router, or tick a band that has something in it.' }[a.overall];
     ui.Verdict.className = 'hwverdict' + (a.overall ? ' hw-' + a.overall : '');
-    ui.Verdict.replaceChildren(...(head ? [el('strong', null, head), ...lines.map(t => el('div', null, t))] : readings.length ? [el('span', 'hint', 'For the antenna check, change something and press the second button, then keep alternating.')] : []));
-    ui.Work.hidden = !readings.length;
+    const list = el('ul', 'hwbands'); list.append(...lines.map(l => { const li = el('li', 'hwk-' + l.kind); li.append(el('b', null, l.name), el('span', 'hwres', l.result)); if (l.detail.length) { const d = el('ul', 'hint'); d.append(...l.detail.map(t => el('li', null, t))); li.append(d); } return li; }));
+    const [word, ...rest] = (head || '').split(': ');
+    ui.Verdict.replaceChildren(...(head ? [el('strong', 'hwword', word + ':'), el('span', null, ' ' + rest.join(': ')), list] : readings.length ? [el('span', 'hint', 'For the antenna check, change something and press the second button, then keep alternating.')] : []));
+    ui.Work.hidden = !readings.length; drawProgress();
   }
 
   // ---- the tuning survey ----
@@ -194,7 +238,7 @@ export function initHwPanel({ canSerial, open }) {
     const report = { tool: 'espsdr-web', kind: 'hardware-check', format: HW_FORMAT, generated: now, page: location.href.split('?')[0], browser: navigator.userAgent,
       board: info && { identity: info.identity, label: dev?.label ?? info.label ?? null, family: info.family, device: info.device, protocol: info.protocol, build: info.build, caps: dev?.caps ?? null, capture_details: info.capture_details, gain_range: dev?.hasGain ? [dev.gainMin, dev.gainMax] : null },
       settings: { rate, fft: FFT, samples_per_capture: SAMPLES, captures_per_tuning: CAPTURES_PER_TUNING, captures_per_survey_point: SURVEY_CAPTURES, scale: 'dB on the receiver\'s own scale at the gain given, not dBm' },
-      readings: readings.map(r => ({ state: r.state, what: STATE_NAME[r.state], at: r.at, antenna_switch: r.switch, bands: r.bands.map(({ linear, ...b }) => b) })),
+      readings: readings.map(r => ({ state: r.state, what: STATE_NAME[r.state], at: r.at, seconds: r.seconds ?? null, antenna_switch: r.switch, bands: r.bands.map(({ linear, ...b }) => b) })),
       antenna: { overall: a.overall, bands: a.rows.filter(r => r.verdict).map(r => ({ name: r.band.name, first: r.band.first, last: r.band.last, mhz: r.band.first + r.verdict.cell, ...r.verdict })) },
       survey, health };
     const link = el('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 1) + '\n'], { type: 'application/json' }));

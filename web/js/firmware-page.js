@@ -12,6 +12,7 @@ import { initTonePanel, toneSettingsPart, TONE_DEFAULTS, TONE_RATES } from './ui
 import { initDiagPanel, publishedFrom } from './ui/fwdiagpanel.js';
 import { initToolTabs } from './ui/tooltabs.js';
 import { initHwPanel } from './ui/hwcheckpanel.js';
+import { initPortDesk, registerHolder, takePort, portChanged } from './ui/portdesk.js';
 import { EspSdr } from './device/espsdr.js';
 import { SimSdr } from './device/sim.js';
 
@@ -70,6 +71,7 @@ async function card(image) {
     go.disabled = true; done.hidden = true; bar.hidden = false; bar.value = 0; logBox.hidden = false; logText.textContent = '';
     const log = t => { logText.textContent += String(t).replace(/\r/g, '') + (String(t).endsWith('\n') ? '' : '\n'); logText.scrollTop = logText.scrollHeight; };
     try {
+      await takePort();   // a tab below that is still connected lets go, or the flash could not open the port
       const f = await flash(async target => {
         const v = variantFor(manifest, target);
         if (!v) throw new Error(`this image is built for ${chipNames(image.profiles)}; the board on that port is an ${chipNames([target])}. Nothing was erased or written.`);
@@ -167,7 +169,8 @@ try {
   let port = null, reader = null, writer = null, buffer = '', waiting = null, timer = null, alive = false;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const log = t => { ui.log.textContent = (ui.log.textContent + t + '\n').split('\n').slice(-200).join('\n'); ui.log.scrollTop = ui.log.scrollHeight; };
-  const setOn = on => { alive = on; ui.connect.hidden = on; ui.disconnect.hidden = !on; for (const b of [ui.send, ui.cmd, ...ui.buttons.querySelectorAll('button')]) b.disabled = !on; };
+  let chip = null;
+  const setOn = on => { alive = on; ui.connect.hidden = on; ui.disconnect.hidden = !on; for (const b of [ui.send, ui.cmd, ...ui.buttons.querySelectorAll('button')]) b.disabled = !on; portChanged(); };
   async function pump() {
     try {
       for (;;) {
@@ -204,16 +207,18 @@ try {
   }
   ui.connect.addEventListener('click', async () => {
     try {
+      await takePort(holder); chip = null;
       port = await navigator.serial.requestPort(); await port.open({ baudRate: 115200 });
       reader = port.readable.getReader(); writer = port.writable.getWriter(); buffer = ''; setOn(true); pump();
       const info = await ask('INFO');
       if (!/^XWSRC\b/.test(info)) { ui.state.textContent = `That board is not running the signal source (it answered "${info.slice(0, 40)}"). Flash the Signal source image first.`; await close(); return; }
-      const [, proto, chip, id] = info.split(' ');
-      ui.state.textContent = `Connected: signal source on ${chip}, ID ${id}, protocol ${proto}. ${(await ask('VERSION?', true)).replace(/^VERSION /, '')}`;
+      const [, proto, chipName, id] = info.split(' '); chip = chipName; portChanged();
+      ui.state.textContent = `Connected: signal source on ${chipName}, ID ${id}, protocol ${proto}. ${(await ask('VERSION?', true)).replace(/^VERSION /, '')}`;
       await refresh(); timer = setInterval(refresh, 2000);
     } catch (e) { ui.state.textContent = /No port selected/i.test(e.message) ? 'No port chosen.' : 'Could not connect: ' + e.message + (/open/i.test(e.message) ? ' (is the tool or another tab holding the port?)' : ''); await close(); }
   });
   ui.disconnect.addEventListener('click', async () => { await close(); ui.state.textContent = 'Disconnected.'; });
+  const holder = registerHolder({ tab: 'Signal source', holding: () => alive, board: () => chip, release: async why => { await close(); ui.state.textContent = 'Disconnected' + why; } });
   const run = async cmd => { try { await ask(cmd); await refresh(); } catch (e) { log('✖ ' + e.message); } };
   // a button sends its command; one with several (data-cmds, separated by ;) sends them in order
   ui.buttons.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cmd) run(b.dataset.cmd); else if (b.dataset.cmds) for (const c of b.dataset.cmds.split(';')) await run(c.trim()); });
@@ -222,6 +227,7 @@ try {
   ui.connect.disabled = !canFlash; setOn(false);
 }
 
+initPortDesk(byId('fwLink'));
 initSnifferPanel({ canSerial: canFlash });
 initTonePanel({ canSerial: canFlash });
 // firmware.html?sim=1 puts the simulated receiver behind "Check hardware", to try the tab with no board
