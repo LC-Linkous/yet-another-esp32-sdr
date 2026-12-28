@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The anomaly watcher, measured on made-up packet histories with known things planted in them (tests/helpers/synth_track.mjs).
-// The bounds below are loose versions of what was measured on 27 December 2026 over 60 runs each; docs/using-the-page.md quotes those.
+// The bounds below are loose versions of what was measured on 27 December 2026 over 60 runs each; docs/manual.md quotes those.
 import assert from 'node:assert/strict';
 import { Watcher, summarize, median, spread, SENSITIVITY, WATCHED, PERSIST, MIN_PACKETS, ANOMALY_FORMAT } from '../web/js/ui/anomaly.js';
 import { synth } from './helpers/synth_track.mjs';

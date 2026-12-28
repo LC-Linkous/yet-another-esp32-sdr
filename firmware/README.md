@@ -38,7 +38,8 @@ the receiver (GPL-3.0-or-later). See `sdr-xw/README.md`.
 the sniffer be compiled and run on a PC, and the tests that do so
 (`sh firmware/test/run.sh`). `test/sdrxw_host.c` tests the receiver patch
 against upstream's source and runs in the firmware workflow. See
-`docs/test-plan.md` for what this covers and what only a board can show.
+the manual (`docs/manual.md`, appendix C) for what this covers and what only
+a board can show.
 
 ## Planned
 

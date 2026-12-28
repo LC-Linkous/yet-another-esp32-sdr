@@ -2,6 +2,19 @@
 
 ## [Unreleased] — task-first layout
 
+### Documentation: one manual
+
+- `docs/manual.md` replaces the five files that were in `docs/`. It has the
+  guide to every part of the site, a new section on each settings tab, a
+  table of which files are safe to share, and as reference the measured
+  limits, how the firmware additions work, and what the automatic checks do
+  and do not cover.
+- `media/` holds its pictures, taken from the page running the simulator and
+  the bundled recordings.
+- Removed: `docs/roadmap.md` and `docs/test-plan.md`. What is not built yet
+  is a short list at the end of the manual; the bench steps are no longer
+  kept as a document. Earlier entries below still name the old files.
+
 ### Census: who is in range, who arrived, who left
 
 - A third dock tab, *Census*: how many devices are here now, how many
