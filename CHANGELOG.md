@@ -2,6 +2,18 @@
 
 ## [Unreleased] — task-first layout
 
+### A log of what was followed and flagged
+
+- *Save a log* under the track: one line per event (follow started and
+  stopped, a carry-over, each flag with its numbers, baselines), as JSON
+  Lines. Chrome and Edge add to a file you choose every five seconds;
+  elsewhere it is kept in memory for *Download log*.
+- Addresses are written as stand-ins (`device-1`, …) and advertised names
+  left out, unless *with real addresses (my own devices)* is ticked before
+  the log starts. The file's first line says which it is.
+- The page check now refuses an id used twice in a page. Writing this, the
+  new Download button took the id of the console's, and drove that instead.
+
 ### Flags for interest on the followed device
 
 - The Track view can flag when the followed device departs from what was

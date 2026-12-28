@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.29.0">
+<link rel="stylesheet" href="css/style.css?v=1.30.0">
 </head>
 <body>
 <div class="wrap">
@@ -323,6 +323,12 @@
     </div>
     <canvas id="trackView" tabindex="0" role="img" aria-label="The followed device over time: one point per packet, with lanes for level, frequency offset, I/Q error and the gap since the previous packet. Click a point to select that packet; left and right arrows step." title="One point per packet from the followed device. Click a point to put that packet in the Selection views; arrow keys step."></canvas>
     <div class="spechint" id="trackreadout">Follow a device (open a packet and press Follow this device) to see each of its packets here over time.</div>
+    <div class="anomlog">
+      <label class="inline" title="Keeps a record of what was followed and flagged, one line per event. In Chrome and Edge on a computer it is added to a file you choose every few seconds, so a long run survives a closed tab; elsewhere it is kept in memory until you download it."><input type="checkbox" id="evlogOn"> Save a log</label>
+      <label class="inline" title="Unticked (the default), every address is written as a stand-in such as device-1: the same one for the same device throughout the log, and meaningless outside it; advertised names are left out. Such a log can be shown or shared. Tick this for your own devices, when you want the real addresses. It is chosen when a log starts."><input type="checkbox" id="evlogReal"> with real addresses (my own devices)</label>
+      <button id="evlogDownload" class="small" disabled title="The log so far, as a file">Download log</button>
+      <span id="evlogState" class="hint" role="status"></span>
+    </div>
     <div class="anomhead" id="anomHead" hidden><strong id="anomCount"></strong> <button id="anomClear" class="small">Clear flags</button> <span class="hint">Flags are for interest, not alarms. Click one to look at the packet it was raised on.</span></div>
     <ol id="anomList" class="anomlist" aria-label="Flags raised on the followed device, newest first"></ol>
   </div>
@@ -526,6 +532,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.29.0"></script>
+<script type="module" src="js/app.js?v=1.30.0"></script>
 </body>
 </html>

@@ -272,6 +272,31 @@ be rarer.
 It does not say why something changed, and it runs on the page, not on the
 board. It works the same on a recording as on a live board.
 
+### The log
+
+*Save a log*, under the track, keeps a record of what was followed and
+flagged: one line per event (starting and stopping a follow, a carry-over to
+a changed address, each flag with its numbers, baselines frozen and chosen).
+
+- In Chrome and Edge on a computer you are asked for a file, and lines are
+  added to it every five seconds, so a long run survives a closed tab or a
+  crash. If you cancel the file choice, or in other browsers, the log is
+  kept in memory: use *Download log* before closing the page.
+- **Addresses are stand-ins by default.** Every address is written as
+  `device-1`, `device-2` and so on: the same stand-in for the same device
+  throughout one log, and meaningless outside it. Advertised names are left
+  out. A log made this way can be shown in a demo or shared.
+- **With real addresses (my own devices)**: tick this before starting a log
+  to have addresses and names written as they are. The first line of the
+  file then says so. Such a log holds other people's addresses too if their
+  devices were followed: keep it out of the repository.
+- The file is JSON Lines: each line is one JSON object. The first says what
+  the file is, when it began, which kind of addresses it holds, and the
+  tuning and decoder at that moment.
+
+The page's serial console log (*Download log* in the Console panel) is a
+different thing: it is the conversation with the board.
+
 ## Traces
 
 A trace follows one device or keeps one packet, with its own colour in the

@@ -24,6 +24,12 @@ for (const f of files) {
     if (!ids.has(m[1])) { console.error(`✗ ${f}: #${m[1]} is not in index.html`); bad++; }
   }
 }
+// An id used twice makes $('#id') and getElementById find the first one only: a control that silently drives the wrong thing.
+for (const page of ['index.html', 'firmware.html', 'about.html']) {
+  if (!existsSync(join(root, 'web', page))) continue;
+  const seen = new Set();
+  for (const m of readFileSync(join(root, 'web', page), 'utf8').matchAll(/\sid="([^"]+)"/g)) { if (seen.has(m[1])) { console.error(`✗ ${page}: id "${m[1]}" is used more than once`); bad++; } seen.add(m[1]); }
+}
 for (const m of html.matchAll(/<script[^>]+src="([^"?]+)/g)) if (!existsSync(join(root, 'web', m[1]))) { console.error(`✗ index.html: ${m[1]} not found`); bad++; }
 console.log(`${files.length} modules, ${ids.size} ids checked${bad ? `, ${bad} problem(s)` : ', all good'}`);
 process.exit(bad ? 1 : 0);

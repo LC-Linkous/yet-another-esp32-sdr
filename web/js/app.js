@@ -54,6 +54,7 @@ import { initMinimise } from './ui/minimise.js';
 import { BAND_PRESETS, healthFindings } from './ui/hwcheck.js';
 import { Track, measure, thin, LANES } from './ui/track.js';
 import { Watcher } from './ui/anomaly.js';
+import { EventLog } from './ui/eventlog.js';
 import { FIELDS as PACKET_FIELDS } from './ui/pktfilter.js';
 import { TraceSet } from './ui/traces.js';
 import { initTracePanel, TRACE_STYLE } from './ui/tracepanel.js';
@@ -129,6 +130,8 @@ const follower = new Follower();     // one device singled out; its controls are
 const track = new Track();           // the followed device's packets over time (the Track view)
 let trackLayout = null, trackQueued = false;
 const watcher = new Watcher();       // flags for interest on the followed device (ui/anomaly.js)
+let eventLog = null, logging = false;   // the log of what was followed and flagged (ui/eventlog.js)
+const logEvent = (kind, data) => { if (logging && eventLog) { eventLog.add(kind, data); showLog(); } };
 const agoText = s => s < 1.5 ? 'just now' : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`;
 let tracePanel = null;
 let selectedFrame = null;         // the selected packet's burst, held here so it outlives the burst memory
@@ -812,13 +815,44 @@ function measurePacket(p) {
 }
 function trackPacket(p) { watch(track.add(measurePacket(p)), false); drawTrack(); }
 
+// ---- the log (ui/eventlog.js): what was followed and flagged, one line per event ----
+const logFlag = f => logEvent('flag', { device: follower.key, lane: f.lane, flag: f.kind, from: f.from, to: f.to, delta: f.delta, spreads: f.spreads, baseline: f.baseline, packets: f.n, text: f.text });
+function showLog() {
+  $('#evlogDownload').disabled = !eventLog; $('#evlogReal').disabled = logging;
+  $('#evlogState').textContent = !eventLog ? '' : eventLog.failed ? `The file could not be written (${eventLog.failed}). The log is still in memory: download it.`
+    : `${eventLog.count} event${eventLog.count === 1 ? '' : 's'}${logging ? '' : ', stopped'} · ${eventLog.real ? 'real addresses: keep it private' : 'addresses as stand-ins'} · ${eventLog.sink ? 'added to ' + eventLog.sink.name : 'in memory until downloaded'}`;
+}
+$('#evlogOn').addEventListener('change', async () => {
+  if (!$('#evlogOn').checked) { logEvent('log-stop', {}); logging = false; await eventLog?.flush(); showLog(); log('[log] stopped'); return; }
+  const s = settings();
+  eventLog = new EventLog({ real: $('#evlogReal').checked, meta: { page: VERSION, board: session.radio?.deviceName || null, board_label: session.radio?.label || null, source: session.replay ? 'recording' : session.simulated ? 'simulator' : session.connected ? 'board' : 'none',
+    frequency_mhz: s.frequency, rate_hz: s.rate, decoder: $('#decDecoder').value, flags: $('#anomSens').value } });
+  logging = true;
+  { const d = new Date(), pad = n => String(n).padStart(2, '0'); eventLog.stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`; }
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: `espsdr-log-${eventLog.stamp}.jsonl`, types: [{ description: 'Event log (JSON Lines)', accept: { 'application/x-ndjson': ['.jsonl'] } }] });
+      await eventLog.toFile(handle);
+    } catch (e) { if (e.name !== 'AbortError') log('⚠ [log] ' + e.message); log('[log] no file chosen: the log is kept in memory, download it before closing the page'); }
+  }
+  if (follower.active) { const f = follower.summary(Date.now() / 1000); logEvent('follow', { device: f.key, name: f.name, type: f.type, carry: follower.carry, already: true }); }
+  log(`[log] started, ${eventLog.real ? 'with real addresses' : 'addresses as stand-ins'}${eventLog.sink ? ', into ' + eventLog.sink.name : ''}`); showLog();
+});
+$('#evlogDownload').addEventListener('click', () => {
+  if (!eventLog) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([eventLog.text()], { type: 'application/x-ndjson' }));
+  a.download = `espsdr-log-${eventLog.stamp}.jsonl`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+setInterval(() => { if (eventLog?.sink) eventLog.flush().then(() => { if (eventLog.failed) showLog(); }); }, 5000);
+addEventListener('pagehide', () => { eventLog?.flush(); });
+
 // ---- flags for interest (ui/anomaly.js): the followed device against its own recent past, and against a frozen baseline ----
 const anomOn = () => $('#anomSens').value !== 'off';
 /** Give a track point to the watcher. learn: history being filled in, so nothing is flagged. */
 function watch(pt, learn) {
   if (!anomOn()) return;
   const raised = watcher.add({ t: pt.t, level: pt.level, offsetKHz: pt.offsetKHz, errDb: pt.errDb, gapS: pt.gapS, seq: PACKET_FIELDS.seq.get(pt.packet) }, learn);
-  for (const f of raised) { f.point = pt; if (!learn) log('[flag] ' + f.text); }
+  for (const f of raised) { f.point = pt; if (!learn) { log('[flag] ' + f.text); logFlag(f); } }
   if (raised.length && !learn) drawFlags();
 }
 /** Start the watcher afresh on whatever the track holds: nothing in it is flagged, it is what "normal" starts from. */
@@ -847,9 +881,9 @@ $('#anomFreeze').addEventListener('click', () => {
   const name = (prompt('A name for this baseline (what is normal for this device right now):', `baseline ${watcher.baselines.length + 1}`) || '').trim(); if (!name) return;
   const b = watcher.freeze(name, { device_type: follower.summary(Date.now() / 1000)?.type || '' });
   if (!b) { log('[flag] not enough packets yet for a baseline: 15 are needed'); return; }
-  fillBaselines(); log(`[flag] baseline "${b.name}" frozen from the last ${b.packets} packets, and in use`);
+  fillBaselines(); log(`[flag] baseline "${b.name}" frozen from the last ${b.packets} packets, and in use`); logEvent('baseline', { action: 'frozen', baseline: b.name, device: follower.key, lanes: b.lanes });
 });
-$('#anomBase').addEventListener('change', () => { watcher.use($('#anomBase').value || null); fillBaselines(); log(`[flag] comparing against ${watcher.inUse ? `the baseline "${watcher.inUse.name}" as well as the recent past` : 'the recent past only'}`); });
+$('#anomBase').addEventListener('change', () => { watcher.use($('#anomBase').value || null); fillBaselines(); logEvent('baseline', { action: 'in use', baseline: watcher.inUse?.name || null }); log(`[flag] comparing against ${watcher.inUse ? `the baseline "${watcher.inUse.name}" as well as the recent past` : 'the recent past only'}`); });
 $('#anomExport').addEventListener('click', () => {
   const b = watcher.inUse; if (!b) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(b, null, 1) + '\n'], { type: 'application/json' }));
@@ -916,7 +950,7 @@ function drawFollow() {
 function noteFollow(p) {
   if (!follower.active) return;
   const r = follower.note(p, key => book.get(key)?.last ?? null);          // the device list has not seen this packet yet: "last" is before it
-  if (r.carried) { log(`[follow] carried over from ${r.carried.from} to ${r.carried.to}: ${r.carried.why}`); queueMicrotask(() => { packets.rebuild(); drawFollow(); track.clear(); for (const q of packets.where(x => follower.owns(x))) track.add(measurePacket(q)); rewatch(); drawTrack(); }); }
+  if (r.carried) { log(`[follow] carried over from ${r.carried.from} to ${r.carried.to}: ${r.carried.why}`); logEvent('carry', { from: r.carried.from, to: r.carried.to, why: r.carried.why }); queueMicrotask(() => { packets.rebuild(); drawFollow(); track.clear(); for (const q of packets.where(x => follower.owns(x))) track.add(measurePacket(q)); rewatch(); drawTrack(); }); }
 }
 function startFollow(p) {
   follower.start(p); packets.select(null); packets.rebuild(); drawFollow();
@@ -924,9 +958,11 @@ function startFollow(p) {
   track.clear(); for (const q of packets.where(x => follower.owns(x))) track.add(measurePacket(q));      // what is already known of it
   rewatch(); drawTrack(); refreshSelection();
   log(`[follow] ${follower.key}: the packet table and the Selection views show only this device. The live views are unchanged.`);
+  logEvent('follow', { device: follower.key, name: p.fields?.name || null, type: p.type || '', channel: p.channel ?? null, carry: follower.carry });
 }
 function stopFollow(silent) {
   if (!follower.active) return;
+  { const f = follower.summary(Date.now() / 1000); logEvent('follow-stop', { device: f.key, addresses: f.keys, packets: f.count, flags: watcher.flags.length }); }
   follower.stop(); track.clear(); watcher.reset(); drawFlags(); drawTrack(); drawFollow(); packets.rebuild(); refreshSelection();
   if (stripAuto) { foldStrip(false); stripAuto = false; } if (!silent) log('[follow] stopped: every device is shown again');
 }
@@ -948,7 +984,7 @@ $('#followViews').addEventListener('click', () => {
   for (const [id, v] of [['#iqMode', 'packet'], ['#tdSource', 'selected']]) if ($(id).value !== v && !($(id).value === 'ofdm' && id === '#iqMode')) { $(id).value = v; $(id).dispatchEvent(new Event('change')); }
   log('[follow] the I/Q scatter and the time domain now show this device\'s packets (Selection). Set them back to Live in each view.');
 });
-setInterval(() => { if (follower.active) { drawFollow(); drawTrack(); if (anomOn()) { const f = watcher.tick(Date.now() / 1000); if (f) { f.point = track.points.at(-1) || null; log('[flag] ' + f.text); drawFlags(); } } } }, 1000);
+setInterval(() => { if (follower.active) { drawFollow(); drawTrack(); if (anomOn()) { const f = watcher.tick(Date.now() / 1000); if (f) { f.point = track.points.at(-1) || null; log('[flag] ' + f.text); logFlag(f); drawFlags(); } } } }, 1000);
 
 $('#gate').addEventListener('change', () => { gateCal.key = null; gateTally = new GateTally(); showGate($('#gate').value === 'all' ? '' : 'Waiting for a signal…'); });
 $('#hold').addEventListener('change', () => { spectrum.resetHold(); $('#holdreset').disabled = $('#hold').value === 'live'; });

@@ -32,10 +32,8 @@ entries are when the item was agreed, not when it will be done.
   1. ~~The watcher and its made-up test data.~~ Done.
   2. ~~Marks on the track, a list of flags, sensitivity, frozen baselines
      with export and import.~~ Done.
-  3. A log that can be switched on: appended to a file you choose where the
-     browser allows it. Addresses are written as stand-ins by default (the
-     same one for the same address within a log, meaningless outside it),
-     with a tick box for real addresses, for your own devices.
+  3. ~~A log that can be switched on, into a file or memory, with addresses
+     as stand-ins unless real ones are asked for.~~ Done.
   4. Possible causes: this device only or every device at once, drift with
      warming, a changed interval, a restart, a changed address. Labelled as
      possible, with the evidence.
