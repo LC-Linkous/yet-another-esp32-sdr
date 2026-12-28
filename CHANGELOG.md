@@ -2,6 +2,14 @@
 
 ## [Unreleased] — task-first layout
 
+### The About page
+
+- The page linked as *About & limits* is now just **About**, and is brought
+  up to date: flashing from this site's Firmware page, the five images and
+  what each is for, the ESP32-C6, following one device, the packet filter,
+  the measured listening share, and a note on which files hold other
+  people's device addresses.
+
 ### The antenna check says where it stands
 
 - **A progress bar under the two Measure buttons**: a dot for every reading

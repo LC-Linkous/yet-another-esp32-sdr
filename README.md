@@ -28,7 +28,7 @@ See [Scope and limits](#scope-and-limits).
    named *USB JTAG/serial*.
 3. No board? **Try simulator** runs a simulated S3.
 
-The page's own [About page](web/about.html) (linked as *About & limits*)
+The page's own [About page](web/about.html) (linked as *About*)
 carries these steps, the limits and the links for people who never open this
 repository.
 
