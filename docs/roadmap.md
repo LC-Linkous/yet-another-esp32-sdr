@@ -13,17 +13,11 @@ entries are when the item was agreed, not when it will be done.
 4. ~~Track view: the followed device over time, click or arrow keys to step,
    and a trail on the I/Q scatter.~~ Done, with four lanes to start with
    (level, offset, I/Q error, gap).
-5. **Smaller main-page changes.**
-   - Windows can be minimised when not in use.
-   - A health readout in the top strip (the board health monitor), opening
-     the detail on click.
-   - One status line saying what the page is doing (waiting for a signal,
-     calibrating, paused).
-   - Band presets beside the frequency box, from the tuning surveys.
-   - The board's label in the header.
-   - The tune strip collapses to one line in the Trace workspace and while
-     following.
-   - Keys: space to pause, F to follow, / for the filter box, arrows to step.
+5. ~~Smaller main-page changes: minimise, board health in the top bar, a
+   status line, jump to band, the label in the header, the folding control
+   strip, keys.~~ Done. Left over: the control strip does not fold by itself
+   in the Trace workspace (only while following), and band presets do not
+   yet use the tuning surveys, because none has been run on a board.
 
 ## Waiting on bench results
 

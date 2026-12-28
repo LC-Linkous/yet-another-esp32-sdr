@@ -50,6 +50,8 @@ import { BANDS } from './plot/bands.js';
 import { createPanes } from './ui/panes.js';
 import { DeviceBook, deviceKey } from './ui/devices.js';
 import { Follower } from './ui/follow.js';
+import { initMinimise } from './ui/minimise.js';
+import { BAND_PRESETS, healthFindings } from './ui/hwcheck.js';
 import { Track, measure, thin, LANES } from './ui/track.js';
 import { TraceSet } from './ui/traces.js';
 import { initTracePanel, TRACE_STYLE } from './ui/tracepanel.js';
@@ -363,6 +365,7 @@ function applyLimits(info) {
   rate.dataset.single = rates.length < 2 ? '1' : '';
   savedSettings?.restore(['rate', 'bw']);   // the options just rebuilt may include what was remembered
   // Sending only captures with a signal needs XW_GATE (the espsdr-web receiver build); elsewhere the control stays on "every capture".
+  fillBands(); boardChipReset();
   const gate = $('#gate'), canGate = !!session.radio?.hasGate;
   gate.disabled = !canGate; if (!canGate) gate.value = 'all';
   gateCal.key = null; showGate(canGate || session.simulated || session.replay ? '' : 'This firmware sends every capture. The espsdr-web build of the receiver can wait for a signal.');
@@ -462,7 +465,7 @@ async function start(useSim, player = null) {
     if (info.build) log(`[firmware] build ${(info.build.revision || 'unknown').slice(0, 7)} · ${info.build.build_timestamp || info.build.build_date || 'undated'}${info.build.profile ? ' · ' + info.build.profile : ''}`);
     if (!useSim && info.protocol != null && info.protocol !== PROTOCOL_BASELINE) log(`⚠ [firmware] this board speaks protocol ${info.protocol}; the page is tested against ${PROTOCOL_BASELINE}. Captures may misbehave: see the Board tab and PROTOCOL.md.`);
     applyLimits(info);
-    setStatus(info.device, true);
+    setStatus(info.label ? `${info.device} “${info.label}”` : info.device, true);
     session.running = true; loop();
   } catch (e) {
     log('✖ ' + e.message); setStatus(e.message, false);
@@ -702,6 +705,97 @@ $('#calFromPeak').addEventListener('click', () => {
 });
 $('#gain').addEventListener('input', () => { $('#gainval').textContent = $('#gain').value; });
 $('#agc').addEventListener('change', () => { $('#gain').disabled = $('#agc').checked; });
+// ---- the control strip folds to one line ----
+let stripAuto = false;       // folded by a follow, not by hand: unfolds again when the follow ends
+const stripFolded = () => $('#stripBody').hidden;
+function stripLine() {
+  const s = settings(), dec = $('#decDecoder'), gateSel = $('#gate');
+  return [`${s.frequency} MHz`, `${s.rate / 1e6} MS/s`, s.gainMode === 'HARDWARE' ? 'hardware AGC' : `gain ${s.gain}`,
+    gateSel.value !== 'all' ? 'send: ' + gateSel.selectedOptions[0].textContent : null, dec.value !== 'off' ? dec.selectedOptions[0].textContent + ($('#decAuto').checked ? ', hopping' : '') : 'decoder off'].filter(Boolean).join(' · ');
+}
+function foldStrip(fold) {
+  $('#stripBody').hidden = fold; $('#stripSummary').hidden = !fold; $('#stripToggle').textContent = fold ? 'Show controls' : 'Hide controls'; $('#stripToggle').setAttribute('aria-expanded', String(!fold));
+  if (fold) $('#stripSummary').textContent = stripLine();
+  dispatchEvent(new Event('resize'));
+}
+$('#stripToggle').addEventListener('click', () => { stripAuto = false; foldStrip(!stripFolded()); remember('espsdr.stripFolded', stripFolded() ? '1' : '0'); });
+if (recall('espsdr.stripFolded') === '1') foldStrip(true);
+
+// ---- jump to a band: the presets, and the bands added under Check hardware on the Firmware page ----
+function fillBands() {
+  let mine = []; try { const v = JSON.parse(recall('espsdr.hwbands')); if (Array.isArray(v)) mine = v.filter(b => b && Number.isInteger(b.first) && Number.isInteger(b.last) && b.last > b.first); } catch { /* none */ }
+  const seen = new Set(), family = session.radio?.family, all = [...mine, ...BAND_PRESETS].filter(b => { const k = `${b.first}-${b.last}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  $('#bandJump').replaceChildren(new Option('Choose a band…', ''), ...all.map(b => {
+    const mid = Math.round((b.first + b.last) / 2), known = family ? receives(family, mid) : null;
+    const o = new Option(`${String(b.name || 'band').slice(0, 44)} · ${b.first} to ${b.last} MHz${known === false ? ' (outside this chip\'s measured range)' : ''}`, mid); return o;
+  }));
+}
+$('#bandJump').addEventListener('change', () => {
+  const mhz = Number($('#bandJump').value); $('#bandJump').value = ''; if (!mhz) return;
+  if ($('#decAuto').checked && $('#decDecoder').value !== 'off') { $('#decAuto').checked = false; $('#decAuto').dispatchEvent(new Event('change')); log('[tune] channel hopping stopped: a band was chosen by hand'); }
+  tuneTo(mhz);
+});
+fillBands();
+
+// ---- board health, in the top bar (XW_HEALTH? of the espsdr-web receiver build) ----
+// Read when asked. "Keep reading" asks every 30 s; it is off until ticked, because each reading uses the chip's temperature sensor.
+let healthTimer = null, healthBusy = false;
+function boardChipReset() {
+  const can = !!session.radio?.hasHealth; clearInterval(healthTimer); healthTimer = null;
+  $('#boardChip').hidden = !can; $('#boardChip').textContent = 'Board health'; $('#boardChip').className = 'small boardchip'; $('#boardHealth').hidden = true; $('#boardChip').setAttribute('aria-expanded', 'false');
+  $('#boardHealthPoll').checked = recall('espsdr.healthPoll') === '1';
+  if (can && $('#boardHealthPoll').checked) { readBoardHealth(); healthTimer = setInterval(readBoardHealth, 30000); }
+}
+async function readBoardHealth() {
+  const radio = session.radio; if (!radio?.hasHealth || healthBusy || !session.connected) return;
+  healthBusy = true;
+  try {
+    const h = await radio.boardHealth(), f = healthFindings(h), worst = f.some(x => x.level === 'fail') ? 'fail' : f.some(x => x.level === 'warn') ? 'warn' : 'ok';
+    $('#boardChip').textContent = `${typeof h.temp_c === 'number' ? h.temp_c.toFixed(0) + ' °C' : 'board'} · ${worst === 'ok' ? 'ok' : worst === 'warn' ? 'look' : 'problem'}`; $('#boardChip').className = 'small boardchip chip-' + worst;
+    $('#boardHealthList').replaceChildren(...f.map(x => { const li = document.createElement('li'); li.className = 'diag-' + x.level; const m = document.createElement('span'); m.className = 'mark'; m.textContent = { ok: '✔', warn: '!', fail: '✖', info: '·' }[x.level]; li.append(m, ' ' + x.text); return li; }));
+  } catch (e) { if (e.code !== 'INTERRUPTED') { $('#boardChip').textContent = 'health: no answer'; $('#boardChip').className = 'small boardchip chip-warn'; log('⚠ board health: ' + e.message); } }
+  healthBusy = false;
+}
+$('#boardChip').addEventListener('click', () => { const open = $('#boardHealth').hidden; $('#boardHealth').hidden = !open; $('#boardChip').setAttribute('aria-expanded', String(open)); if (open) readBoardHealth(); });
+$('#boardHealthRead').addEventListener('click', readBoardHealth);
+$('#boardHealthClose').addEventListener('click', () => { $('#boardHealth').hidden = true; $('#boardChip').setAttribute('aria-expanded', 'false'); });
+$('#boardHealthPoll').addEventListener('change', () => {
+  const on = $('#boardHealthPoll').checked; remember('espsdr.healthPoll', on ? '1' : '0'); clearInterval(healthTimer); healthTimer = on ? setInterval(readBoardHealth, 30000) : null; if (on) readBoardHealth();
+});
+
+// ---- one line that says what the page is doing ----
+function activityText() {
+  if (!session.connected || !session.radio) return '';
+  const s = settings(), parts = [];
+  if (session.paused) parts.push('Paused: the connection is open and nothing is being captured');
+  else if (held) parts.push('Holding one capture: the spectrum, time domain and I/Q are frozen on it, the rest is live');
+  else {
+    const mode = $('#gate').value, gating = !!session.radio.hasGate && mode !== 'all';
+    parts.push(session.replay ? 'Replaying a recording' : session.simulated ? 'Simulated board' : gating && s.gainMode !== 'HARDWARE' && gateCal.ceilings.length < GATE_CALIBRATION ? `Measuring the noise on ${s.frequency} MHz before waiting for a signal`
+      : gating ? `Waiting on the board for ${mode === 'rise' ? 'a signal that starts' : 'a signal'} on ${s.frequency} MHz` : `Capturing on ${s.frequency} MHz at ${s.rate / 1e6} MS/s`);
+  }
+  if ($('#decDecoder').value !== 'off') parts.push(`decoding ${$('#decDecoder').selectedOptions[0].textContent}${$('#decAuto').checked && !session.replay && !session.simulated ? ', hopping channels' : ''}`);
+  if (follower.active) parts.push(`following ${follower.key}`);
+  if ($('#pktFilter').value.trim()) parts.push('filter on');
+  return parts.join(' · ');
+}
+setInterval(() => { const t = activityText(); if ($('#activity').textContent !== t) $('#activity').textContent = t; if (stripFolded()) { const l = stripLine(); if ($('#stripSummary').textContent !== l) $('#stripSummary').textContent = l; } }, 500);
+
+// ---- keys ----
+// Only when nothing that takes typing or its own keys has the focus.
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+  const el = e.target, busy = el instanceof Element && el.closest('input, textarea, select, button, a, summary, [role="tab"], [contenteditable], canvas[tabindex], tr[tabindex]');
+  if (e.key === '/' && !(el instanceof Element && el.closest('input, textarea, [contenteditable]'))) { e.preventDefault(); setDockTab('packets'); $('#pktFilter').focus(); $('#pktFilter').select(); return; }
+  if (busy) return;
+  if (e.key === ' ' && session.connected) { e.preventDefault(); setPaused(!session.paused); }
+  else if (e.key === 'f' || e.key === 'F') { if (follower.active) stopFollow(); else { const p = selectionPacket(); if (p) startFollow(p); else log('[follow] nothing to follow yet: no packet is selected or decoded'); } }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && follower.active && track.size) { e.preventDefault(); const pt = track.step(packets.selected(), e.key === 'ArrowLeft' ? -1 : 1); if (pt) packets.select(pt.packet); }
+  else if (e.key === 'Escape' && packets.selected()) packets.select(null);
+});
+
+initMinimise(document, () => { dispatchEvent(new Event('resize')); redrawHeld(); drawTrack(); });
+
 // ---- Track: the followed device over time (ui/track.js) ----
 // What can be measured from a packet is measured when it arrives, while its capture is still in memory.
 function measurePacket(p) {
@@ -773,13 +867,15 @@ function noteFollow(p) {
 }
 function startFollow(p) {
   follower.start(p); packets.select(null); packets.rebuild(); drawFollow();
+  if (!stripFolded()) { foldStrip(true); stripAuto = true; }                // more room for the views while one device is watched
   track.clear(); for (const q of packets.where(x => follower.owns(x))) track.add(measurePacket(q));      // what is already known of it
   drawTrack(); refreshSelection();
   log(`[follow] ${follower.key}: the packet table and the Selection views show only this device. The live views are unchanged.`);
 }
 function stopFollow(silent) {
   if (!follower.active) return;
-  follower.stop(); track.clear(); drawTrack(); drawFollow(); packets.rebuild(); refreshSelection(); if (!silent) log('[follow] stopped: every device is shown again');
+  follower.stop(); track.clear(); drawTrack(); drawFollow(); packets.rebuild(); refreshSelection();
+  if (stripAuto) { foldStrip(false); stripAuto = false; } if (!silent) log('[follow] stopped: every device is shown again');
 }
 function followAction(p) {
   const mine = follower.active && follower.owns(p);

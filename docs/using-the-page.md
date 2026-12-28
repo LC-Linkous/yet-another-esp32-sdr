@@ -10,16 +10,17 @@ page, the page is older than the guide: reload it.
 ## Contents
 
 1. [Connecting](#connecting)
-2. [Tuning, gain and what gets sent](#tuning-gain-and-what-gets-sent)
-3. [The views](#the-views)
-4. [Packets and the dock](#packets-and-the-dock)
-5. [The packet filter](#the-packet-filter)
-6. [Following one device](#following-one-device)
-7. [Traces](#traces)
-8. [Recording and replay](#recording-and-replay)
-9. [Diagnostics and the self-test](#diagnostics-and-the-self-test)
-10. [The Firmware page](#the-firmware-page)
-11. [Keyboard](#keyboard)
+2. [The top of the page](#the-top-of-the-page)
+3. [Tuning, gain and what gets sent](#tuning-gain-and-what-gets-sent)
+4. [The views](#the-views)
+5. [Packets and the dock](#packets-and-the-dock)
+6. [The packet filter](#the-packet-filter)
+7. [Following one device](#following-one-device)
+8. [Traces](#traces)
+9. [Recording and replay](#recording-and-replay)
+10. [Diagnostics and the self-test](#diagnostics-and-the-self-test)
+11. [The Firmware page](#the-firmware-page)
+12. [Keyboard](#keyboard)
 
 ## Connecting
 
@@ -37,10 +38,33 @@ Which firmware a board runs decides what is available:
 | Send only captures with a signal | no | yes |
 | Board health and a stored name | no | yes |
 
+## The top of the page
+
+- **Source bar**: the ways in (board, simulator, recording), then the board's
+  name once connected, with its stored label if it has one.
+- **Board health** (espsdr-web build): press it for why the board last
+  restarted, its temperature, memory, and captures sent. The button then
+  shows the temperature and *ok*, *look* or *problem*. Tick *keep reading
+  every 30 s* to have it stay current; it is off until you tick it.
+- **The line under the bar** says what the page is doing right now:
+  capturing, waiting on the board for a signal, measuring the noise, paused,
+  holding one capture, which decoder is running, whether a device is
+  followed and whether a filter is on.
+- **Hide controls** folds the tuning strip down to one line that still
+  shows the frequency, rate, gain, send mode and decoder. It folds by itself
+  while a device is followed and unfolds when the follow ends.
+- **Minimise** on a panel (spectrum, dock, console) folds it down to its
+  title; the small **–** on a window folds that window. Everything keeps
+  running while folded, and what is folded is remembered.
+
 ## Tuning, gain and what gets sent
 
 - **Frequency, span, filter**: the firmware accepts 100 to 6000 MHz; each
   chip receives over part of that (the *Board* tab says which).
+- **Jump to band**: tunes to the middle of a band and stops channel
+  hopping. The list holds the presets and any bands you added under *Check
+  hardware* on the Firmware page; a band outside the chip's measured range
+  says so.
 - **Hardware AGC / manual gain**: AGC follows the signal. Manual gain holds
   still, which is what level comparisons need.
 - **Send** (espsdr-web build): *every capture*, *only captures with a
@@ -230,6 +254,16 @@ and is safe to share.
 
 ## Keyboard
 
+These work when no box, button or table row has the focus:
+
+| Key | Does |
+|---|---|
+| `/` | jump to the packet filter |
+| Space | pause or resume captures |
+| `F` | follow the selected (or newest) packet's device; again to stop |
+| ← → | while following: the packet before or after, as in the Track view |
+| Esc | back to the newest packet; also closes the cell menu |
+
 Firmware page tabs: arrow keys, Home, End. Packet table: Tab to a row, Enter
-to open it. Esc closes the cell menu, which is opened with a right-click
-(there is no key for it yet). More keys are on the roadmap.
+to open it. The cell menu is opened with a right-click (there is no key for
+it yet).

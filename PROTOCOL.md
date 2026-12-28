@@ -63,9 +63,11 @@ page turns it back on when a capture arrives without it.
 `XW_HEALTH {"v":1,"reset":"power-on","reset_code":1,"uptime_ms":…,"temp_c":41.5,"heap_free":…,"heap_min":…,"captures_sent":…,"send_failures":…,"label":"…"}`:
 why the chip last restarted (in words, and as ESP-IDF's number), time since
 power-up, the chip's own temperature (`null` where there is no sensor), free
-memory now and at its lowest, and captures sent whole or not. The page asks
-it only from *Check hardware* and *Check a board*, never while connecting,
-because it is the one command that reads the temperature sensor.
+memory now and at its lowest, and captures sent whole or not. It is the one
+command that reads the temperature sensor, so the page never asks it by
+itself: only from *Check hardware*, *Check a board*, and the main tool's
+*Board health* button, which asks once when pressed and every 30 s only
+after "keep reading" has been ticked.
 `XW_LABEL?` answers `XW_LABEL <label>` or `XW_LABEL -`; `XW_LABEL <label>`
 stores 1 to 24 of `A-Z a-z 0-9 . _ -` (first a letter or digit) in the
 board's flash and `XW_LABEL -` removes it. The page reads the label when it

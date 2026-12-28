@@ -765,3 +765,26 @@ tr.hwhit td:first-child { font-weight: 600; }
 #trackView { display: block; width: 100%; height: 260px; cursor: crosshair; }
 .pane #trackView { height: calc(var(--pane-h) - 62px); }
 #trackView:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* minimise: panels and windows fold down to their headers */
+.panel.minimised > :not(.panelhead) { display: none !important; }
+.panel.minimised { padding-bottom: 10px; }
+.panel.minimised > .panelhead { margin-bottom: 0; }
+.panelhead .minbtn { margin-left: auto; }
+.panelhead .paneltools + .minbtn { margin-left: 0; }
+.pane-head .panemin { margin-left: auto; }
+.pane.minimised { align-self: start; border: 1px dashed var(--line); border-radius: 8px; padding: 6px 8px; }
+.pane.minimised .pane-head { margin-bottom: 0; align-items: center; }
+.pane.minimised .paneview { display: none; }
+.pane.minimised .panenote { margin: 0; }
+/* the control strip, folded to one line */
+.striphead { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.striphead:has(+ #stripBody[hidden]) { margin-bottom: 0; }
+.stripsummary { font: 13px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* what the page is doing, and the board's health */
+.activity { font: 12.5px var(--mono); color: var(--muted); padding: 6px 0 0; min-height: 1.2em; }
+.activity:empty { display: none; }
+.boardchip { font-family: var(--mono); }
+.boardchip.chip-ok { border-color: #2e9e5b; } .boardchip.chip-warn { border-color: #d39a1c; } .boardchip.chip-fail { border-color: #d9534f; }
+.boardhealth { border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px 14px; margin: 8px 0 0; background: var(--panel); }
+.boardhealth .diagfindings { margin: 0 0 8px; }

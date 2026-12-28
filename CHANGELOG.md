@@ -2,6 +2,27 @@
 
 ## [Unreleased] — task-first layout
 
+### Main page: less to scroll, more said
+
+- **Minimise**: the spectrum, dock and console panels fold down to their
+  titles, and each window has a small – that folds it. Folded parts keep
+  running and are remembered.
+- **Hide controls** folds the tuning strip to one line that still shows the
+  settings; it folds by itself while a device is followed.
+- **Board health** button in the top bar (espsdr-web receiver build): press
+  for restart cause, temperature, memory and captures sent; it then shows
+  the temperature and a verdict. Reading every 30 s is a tick box, off until
+  ticked, because each reading uses the chip's temperature sensor.
+- **A status line** under the top bar says what the page is doing:
+  capturing, waiting on the board for a signal, measuring the noise, paused,
+  holding, decoding, following, filtering.
+- **Jump to band** beside the channel list: the presets and the bands added
+  under Check hardware.
+- The board's stored **label** shows beside its name once connected.
+- **Keys**: `/` to the filter, Space to pause, F to follow, ← → to step
+  through a followed device's packets, Esc back to the newest. They are
+  ignored while a box, button or row has the focus.
+
 ### Track view: the followed device over time
 
 - A new view, *Track*, for any window. One point per packet from the

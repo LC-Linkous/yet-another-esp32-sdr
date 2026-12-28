@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.27.0">
+<link rel="stylesheet" href="css/style.css?v=1.28.0">
 </head>
 <body>
 <div class="wrap">
@@ -38,6 +38,7 @@
   <input type="file" id="replayFile" accept=".sigmf,.sigmf-meta,.sigmf-data" multiple hidden>
   <button id="disconnect" hidden>Disconnect</button>
   <span id="status">Not connected</span>
+  <button id="boardChip" class="small boardchip" hidden aria-expanded="false" aria-controls="boardHealth" title="The board's own state: why it last restarted, its temperature, memory, and captures sent. Needs the espsdr-web build of the receiver firmware.">Board health</button>
   <span id="recStatus" class="recstatus">Connect or start the simulator, then record.</span>
   <span class="recgroup">
     <button id="recStart" class="small" disabled>● Record</button>
@@ -45,6 +46,16 @@
     <button id="recDownload" class="small" disabled>Download .sigmf</button>
   </span>
 </div>
+
+<div class="boardhealth" id="boardHealth" hidden>
+  <ul id="boardHealthList" class="diagfindings"></ul>
+  <div class="logrow">
+    <button id="boardHealthRead" class="small">Read again</button>
+    <label class="inline" title="Asks the board every 30 seconds while it is connected. Each reading takes a moment between captures and reads the chip's temperature sensor."><input type="checkbox" id="boardHealthPoll"> keep reading every 30 s</label>
+    <button id="boardHealthClose" class="small">Close</button>
+  </div>
+</div>
+<div class="activity" id="activity" role="status" aria-live="off"></div>
 
 <div class="note" id="nowebserial" hidden>
   This browser can’t open USB serial ports. Use <strong>Chrome</strong> or <strong>Edge</strong> on a laptop or desktop
@@ -61,7 +72,12 @@
   <button class="preset" data-preset="wifi5" aria-pressed="false" disabled title="Needs a board that receives 5 GHz (the ESP32-C5). Connect one to use this.">Decode 5 GHz Wi‑Fi</button>
 </div>
 
-<div class="panel strip needs-source">
+<div class="panel strip needs-source" id="tuneStrip">
+  <div class="striphead">
+    <button id="stripToggle" class="small" aria-expanded="true" aria-controls="stripBody" title="Fold the controls down to one line, to leave more room for the views. They fold by themselves while a device is followed.">Hide controls</button>
+    <span id="stripSummary" class="stripsummary" hidden></span>
+  </div>
+  <div id="stripBody">
       <div class="tunenote" id="tuneAuto" hidden>
         <strong>The decoder is tuning for you</strong>
         <span id="tuneAutoText"></span>
@@ -83,6 +99,10 @@
         <div>
           <label for="chanJump">Jump to channel</label>
           <select id="chanJump"><option value="">Choose a channel…</option></select>
+        </div>
+        <div>
+          <label for="bandJump" title="Tunes to the middle of a band. The list holds the presets and the bands you added under Check hardware on the Firmware page.">Jump to band</label>
+          <select id="bandJump"><option value="">Choose a band…</option></select>
         </div>
   <div>
     <label for="rate" title="The sample rate is the span: a slower rate zooms in and makes each FFT bin narrower">Span (sample rate)</label>
@@ -140,6 +160,7 @@
       </div>
     </div>
   </div>
+</div>
 </div>
 
 <div class="panel specpanel">
@@ -497,6 +518,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.27.0"></script>
+<script type="module" src="js/app.js?v=1.28.0"></script>
 </body>
 </html>
