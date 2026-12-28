@@ -55,6 +55,8 @@ import { BAND_PRESETS, healthFindings } from './ui/hwcheck.js';
 import { Track, measure, thin, LANES } from './ui/track.js';
 import { Watcher } from './ui/anomaly.js';
 import { EventLog } from './ui/eventlog.js';
+import { explain, othersAround } from './ui/hints.js';
+import { Census } from './ui/census.js';
 import { FIELDS as PACKET_FIELDS } from './ui/pktfilter.js';
 import { TraceSet } from './ui/traces.js';
 import { initTracePanel, TRACE_STYLE } from './ui/tracepanel.js';
@@ -130,6 +132,7 @@ const follower = new Follower();     // one device singled out; its controls are
 const track = new Track();           // the followed device's packets over time (the Track view)
 let trackLayout = null, trackQueued = false;
 const watcher = new Watcher();       // flags for interest on the followed device (ui/anomaly.js)
+const census = new Census();         // who is in range, who arrived, who left (ui/census.js)
 let eventLog = null, logging = false;   // the log of what was followed and flagged (ui/eventlog.js)
 const logEvent = (kind, data) => { if (logging && eventLog) { eventLog.add(kind, data); showLog(); } };
 const agoText = s => s < 1.5 ? 'just now' : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`;
@@ -142,7 +145,7 @@ const packets = initPackets({
     has: seq => bursts.has(seq), keep: seq => bursts.keep(seq), hold: (seq, p) => holdBurst(seq, p), release: () => releaseBurst(),
     save: (seq, p) => saveBurst(seq, p), clear: () => bursts.clear(), held: () => held?.seq ?? null,
   },
-  onPacket: (p, passes) => { tracePanel.onPacket(p); if (follower.active && follower.owns(p)) trackPacket(p); if (passes && !held && !packets.selected()) refreshSelection(); },
+  onPacket: (p, passes) => { censusEvents(census.note(p)); tracePanel.onPacket(p); if (follower.active && follower.owns(p)) trackPacket(p); if (passes && !held && !packets.selected()) refreshSelection(); },
   follow: { note: p => noteFollow(p), owns: p => follower.owns(p), active: () => follower.active },
   onSelect: p => { selectedFrame = p ? bursts.get(p.burst) : null; if (!held) refreshSelection(); drawTrack(); },
   traceOf: p => tracePanel.letterOf(p),
@@ -458,7 +461,7 @@ async function loop() {
 }
 
 async function start(useSim, player = null) {
-  stopFollow(true); releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
+  stopFollow(true); census.clear(); releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
   if (session.radio) await stop(true);
   session.simulated = useSim;
   session.replay = !!player;
@@ -653,13 +656,51 @@ $('#wsTrace').addEventListener('click', () => setWorkspace('trace'));
 
 // ---- the packet dock: Packets and Devices tabs, collapsible ----
 function setDockTab(tab) {
-  const dev = tab === 'devices';
-  $('#dockTabDevices').setAttribute('aria-selected', String(dev)); $('#dockTabDevices').tabIndex = dev ? 0 : -1;
-  $('#dockTabPackets').setAttribute('aria-selected', String(!dev)); $('#dockTabPackets').tabIndex = dev ? -1 : 0;
-  $('#dockDevices').hidden = !dev; $('#dockPackets').hidden = dev;
-  remember('espsdr-web.docktab', dev ? 'devices' : 'packets');
-  tracePanel.renderDevices();
+  if (!['packets', 'devices', 'census'].includes(tab)) tab = 'packets';
+  for (const [name, tabId, paneId] of [['packets', '#dockTabPackets', '#dockPackets'], ['devices', '#dockTabDevices', '#dockDevices'], ['census', '#dockTabCensus', '#dockCensus']]) {
+    $(tabId).setAttribute('aria-selected', String(name === tab)); $(tabId).tabIndex = name === tab ? 0 : -1; $(paneId).hidden = name !== tab;
+  }
+  remember('espsdr-web.docktab', tab);
+  tracePanel.renderDevices(); drawCensus();
 }
+$('#dockTabCensus').addEventListener('click', () => setDockTab('census'));
+
+// ---- census (ui/census.js): who is in range, who arrived, who left ----
+census.join = recall('espsdr.censusJoin') === '1'; $('#censusJoin').checked = census.join;
+{ const w = recall('espsdr.censusWindow'); if ([...$('#censusWindow').options].some(o => o.value === w)) $('#censusWindow').value = w; census.windowS = Number($('#censusWindow').value); }
+const clock = t => new Date(t * 1000).toLocaleTimeString();
+function censusEvents(events) {
+  for (const e of events) logEvent('census', { event: e.kind, device: e.key, from: e.from, to: e.to, why: e.why, after_s: e.after_s, stayed_s: e.stayed_s });
+  if (events.length) drawCensus();
+}
+let censusDrawn = 0;
+function drawCensus(force = false) {
+  if ($('#dockCensus').hidden || (!force && performance.now() - censusDrawn < 900)) return; censusDrawn = performance.now();
+  const s = census.summary(), now = Date.now() / 1000;
+  $('#censusLine').textContent = !s.addresses ? 'Nothing heard yet. Turn a decoder on.'
+    : `${s.here} here now · ${census.join ? `${s.devices} device${s.devices === 1 ? '' : 's'} after joining, ${s.addresses} address${s.addresses === 1 ? '' : 'es'} in all (${s.joins} joined${s.waiting ? `, ${s.waiting} waiting to be judged` : ''})` : `${s.addresses} address${s.addresses === 1 ? '' : 'es'} heard, each counted as a device`} · ${s.arrived} arrived, ${s.left} left`;
+  $('#censusBody').replaceChildren(...census.list().slice(0, 150).map(t => {
+    const tr = document.createElement('tr'), cell = (...kids) => { const td = document.createElement('td'); td.append(...kids); tr.appendChild(td); return td; };
+    if (!t.here) tr.className = 'gone';
+    cell('#' + t.id);
+    const addrs = document.createElement('div'); addrs.className = 'censusaddrs';
+    t.keys.forEach((k, i) => { const row = document.createElement('div'); row.append(k); if (i > 0) { const u = document.createElement('button'); u.type = 'button'; u.className = 'small'; u.textContent = 'Unjoin'; u.title = 'These are not the same device: count this address as its own, and do not join it to this one again'; u.addEventListener('click', () => { const e = census.unjoin(k); if (e) { log(`[census] ${k} unjoined from device #${t.id}: counted as its own device, and not joined to it again`); censusEvents([e]); drawCensus(true); } }); row.append(' ', u); } addrs.append(row); });
+    cell(addrs); cell(t.name || '—'); cell(t.type || '—'); cell(t.here ? 'yes' : 'gone'); cell(clock(t.first)); cell(agoText(now - t.last)); cell(String(t.count)); cell(String(t.visits));
+    return tr;
+  }));
+  $('#censusEvents').replaceChildren(...census.events.slice(-60).reverse().map(e => {
+    const li = document.createElement('li'); li.className = 'census-' + e.kind;
+    li.textContent = `${clock(e.t)}  ` + (e.kind === 'arrived' ? `#${e.id} ${e.key} arrived` : e.kind === 'returned' ? `#${e.id} ${e.key} is back` : e.kind === 'left' ? `#${e.id} ${e.key} left: not heard for ${e.after_s} s` : e.kind === 'joined' ? `#${e.id} changed address, ${e.from} to ${e.to}: ${e.why}` : `${e.key} unjoined: now #${e.id}`);
+    return li;
+  }));
+}
+$('#censusJoin').addEventListener('change', () => { census.join = $('#censusJoin').checked; remember('espsdr.censusJoin', census.join ? '1' : '0'); log(`[census] joining changed addresses: ${census.join ? 'on, from now on' : 'off'}`); drawCensus(true); });
+$('#censusWindow').addEventListener('change', () => { census.windowS = Number($('#censusWindow').value); remember('espsdr.censusWindow', $('#censusWindow').value); drawCensus(true); });
+$('#censusClear').addEventListener('click', () => { census.clear(); census.refused.clear(); drawCensus(true); log('[census] started again'); });
+// Nobody leaves while the page is not listening: paused or disconnected, the count stands still, and after a pause every device
+// gets a full window to be heard again before it can be counted as gone.
+let censusGrace = 0;
+setInterval(() => { const now = Date.now() / 1000; if (session.connected && !session.paused && now >= censusGrace) censusEvents(census.tick(now)); drawCensus(); }, 1000);
 $('#dockTabPackets').addEventListener('click', () => setDockTab('packets'));
 $('#dockTabDevices').addEventListener('click', () => setDockTab('devices'));
 function setDockOpen(open) {
@@ -668,7 +709,7 @@ function setDockOpen(open) {
   remember('espsdr-web.dock', open ? 'open' : 'closed');
 }
 $('#dockCollapse').addEventListener('click', () => setDockOpen($('#dockBody').hidden));
-setDockTab(recall('espsdr-web.docktab') === 'devices' ? 'devices' : 'packets');
+setDockTab(recall('espsdr-web.docktab') || 'packets');
 setDockOpen(recall('espsdr-web.dock') !== 'closed');
 setWorkspace(recall('espsdr-web.workspace') === 'trace' ? 'trace' : 'windows');
 $('#rate').addEventListener('change', () => { spectrum.reset(); packets.refreshHint(); log(`span → ${Number($('#rate').value) / 1e6} MHz`); });
@@ -815,6 +856,30 @@ function measurePacket(p) {
 }
 function trackPacket(p) { watch(track.add(measurePacket(p)), false); drawTrack(); }
 
+// ---- possible causes (ui/hints.js): what else was going on when a flag was raised ----
+// The receiver's own settings are the first suspect, so the last change made by hand is remembered.
+let lastSetting = null;
+for (const [id, what] of [['#freq', 'frequency'], ['#rate', 'sample rate'], ['#bw', 'filter'], ['#gain', 'gain'], ['#agc', 'gain mode'], ['#gate', 'Send mode']]) $(id).addEventListener('change', () => { lastSetting = { t: Date.now() / 1000, what }; });
+function causeOf(f) {
+  if (!follower.active) return null;
+  const now = Date.now() / 1000, i = f.point ? track.indexOf(f.point.packet) : -1, n = f.n || 5;
+  const began = f.kind === 'quiet' ? (track.points.at(-1)?.t ?? now) : i >= 0 ? track.points[Math.max(0, i - n + 1)].t : f.t, span = Math.min(30, Math.max(5, now - began));
+  const lv = (a, b) => { const v = track.points.slice(Math.max(0, a), Math.max(0, b)).map(p => p.level).filter(x => x != null).sort((x, y) => x - y); return v.length ? v[v.length >> 1] : null; };
+  const before = i >= 0 ? lv(i - n + 1 - 15, i - n + 1) : null, after = i >= 0 ? lv(i - n + 1, i + 1) : null;
+  // a silence is judged by its most recent part: packets still in the decoder's queue arrive for a moment after the last one that counted
+  let others = othersAround(book.list(), follower.target.keys, began, span), recentS = null;
+  if (f.kind === 'quiet') { recentS = Math.max(3, Math.min(10, (now - began) / 2)); const late = othersAround(book.list(), follower.target.keys, now - recentS, recentS); others = { ...others, after: late.before }; }
+  return explain(f, { others, paused: session.paused, recentS, settingsAgoS: lastSetting ? began - lastSetting.t >= -1 ? Math.max(0, began - lastSetting.t) : null : null, settingsWhat: lastSetting?.what,
+    levelDelta: before != null && after != null ? after - before : null, newAddress: follower.target.pending.size > 0 });
+}
+/** A first answer at once, and a better one a little later, when there is something on the far side of the change to compare with. */
+function hint(f) {
+  const set = late => { const h = causeOf(f); if (!h || h.cause === f.cause) return; f.cause = h.cause; drawFlags(); if (late || f.kind === 'quiet' || !/^Not enough/.test(h.cause)) { log('[flag] possible cause: ' + h.cause); logEvent('cause', { device: follower.key, lane: f.lane, flag: f.kind, cause: h.cause, evidence: h.evidence }); } };
+  set(false);
+  // only a change has a far side worth waiting for; a silence is explained by the moment it was noticed
+  if (f.kind === 'step' || f.kind === 'away') setTimeout(() => { if (follower.active && watcher.flags.includes(f)) set(true); }, 15000);
+}
+
 // ---- the log (ui/eventlog.js): what was followed and flagged, one line per event ----
 const logFlag = f => logEvent('flag', { device: follower.key, lane: f.lane, flag: f.kind, from: f.from, to: f.to, delta: f.delta, spreads: f.spreads, baseline: f.baseline, packets: f.n, text: f.text });
 function showLog() {
@@ -852,7 +917,7 @@ const anomOn = () => $('#anomSens').value !== 'off';
 function watch(pt, learn) {
   if (!anomOn()) return;
   const raised = watcher.add({ t: pt.t, level: pt.level, offsetKHz: pt.offsetKHz, errDb: pt.errDb, gapS: pt.gapS, seq: PACKET_FIELDS.seq.get(pt.packet) }, learn);
-  for (const f of raised) { f.point = pt; if (!learn) { log('[flag] ' + f.text); logFlag(f); } }
+  for (const f of raised) { f.point = pt; if (!learn) { log('[flag] ' + f.text); logFlag(f); hint(f); } }
   if (raised.length && !learn) drawFlags();
 }
 /** Start the watcher afresh on whatever the track holds: nothing in it is flagged, it is what "normal" starts from. */
@@ -863,7 +928,8 @@ function drawFlags() {
   $('#anomList').replaceChildren(...flags.slice(-40).reverse().map(f => {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'linklike';
     b.textContent = `${new Date(f.t * 1000).toLocaleTimeString()}  ${f.text}`; b.disabled = !f.point; b.addEventListener('click', () => trackSelect(f.point));
-    li.append(b); return li;
+    li.append(b); if (f.cause) { const c = document.createElement('div'); c.className = 'anomcause'; c.textContent = 'Possible cause: ' + f.cause; li.append(c); }
+    return li;
   }));
   drawTrack();
 }
@@ -984,7 +1050,7 @@ $('#followViews').addEventListener('click', () => {
   for (const [id, v] of [['#iqMode', 'packet'], ['#tdSource', 'selected']]) if ($(id).value !== v && !($(id).value === 'ofdm' && id === '#iqMode')) { $(id).value = v; $(id).dispatchEvent(new Event('change')); }
   log('[follow] the I/Q scatter and the time domain now show this device\'s packets (Selection). Set them back to Live in each view.');
 });
-setInterval(() => { if (follower.active) { drawFollow(); drawTrack(); if (anomOn()) { const f = watcher.tick(Date.now() / 1000); if (f) { f.point = track.points.at(-1) || null; log('[flag] ' + f.text); logFlag(f); drawFlags(); } } } }, 1000);
+setInterval(() => { if (follower.active) { drawFollow(); drawTrack(); if (anomOn()) { const f = watcher.tick(Date.now() / 1000); if (f) { f.point = track.points.at(-1) || null; log('[flag] ' + f.text); logFlag(f); hint(f); drawFlags(); } } } }, 1000);
 
 $('#gate').addEventListener('change', () => { gateCal.key = null; gateTally = new GateTally(); showGate($('#gate').value === 'all' ? '' : 'Waiting for a signal…'); });
 $('#hold').addEventListener('change', () => { spectrum.resetHold(); $('#holdreset').disabled = $('#hold').value === 'live'; });
@@ -1024,6 +1090,7 @@ function describeSession() {
 function setPaused(paused, quiet = false) {
   if (session.paused === paused) return;
   session.paused = paused;
+  if (!paused) censusGrace = Date.now() / 1000 + census.windowS;
   $('#capPause').textContent = paused ? 'Resume captures' : 'Pause captures';
   $('#capPause').setAttribute('aria-pressed', String(paused));
   if (!quiet) log(paused ? '[link] captures paused: the connection stays open and the link is quiet' : '[link] captures resumed');

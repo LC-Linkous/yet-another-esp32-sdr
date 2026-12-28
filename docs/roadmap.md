@@ -34,13 +34,12 @@ entries are when the item was agreed, not when it will be done.
      with export and import.~~ Done.
   3. ~~A log that can be switched on, into a file or memory, with addresses
      as stand-ins unless real ones are asked for.~~ Done.
-  4. Possible causes: this device only or every device at once, drift with
-     warming, a changed interval, a restart, a changed address. Labelled as
-     possible, with the evidence.
-  5. A census: who is in range, who arrived, who left, as a range ("at least
-     N devices, at most M addresses"). Joining changed addresses is a
-     switch, off by default as in Follow, and any join can be undone by hand
-     for the session when two devices are known not to be the same.
+  4. ~~Possible causes, by comparison with the other devices heard at the
+     same moment.~~ Done. The board's temperature is not yet used for the
+     offset hint.
+  5. ~~A census, with joining as a switch and Unjoin by hand.~~ Done. Not yet
+     seen joining a real device; a chart of how many are here over time
+     would be a natural addition.
   6. Watching a frequency or band, to narrow where to capture.
 - Colouring rules: tint rows by a filter without hiding the others.
 - Drag a time span on the waterfall and see only that slice in the other

@@ -2,6 +2,39 @@
 
 ## [Unreleased] — task-first layout
 
+### Census: who is in range, who arrived, who left
+
+- A third dock tab, *Census*: how many devices are here now, how many
+  addresses were heard, arrivals and departures, and a row per device with
+  its addresses, first and last heard, packets and visits.
+- **Join changed addresses** (off by default): the strict rule from Follow,
+  applied to everything heard, so a device that changes its address is one
+  device and not an arrival and a departure. **Unjoin** beside a joined
+  address undoes it for the session.
+- **Gone after** (30 s to 15 min) sets when a quiet device counts as gone.
+  Nobody leaves while the page is paused or disconnected.
+- The tab states what the counts cannot tell: addresses overcount, joining
+  still overcounts devices that change their data too, and identical devices
+  count as one.
+- Arrivals, departures, joins and unjoins go into the log when one is being
+  saved.
+
+### Possible causes for a flag
+
+- Under each flag the page now offers the likeliest reason, with what it
+  rests on: the receiver's own settings if you changed one just before; the
+  receiver's side if the other devices changed the same way at the same
+  moment; this device only if they did not; and matching rules for I/Q
+  error, offset, gaps, silences and restarts. The guide has the table.
+- A change gets a first answer at once and a second after fifteen seconds,
+  when there is something on the far side to compare with. A silence is
+  explained by the moment it was noticed.
+- It says when it cannot tell. It only knows the causes in its table.
+- Found while trying it: a silence made by pausing the page was first
+  blamed on the device, because packets still in the decoder's queue looked
+  like other devices carrying on. A silence is now judged by its most recent
+  part, and a paused page is named as the cause.
+
 ### A log of what was followed and flagged
 
 - *Save a log* under the track: one line per event (follow started and

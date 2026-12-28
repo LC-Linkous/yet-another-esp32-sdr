@@ -16,11 +16,12 @@ page, the page is older than the guide: reload it.
 5. [Packets and the dock](#packets-and-the-dock)
 6. [The packet filter](#the-packet-filter)
 7. [Following one device](#following-one-device)
-8. [Traces](#traces)
-9. [Recording and replay](#recording-and-replay)
-10. [Diagnostics and the self-test](#diagnostics-and-the-self-test)
-11. [The Firmware page](#the-firmware-page)
-12. [Keyboard](#keyboard)
+8. [The census](#the-census)
+9. [Traces](#traces)
+10. [Recording and replay](#recording-and-replay)
+11. [Diagnostics and the self-test](#diagnostics-and-the-self-test)
+12. [The Firmware page](#the-firmware-page)
+13. [Keyboard](#keyboard)
 
 ## Connecting
 
@@ -86,7 +87,7 @@ markers with a table, hold and averaging, and band overlays.
 
 Pick a decoder (BLE advertising, 802.15.4, Wi-Fi) or a *Decode…* preset. The
 dock under the views lists what was decoded: *Packets* one row each,
-*Devices* one row per sender.
+*Devices* one row per sender, *Census* who is in range and who came and went.
 
 - Click a row to open it: every field, the bytes, and buttons to show that
   packet's capture in the views or save its I/Q.
@@ -269,8 +270,35 @@ All the false flags were of the "heard more or less often" kind: a receiver
 that misses most packets sees erratic gaps. With gated capture they should
 be rarer.
 
-It does not say why something changed, and it runs on the page, not on the
-board. It works the same on a recording as on a live board.
+It runs on the page, not on the board, and works the same on a recording as
+on a live board.
+
+**Possible cause.** Under a flag the page offers the likeliest reason, when
+it has one. It is a suggestion with its evidence, it only knows the causes
+below, and it can be wrong. Its main tool is comparison with every other
+device heard at the same moment.
+
+| What was seen | Possible cause offered |
+|---|---|
+| you changed the frequency, rate, filter, gain or Send mode within 8 s before | the receiver's settings, not the device |
+| level changed, and at least two other devices changed the same way | the receiver's side: antenna, cable, gain, something near the board |
+| level changed, and the other devices stayed where they were | this device only: it moved, or something is in the way |
+| level changed, too few other devices to compare | says that it cannot tell |
+| I/Q error worse and the level fell | a weaker signal |
+| I/Q error worse and the level did not change | interference, or the device's own signal |
+| offset away from a frozen baseline | an oscillator warming or cooling, in the device or the board |
+| offset jumped | the device restarted or retuned |
+| heard less often, and so was everything else | the receiver is catching less |
+| heard less often, others as before | the device changed how often it sends |
+| quiet while the page is paused | the pause |
+| quiet, nothing else heard either | the receiver stopped |
+| quiet, others still heard | out of range, off, or on another channel |
+| quiet, and a new address with the same advertising data appeared | it may have changed its address |
+| a Signal source's packet number went back | the board lost power or was reset |
+
+For a change, a first answer is given at once and a second fifteen seconds
+later, when there are packets on the far side of the change to compare
+with. Both go in the log (as `cause` lines when a log is being saved).
 
 ### The log
 
@@ -296,6 +324,44 @@ a changed address, each flag with its numbers, baselines frozen and chosen).
 
 The page's serial console log (*Download log* in the Console panel) is a
 different thing: it is the conversation with the board.
+
+## The census
+
+The dock's third tab, *Census*, counts everything heard, not one device: who
+is in range, who arrived, who left.
+
+- The line at the top gives how many are **here now**, how many
+  **addresses** were heard in all, and how many arrived and left.
+- The table has one row per device: its addresses, name, kind, whether it is
+  here, when it was first and last heard, its packets, and how many separate
+  visits it has made.
+- *Arrivals and departures* lists them, newest first.
+- **Gone after** sets how long without a packet before a device counts as
+  gone. Too short, and devices seem to leave and come back, because a burst
+  receiver misses most packets. Gated capture should allow a shorter time.
+- While the page is paused or disconnected nobody leaves, and after a pause
+  every device gets a full "gone after" time to be heard again.
+
+A count by radio is not exact, and the tab says so:
+
+- *Addresses* is too many. A device that changes its address is counted
+  again each time.
+- **Join changed addresses** (off by default, as in Follow) joins an address
+  to an earlier device when the advertising data is identical, the earlier
+  address has fallen silent and stays silent, the new one was never heard
+  before and is about as strong, and there is exactly one earlier device and
+  one new address it could be. The line then reads "N devices after joining,
+  M addresses in all". A changed address is not an arrival or a departure.
+- Even joined, the count is still too many for devices that change their
+  advertising data along with their address (many phones), and too few where
+  several identical devices are about.
+- **Unjoin**, beside any joined address, undoes a join when you know two
+  devices are not the same. That address becomes its own device and is not
+  joined to that one again until *Start again* or the page is reloaded.
+
+With *Save a log* on, every arrival, departure, return, join and unjoin is a
+line in the log, with stand-ins for addresses unless real ones were asked
+for.
 
 ## Traces
 

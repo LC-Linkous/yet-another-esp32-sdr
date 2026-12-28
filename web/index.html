@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.30.0">
+<link rel="stylesheet" href="css/style.css?v=1.32.0">
 </head>
 <body>
 <div class="wrap">
@@ -340,6 +340,7 @@
     <div class="docktabs" role="tablist" aria-label="Dock view">
       <button class="small" role="tab" id="dockTabPackets" aria-selected="true" aria-controls="dockPackets">Packets</button>
       <button class="small" role="tab" id="dockTabDevices" aria-selected="false" aria-controls="dockDevices" tabindex="-1">Devices</button>
+      <button class="small" role="tab" id="dockTabCensus" aria-selected="false" aria-controls="dockCensus" tabindex="-1">Census</button>
     </div>
     <span class="paneltools">
       <button id="pktPause" class="small">Pause table</button>
@@ -388,6 +389,23 @@
           <tbody id="devBody"></tbody>
         </table>
       </div>
+    </div>
+    <div id="dockCensus" role="tabpanel" aria-labelledby="dockTabCensus" hidden>
+      <div class="censushead">
+        <strong id="censusLine" role="status">Nothing heard yet.</strong>
+        <label class="inline" title="Many devices change their address every few minutes. Ticked, an address is joined to an earlier device when its advertising data is identical, the earlier address has fallen silent and stays silent, and the new one was never heard before: the same strict rule as Follow. It can be wrong; a join can be undone with Unjoin. Unticked, every address is counted as a device."><input type="checkbox" id="censusJoin"> join changed addresses</label>
+        <label class="inline" title="How long without a packet before a device counts as gone. A burst receiver misses most packets, so too short a time makes devices seem to leave and return.">gone after <select id="censusWindow"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="300">5 min</option><option value="900">15 min</option></select></label>
+        <button id="censusClear" class="small" title="Forget everything counted so far, and every Unjoin">Start again</button>
+      </div>
+      <p class="hint">A count by radio is not exact. <em>Addresses</em> is too many, because a device that changes its address is counted each time. <em>Devices</em> (with joining on) is closer, but still counts a device again if it changes its advertising data along with its address, and counts identical devices as one. <em>Here</em> means heard within the time chosen.</p>
+      <div class="pktwrap">
+        <table class="pkttable censustable">
+          <thead><tr><th>device</th><th>addresses</th><th>name</th><th>kind</th><th>here</th><th>first heard</th><th>last heard</th><th>packets</th><th>visits</th></tr></thead>
+          <tbody id="censusBody"></tbody>
+        </table>
+      </div>
+      <h3 class="subhead">Arrivals and departures</h3>
+      <ol id="censusEvents" class="anomlist" aria-label="Arrivals and departures, newest first"></ol>
     </div>
   </div>
 </div>
@@ -532,6 +550,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.30.0"></script>
+<script type="module" src="js/app.js?v=1.32.0"></script>
 </body>
 </html>
