@@ -2,6 +2,27 @@
 
 ## [Unreleased] — task-first layout
 
+### Decoders: Wi-Fi contents at 6 Mbit/s, 802.11n and 802.11ac signal fields, Bluetooth extended advertising
+
+- **Wi-Fi OFDM frames at 6 Mbit/s are read whole** when one capture holds
+  them and their check sum is right: frame type, addresses, a beacon's
+  network name, and the bytes. This is how beacons from OFDM-only networks
+  (all of 5 GHz) become readable.
+- **802.11n and 802.11ac signal fields are read** (MCS, modulation,
+  streams, width, short guard interval and more), each only when its CRC is
+  right. 802.11ax and 802.11be are still told apart but not read.
+- **Bluetooth extended advertising**: the pointer on 37 to 39 says where
+  the advertisement continues; with **Extended (other channels)** ticked,
+  the decoder also reads advertisements on the other 37 channels inside
+  the span (1M PHY).
+- A new fixture, `fixtures/wifiofdm_frames_15db`, written by an independent
+  Python synthesiser (`tools/synth_80211_frames.py`): 12 frames with
+  contents, 8 with HT-SIG, 8 with VHT-SIG-A. All 28 read correctly. The
+  signal-field CRC is checked against the example in the standard.
+- Not checked on real air. The check sums decide what is shown, so a
+  mistake in a field layout would show as fields that never appear, not as
+  wrong ones.
+
 ### Device report
 
 - **Device report** in the Track view: one page on the followed device's

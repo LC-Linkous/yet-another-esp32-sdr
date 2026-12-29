@@ -378,6 +378,42 @@ dock under the views lists what was decoded: *Packets* one row each,
   next packet that passes the filter.
 - *Export* writes JSON or a pcap file for Wireshark.
 
+**What the Wi-Fi OFDM decoder reads past the first header.** Every OFDM
+frame starts with a header saying its rate and length. Where that header
+says 6 Mbit/s, the decoder now reads on:
+
+| What follows | What the page shows | Shown only when |
+|---|---|---|
+| A plain 6 Mbit/s frame (beacons, probe responses, management and some data frames) | The frame itself: its type, sender and receiver, the network name of a beacon, and its bytes. Type reads `OFDM 6M Beacon`. | the frame's own check sum is right |
+| An 802.11n frame | Its signal field: MCS, modulation, streams, 20 or 40 MHz, length, short guard interval, aggregation. Type reads `OFDM HT MCS 7`. | the field's CRC is right |
+| An 802.11ac frame | Its signal field: MCS, modulation, streams, 20/40/80/160 MHz, short guard interval, beamformed. Type reads `OFDM VHT MCS 9`. | the field's CRC is right |
+| An 802.11ax or 802.11be frame | Which of the two it is. Its fields are not read. | |
+
+- **A whole frame has to be inside one capture** for its contents to be
+  read. At 20 MS/s a capture is 0.8 ms, which holds a beacon; at 40 MS/s
+  (the only suitable rate on a C3, S3 or C6) it is 0.4 ms, which holds a
+  short one. A frame that does not fit, or does not check, is listed with
+  its header only, as before.
+- This works on 2.4 GHz and, with an ESP32-C5, on 5 GHz.
+- Senders of frames read this way appear in *Devices* and the census.
+- Nothing is read from payloads at other rates.
+
+**Bluetooth extended advertising.** Bluetooth 5 devices can send a short
+pointer on channel 37, 38 or 39 and the advertisement itself on one of the
+other 37 channels.
+
+- The pointer (`ADV_EXT_IND`) is always read: the Info column says which
+  channel the advertisement continues on, on which PHY, and how much later.
+- Tick **Extended (other channels)** beside the decoder to also look on
+  every other channel inside the span. Advertisements found there read
+  `AUX_ADV_IND`, with their address, name and payload like any other. Tune
+  so the channel the pointer named is inside the span; a wider sample rate
+  holds more channels (seven at 16 MS/s).
+- It is off by default because each channel looked at costs decoding
+  time, and a decoder slower than the captures arrive drops captures.
+- Only the 1M PHY is decoded. An advertisement continuing on 2M or coded is
+  named by its pointer and not read.
+
 **What a BLE advertisement says.** For five open formats the Info column
 shows the contents instead of just the maker's name, and the opened row lists
 each reading:
@@ -1087,6 +1123,6 @@ ten minutes after a green deploy wants a hard reload (Ctrl+F5).
 - Colouring rules for the packet table; dragging a time span on the
   waterfall; aligning several captures of one packet type; measurement
   cursors on a time axis.
-- BPSK and QPSK payload decoding; a timed start and BLE transmit power for
+- Payload decoding above 6 Mbit/s; BLE on the 2M and coded PHYs; following an extended advertisement's pointer to its channel by itself; ANT+, Bluetooth Classic, nRF24-style links and LTE cell search; a timed start and BLE transmit power for
   the signal source.
 - A browser test in the automatic checks; a key for the cell menu.

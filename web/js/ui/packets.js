@@ -28,7 +28,7 @@ export const hopPlan = (decoder, mhz) => decoder === 'wifi-ofdm' && mhz >= 4900 
 
 // Said on screen while a decoder is on: what it can and cannot read.
 const DECODER_NOTE = {
-  'wifi-ofdm': 'Reads the legacy header that every OFDM frame sends on each 20 MHz channel it uses: rate, length and airtime, not the payload. A 40 or 80 MHz frame repeats that header on each of its channels; when the span covers more than one of them, matching copies in a capture are shown as one frame with its width. With a 20 MS/s span (what Optimize rate picks) you see one channel, in the longest window.',
+  'wifi-ofdm': 'Reads the legacy header that every OFDM frame sends on each 20 MHz channel it uses: rate, length and airtime. Where that header says 6 Mbit/s it reads on: a plain frame that fits in the capture is read whole (beacons with their network name), and an 802.11n or 802.11ac frame has its signal field read (MCS, streams, width). Payloads at other rates are not read. A 40 or 80 MHz frame repeats that header on each of its channels; when the span covers more than one of them, matching copies in a capture are shown as one frame with its width. With a 20 MS/s span (what Optimize rate picks) you see one channel, in the longest window.',
 };
 
 // How far above the channel to tune, to keep the chip's DC spike out of a
@@ -107,6 +107,8 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (state.pending) { const f = state.pending; state.pending = null; submit(f); }
   };
 
+  // what the decoder is told besides its name; so far one thing, for Bluetooth
+  const decoderOptions = () => ({ secondary: !!$('#decBleExt')?.checked });
   const post = (w, frame) => w.postMessage({ type: 'frame', seq: frame.seq, iq: frame.iq, rateHz: frame.rateHz, centerHz: frame.centerHz, t: frame.t, meta: frame.meta }, [frame.iq.buffer]);
   function submit(frame) { state.busy = true; post(worker, frame); }
   // which board took the capture, and when on the computer's clock (app.js works that out from the board's own clock)
@@ -128,7 +130,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   function sideFor(id) {
     let s = sides.get(id); if (s) return s;
     s = { worker: new Worker(new URL('../decode/worker.js', import.meta.url), { type: 'module' }), busy: false, pending: null };
-    s.worker.postMessage({ type: 'config', decoder: state.decoder });
+    s.worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() });
     s.worker.onmessage = ev => {
       const m = ev.data; if (m.type !== 'result') return;
       s.busy = false;
@@ -423,8 +425,8 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   // ---- controls ----
   ui.decoder.addEventListener('change', () => {
     state.decoder = ui.decoder.value;
-    worker.postMessage({ type: 'config', decoder: state.decoder });
-    for (const s of sides.values()) { s.pending = null; s.worker.postMessage({ type: 'config', decoder: state.decoder }); }
+    worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() });
+    for (const s of sides.values()) { s.pending = null; s.worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); }
     ui.note.textContent = DECODER_NOTE[state.decoder] || ''; ui.note.hidden = !DECODER_NOTE[state.decoder];
     state.lastHop = 0;
     counters();
@@ -432,6 +434,9 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     applyRateOpt();
   });
   ui.auto.addEventListener('change', () => { state.lastHop = 0; });
+  const bleExt = $('#decBleExt'), showBleExt = () => { bleExt.closest('label').hidden = state.decoder !== 'ble-adv'; };
+  bleExt.addEventListener('change', () => { worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); for (const s of sides.values()) s.worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); log(`[decode] extended advertising on the other channels: ${bleExt.checked ? 'on' : 'off'}`); });
+  ui.decoder.addEventListener('change', showBleExt); showBleExt();
   ui.optRate.addEventListener('change', () => { applyRateOpt(); counters(); });
   ui.pause.addEventListener('click', () => setPaused(!state.paused));
   ui.holdNext.addEventListener('click', () => {

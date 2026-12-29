@@ -53,13 +53,13 @@ export class DecodeContext {
  * @param {string|string[]} ids  decoder id(s); 'off' or [] → nothing
  * @returns {{packets:object[], detections:number, crcFails:number, interesting:boolean}}
  */
-export function decodeFrame(frame, ids) {
+export function decodeFrame(frame, ids, options = {}) {       // options: handed to every decoder as its third argument (each takes what it knows)
   const list = (Array.isArray(ids) ? ids : [ids]).filter(id => DECODERS[id]);
   if (!list.length) return { packets: [], detections: 0, crcFails: 0, interesting: false };
   const ctx = new DecodeContext(frame);
   const out = { packets: [], detections: 0, crcFails: 0, interesting: false };
   for (const id of list) {
-    const r = DECODERS[id].decode(frame, ctx);
+    const r = DECODERS[id].decode(frame, ctx, options);
     for (const p of r.packets) { p.decoder = p.decoder || id; out.packets.push(p); }
     out.detections += r.detections; out.crcFails += r.crcFails;
   }

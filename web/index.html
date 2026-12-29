@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.48.0">
+<link rel="stylesheet" href="css/style.css?v=1.49.0">
 </head>
 <body>
 <div class="wrap">
@@ -168,6 +168,7 @@
       <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi OFDM airtime (2.4 and 5 GHz)</option></select>
       <label class="inline" title="Steps across the decoder's channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
       <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Untick to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
+      <label class="inline" hidden title="Bluetooth 5 extended advertising sends a short pointer on 37, 38 or 39 and the advertisement itself on one of the other 37 channels. Ticked, the decoder also looks on every such channel inside the span (1M only). It costs decoding time for each channel, so leave it off unless you are after these. A wider sample rate holds more channels."><input type="checkbox" id="decBleExt"> Extended (other channels)</label>
       </div>
     </div>
   </div>
@@ -654,6 +655,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.48.0"></script>
+<script type="module" src="js/app.js?v=1.49.0"></script>
 </body>
 </html>

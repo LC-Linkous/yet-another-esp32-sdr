@@ -29,6 +29,9 @@ export const ADV_CHANNELS = [
   { ch: 38, mhz: 2426 },
   { ch: 39, mhz: 2480 },
 ];
+/** The 37 other channels, by index: where extended advertising (Bluetooth 5) continues after its pointer on 37, 38 or 39. */
+export const DATA_CHANNELS = Array.from({ length: 37 }, (_, ch) => ({ ch, mhz: ch <= 10 ? 2404 + 2 * ch : 2428 + 2 * (ch - 11) }));
+export const channelMHz = ch => (ch >= 37 ? ADV_CHANNELS[ch - 37]?.mhz : DATA_CHANNELS[ch]?.mhz) ?? null;
 export const ACCESS_ADDRESS = 0x8e89bed6;
 const OUT_RATE = 4e6, SPS = 4;                 // 4 MS/s, 4 samples per 1 µs symbol
 const MAX_ERRS = 1;                            // AA bit errors tolerated at detection
@@ -155,10 +158,16 @@ function measure(i, q, s0, nSym, noisePow) {
  * @param {{iq,rateHz,centerHz,t}} frame
  * @param {import('./pipeline.js').DecodeContext} [ctx]  shared channelizer cache
  */
-export function decodeBle(frame, ctx, { maxPackets = 8 } = {}) {
+const ALL_BLE_CHANNELS = [...ADV_CHANNELS, ...DATA_CHANNELS];
+/**
+ * options.secondary: also look on the 37 other channels inside the span, where extended advertising continues.
+ * Off by default: every channel looked at costs time, and a decoder slower than the captures arrive drops captures.
+ */
+export function decodeBle(frame, ctx, { maxPackets = 8, secondary = false } = {}) {
   const { iq, rateHz, centerHz, t } = frame;
   const packets = []; let detections = 0, crcFails = 0;
-  for (const { ch, mhz } of ADV_CHANNELS) {
+  // 37, 38 and 39 first; then any of the other channels inside the span, where extended advertising continues (1M only)
+  for (const { ch, mhz } of secondary ? ALL_BLE_CHANNELS : ADV_CHANNELS) {
     const off = mhz * 1e6 - centerHz;
     if (Math.abs(off) > rateHz / 2 - 1e6) continue;        // channel not (wholly) inside the span
     if (rateHz % OUT_RATE !== 0) continue;                  // 4 MS/s must divide the rate
@@ -233,6 +242,32 @@ function scanChannel(dRaw, channel) {
   return { packets, detections, crcFails };
 }
 
+const AUX_PHY = ['1M', '2M', 'coded (long range)'];
+/**
+ * The payload of an extended advertising PDU (type 7: ADV_EXT_IND on 37 to 39, AUX_ADV_IND and its relatives on the
+ * other channels; Core Vol 6 Part B 2.3.4). Returns null when the header does not fit the payload.
+ * { mode, advA, targetA, adi: { set, dataId }, aux: { channel, mhz, phy, offsetUs }, txPower, periodic, data (the advertising data after the header) }
+ */
+export function parseExtended(payload) {
+  if (payload.length < 1) return null;
+  const hlen = payload[0] & 0x3f, mode = payload[0] >> 6; if (1 + hlen > payload.length) return null;
+  const out = { mode: ['not connectable, not scannable', 'connectable', 'scannable', 'reserved'][mode], advA: null, targetA: null, adi: null, aux: null, txPower: null, periodic: false, data: payload.subarray(1 + hlen) };
+  if (hlen === 0) return out;
+  const flags = payload[1]; let k = 2; const end = 1 + hlen, need = n => { if (k + n > end) throw new Error('short'); const at = k; k += n; return at; };
+  try {
+    if (flags & 0x01) out.advA = macStr(payload.subarray(need(6), k));
+    if (flags & 0x02) out.targetA = macStr(payload.subarray(need(6), k));
+    if (flags & 0x04) need(1);                                                    // CTEInfo
+    if (flags & 0x08) { const a = need(2), v = payload[a] | (payload[a + 1] << 8); out.adi = { dataId: v & 0x0fff, set: v >> 12 }; }
+    if (flags & 0x10) { const a = need(3), ch = payload[a] & 0x3f, units = payload[a] & 0x80 ? 300 : 30, off = payload[a + 1] | ((payload[a + 2] & 0x1f) << 8); out.aux = { channel: ch, mhz: channelMHz(ch), phy: AUX_PHY[payload[a + 2] >> 5] ?? 'reserved', offsetUs: off * units }; }
+    if (flags & 0x20) { need(18); out.periodic = true; }                          // SyncInfo: periodic advertising follows
+    if (flags & 0x40) out.txPower = (payload[need(1)] << 24) >> 24;
+  } catch { return null; }
+  return out;
+}
+const extSummary = e => [e.aux ? `continues on channel ${e.aux.channel}${e.aux.mhz ? ` (${e.aux.mhz} MHz)` : ''}, ${e.aux.phy}, ${e.aux.offsetUs >= 1000 ? (e.aux.offsetUs / 1000).toFixed(1) + ' ms' : e.aux.offsetUs + ' µs'} later` : null,
+  e.adi ? `set ${e.adi.set}` : null, e.periodic ? 'periodic advertising follows' : null, e.mode !== 'not connectable, not scannable' ? e.mode : null].filter(Boolean).join(' · ');
+
 function readPdu(d, phase, jStart, thresh, channel) {
   const { n, at } = bitsAt(d, phase);
   const avail = n - jStart;
@@ -245,7 +280,9 @@ function readPdu(d, phase, jStart, thresh, channel) {
   const h0 = byteAt(0), len = byteAt(1);
   const needBits = (2 + len + 3) * 8;
   const pduType = h0 & 0x0f;
-  const base = { pduType, type: PDU_TYPES[pduType] || '0x' + pduType.toString(16), len, bits: needBits };
+  // on the 37 other channels type 7 is the continuation of an extended advertisement, 3 and 5 the requests made to it
+  const name = channel < 37 ? ({ 7: 'AUX_ADV_IND', 3: 'AUX_SCAN_REQ', 5: 'AUX_CONNECT_REQ' }[pduType] || '0x' + pduType.toString(16)) : PDU_TYPES[pduType] || '0x' + pduType.toString(16);
+  const base = { pduType, type: name, len, bits: needBits };
   if (needBits > take) {
     return { ...base, crcOk: false, truncated: true, addr: null, fields: {}, raw: null };
   }
@@ -264,6 +301,15 @@ function readPdu(d, phase, jStart, thresh, channel) {
     fields = parseAdFields(payload.subarray(6));
   } else if (pduType === 3 && len >= 12) {               // SCAN_REQ: ScanA + AdvA
     addr = macStr(payload.subarray(6, 12));
+  } else if (pduType === 7) {                            // extended advertising: a header of optional parts, then the advertising data
+    const ext = parseExtended(payload);
+    if (ext) {
+      addr = ext.advA; fields = parseAdFields(ext.data);
+      const { data: _data, ...shown } = ext; fields.ext = shown; if (ext.txPower != null && fields.txPower == null) fields.txPower = ext.txPower;
+      // the Info column: what the advertisement says where it says anything, then where it continues
+      const said = [fields.name && `“${fields.name}”`, fields.payload ? fields.payload.text : fields.company].filter(Boolean).join(' · '), where = extSummary(ext);
+      fields.summary = [said, where].filter(Boolean).join(' · ') || 'extended advertisement';
+    }
   }
   return { ...base, crcOk: true, truncated: false, addr, txAdd, fields, raw: hex(pdu), crc: crcRx >>> 0 };
 }

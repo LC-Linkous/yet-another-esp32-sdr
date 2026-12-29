@@ -9,15 +9,15 @@
 
 import { decodeFrame } from './pipeline.js';
 
-let decoder = 'off';
+let decoder = 'off', options = {};
 
 self.onmessage = ev => {
   const m = ev.data;
-  if (m.type === 'config') { decoder = m.decoder; return; }
+  if (m.type === 'config') { decoder = m.decoder; options = m.options || {}; return; }
   if (m.type === 'frame') {
     let r;
     try {
-      r = decodeFrame({ iq: m.iq, rateHz: m.rateHz, centerHz: m.centerHz, t: m.t }, decoder);
+      r = decodeFrame({ iq: m.iq, rateHz: m.rateHz, centerHz: m.centerHz, t: m.t }, decoder, options);
     } catch (e) {
       r = { packets: [], detections: 0, crcFails: 0, interesting: false, error: String(e.message || e) };
     }

@@ -32,7 +32,7 @@
  */
 
 import { channelize } from './dsp.js';
-import { WIFI_CHANNELS } from './ieee80211.js';
+import { WIFI_CHANNELS, fcs32, parseMac } from './ieee80211.js';
 
 export const OFDM_RATE = 20e6;          // baseband the decoder channelizes to
 
@@ -73,6 +73,7 @@ export function mergeWide(packets) {
   return out;
 }
 const NFFT = 64, CP = 16;
+const MAX_PAYLOAD_SYMBOLS = 240;         // a 6 Mbit/s frame longer than this (about 700 bytes, 1 ms) cannot be inside one capture anyway
 const DET_MIN = 0.5;                    // preamble-detection gate
 
 // ---- complex helpers ([re, im]) ----
@@ -112,7 +113,7 @@ const ltfAt = m => LTF[m + 26];
 // the frame was measured to be on the air; before, none did.)
 const G0 = 0o155, G1 = 0o117;
 const par = v => { v ^= v >> 4; v ^= v >> 2; v ^= v >> 1; return v & 1; };
-function viterbi(soft, n) {         // soft: 2n reals in ±1 scale (+ ⇒ coded bit 1)
+function viterbi(soft, n, open = false) {         // soft: 2n reals in ±1 scale (+ ⇒ coded bit 1). open: the bits do not end in a tail, so end in whichever state fits best
   const NST = 64, INF = 1e9;
   let pm = new Float64Array(NST).fill(INF); pm[0] = 0;
   const bp = Array.from({ length: n }, () => new Uint8Array(NST));
@@ -128,7 +129,8 @@ function viterbi(soft, n) {         // soft: 2n reals in ±1 scale (+ ⇒ coded 
     }
     pm = npm;
   }
-  let st = 0; const dec = new Uint8Array(n);
+  let st = 0; if (open) for (let k = 1; k < NST; k++) if (pm[k] < pm[st]) st = k;
+  const dec = new Uint8Array(n);
   for (let t = n - 1; t >= 0; t--) { const ps = bp[t][st]; dec[t] = st & 1; st = ps; }
   return dec;
 }
@@ -236,6 +238,67 @@ function decodeLSig(I, Q) {
   // _work: what the data-symbol view needs to carry on from here (x is frequency-corrected, indexed from p0)
   const sigEq = new Float32Array(96); for (let i = 0; i < 48; i++) { const e = cmul(w, eq[sc2bin(DATA_SC[i])]); sigEq[2 * i] = e[0]; sigEq[2 * i + 1] = e[1]; }
   return { ...sig, detStart: p0, detMetric: det.metric, bpskConf: conf, _work: { x, H, sigStart, cfo: coarse + fine, sigEq } };
+}
+
+// ---- reading past the first header ----
+// Three things can follow L-SIG at 6 Mbit/s, and each is read the same way: BPSK symbols of 48 coded bits,
+// interleaved, rate 1/2. What differs is the axis the BPSK sits on and what the bits mean.
+/** One equalised symbol's 48 soft coded bits, de-interleaved. axis 0: ordinary BPSK (I); 1: turned 90 degrees (Q). */
+function softBits(sym, axis) { const out = new Float64Array(48); for (let k = 0; k < 48; k++) out[k] = sym.eq[2 * PERM[k] + axis]; return out; }
+const field = (b, at, n) => { let v = 0; for (let i = 0; i < n; i++) v |= b[at + i] << i; return v; };
+
+/** CRC of HT-SIG and VHT-SIG-A (IEEE 802.11-2020, 19.3.9.4.4): x^8 + x^2 + x + 1 from all ones, inverted. Returns c7..c0 as one number, c7 the top bit. */
+export function crc8Sig(bits, n = bits.length) {
+  let reg = 0xff;
+  for (let i = 0; i < n; i++) { const fb = ((reg >> 7) & 1) ^ bits[i]; reg = (reg << 1) & 0xff; if (fb) reg ^= 0x07; }
+  return reg ^ 0xff;
+}
+/** Two symbols (48 bits, the last 6 a tail) decoded together; the CRC covers the first 34 bits and sits in the next 8, c7 first. */
+function sigPair(a, axisA, b, axisB) {
+  const soft = new Float64Array(96); soft.set(softBits(a, axisA), 0); soft.set(softBits(b, axisB), 48);
+  const bits = viterbi(soft, 48); let got = 0; for (let i = 0; i < 8; i++) got = (got << 1) | bits[34 + i];
+  return { bits, crcOk: got === crc8Sig(bits, 34) };
+}
+const HT_MOD = ['BPSK 1/2', 'QPSK 1/2', 'QPSK 3/4', '16-QAM 1/2', '16-QAM 3/4', '64-QAM 2/3', '64-QAM 3/4', '64-QAM 5/6'];
+const VHT_MOD = [...HT_MOD, '256-QAM 3/4', '256-QAM 5/6'];
+/**
+ * HT-SIG (802.11n, 19.3.9.4.3). Returns null unless its CRC is right: a field that did not check is not shown.
+ * { mcs, streams, modulation, width (MHz), length (bytes), aggregation, stbc, ldpc, shortGi }
+ */
+export function parseHtSig(symbols) {
+  if (symbols.length < 2) return null;
+  const { bits, crcOk } = sigPair(symbols[0], 1, symbols[1], 1); if (!crcOk) return null;
+  const mcs = field(bits, 0, 7);
+  return { mcs, streams: mcs < 32 ? (mcs >> 3) + 1 : null, modulation: mcs < 32 ? HT_MOD[mcs & 7] : mcs === 32 ? 'BPSK 1/2, duplicated' : 'unequal modulation', width: bits[7] ? 40 : 20, length: field(bits, 8, 16),
+    aggregation: !!bits[27], stbc: field(bits, 28, 2), ldpc: !!bits[30], shortGi: !!bits[31] };
+}
+/**
+ * VHT-SIG-A (802.11ac, 21.3.8.3.3), single-user reading. Returns null unless its CRC is right.
+ * { width (MHz), streams, mcs, modulation, stbc, shortGi, ldpc, beamformed, group, multiUser }
+ */
+export function parseVhtSigA(symbols) {
+  if (symbols.length < 2) return null;
+  const { bits, crcOk } = sigPair(symbols[0], 0, symbols[1], 1); if (!crcOk) return null;
+  const group = field(bits, 4, 6), multiUser = group !== 0 && group !== 63, mcs = field(bits, 28, 4);
+  return { width: [20, 40, 80, 160][field(bits, 0, 2)], stbc: !!bits[3], group, multiUser, streams: multiUser ? null : field(bits, 10, 3) + 1, mcs: multiUser ? null : mcs, modulation: multiUser ? null : VHT_MOD[mcs] ?? null,
+    shortGi: !!bits[24], ldpc: !!bits[26], beamformed: multiUser ? null : !!bits[32] };
+}
+/**
+ * The payload of a legacy 6 Mbit/s frame (17.3.5): every data symbol's coded bits, decoded together, unscrambled,
+ * and checked against the frame's own check sum. symbols: all of the frame's data symbols, in order.
+ * Returns { bytes (the MAC frame without its check sum), fcs, fcsOk } or null when the capture does not hold the whole frame.
+ */
+export function decodePayload6(symbols, length) {
+  const nbits = 16 + 8 * length + 6, nsym = Math.ceil(nbits / 24); if (symbols.length < nsym || length < 4) return null;
+  const soft = new Float64Array(nsym * 48); for (let n = 0; n < nsym; n++) soft.set(softBits(symbols[n], 0), n * 48);
+  // up to and including the tail, which brings the coder back to zero; the padding after it is not needed
+  const sc = viterbi(soft.subarray(0, nbits * 2), nbits);
+  // the scrambler adds a sequence in which each bit is the sum of the ones 7 and 4 before it. SERVICE starts with seven
+  // zeros, so the first seven bits received are that sequence's start, and the rest follows from them.
+  const seq = new Uint8Array(nbits); for (let i = 0; i < nbits; i++) seq[i] = i < 7 ? sc[i] : seq[i - 7] ^ seq[i - 4];
+  const bytes = new Uint8Array(length); for (let i = 0; i < length * 8; i++) bytes[i >> 3] |= (sc[16 + i] ^ seq[16 + i]) << (i & 7);
+  const fcs = (bytes[length - 4] | (bytes[length - 3] << 8) | (bytes[length - 2] << 16) | (bytes[length - 1] << 24)) >>> 0;
+  return { bytes: bytes.subarray(0, length - 4), fcs, fcsOk: fcs32(bytes, length - 4) === fcs };
 }
 
 // ---- data symbols, per subcarrier ----
@@ -397,11 +460,39 @@ export function decodeWifiOfdm(frame, ctx, _opts = {}) {
       const valid = r.parityOk && r.reservedOk && r.rate != null && r.length > 0 && durationAgrees(air, run);
       if (!valid) { crcFails++; continue; }
       lastStart = s0;
-      packets.push({
+      const onAir = run.toEnd ? ' · runs past the end of the capture' : ` · measured ${Math.round(run.len / 20)} µs`;
+      const pk = {
         channel: ch, mhz, type: `OFDM ${r.rate}M`, addr: '—',
         len: r.length, crcOk: true, truncated: false,
         rateMbps: r.rate, airtimeUs: air, upper: null, raw: null, start: s0, width: 20,
-        fields: { proto: '802.11a/g', summary: `${r.rate} Mbit/s · ${r.length} B · ${air} µs air` + (run.toEnd ? ' · runs past the end of the capture' : ` · measured ${Math.round(run.len / 20)} µs`) },
+        fields: { proto: '802.11a/g', summary: `${r.rate} Mbit/s · ${r.length} B · ${air} µs air` + onAir },
+      };
+      // A 6 Mbit/s header is either a plain frame whose contents can be read, or the wrapper of a newer format whose own
+      // signal field follows. Either is shown only when its own check (the frame's check sum, the field's CRC) is right.
+      if (r.rate === 6) {
+        const from = Math.max(0, a), need = Math.ceil((22 + 8 * r.length) / 24), upto = Math.min(i.length, s0 + 420 + (Math.min(need, MAX_PAYLOAD_SYMBOLS) + 2) * 80);
+        const sub = ofdmSubcarriers(i.subarray(from, upto), q.subarray(from, upto), { maxSymbols: Math.min(need, MAX_PAYLOAD_SYMBOLS) });
+        const fmt = sub?.format?.name || '';
+        if (sub && fmt.startsWith('legacy')) {
+          const pay = decodePayload6(sub.symbols, r.length);
+          if (pay?.fcsOk) {
+            const m = parseMac(pay.bytes);
+            pk.type = `OFDM 6M ${m.subName || 'frame'}`; pk.addr = m.addr2 && m.addr1 ? `${m.addr2} → ${m.addr1}` : (m.addr1 || '—');
+            pk.raw = [...pay.bytes].map(b => b.toString(16).padStart(2, '0')).join(''); pk.fcs = pay.fcs; pk.upper = m.upper || null;
+            pk.fields = { proto: m.upper ? m.upper.proto : '802.11a/g', ssid: m.ssid, contents: 'read', summary: (m.upper ? m.upper.summary + ' · ' : m.ssid != null ? (m.ssid === '' ? 'SSID <hidden> · ' : `SSID “${m.ssid}” · `) : '') + `6 Mbit/s · ${r.length} B · ${air} µs air` };
+          }
+        } else if (sub && fmt.startsWith('802.11n')) {
+          const ht = parseHtSig(sub.symbols);
+          if (ht) { pk.type = `OFDM HT MCS ${ht.mcs}`; pk.len = ht.length; pk.fields = { proto: '802.11n', ht, summary: `802.11n · MCS ${ht.mcs} (${ht.modulation}${ht.streams ? `, ${ht.streams} stream${ht.streams === 1 ? '' : 's'}` : ''}) · ${ht.width} MHz · ${ht.length} B${ht.shortGi ? ' · short GI' : ''}${ht.aggregation ? ' · aggregated' : ''}${ht.ldpc ? ' · LDPC' : ''}${ht.stbc ? ' · STBC' : ''} · ${air} µs air` + onAir }; }
+          else pk.fields.summary = `802.11n frame; its signal field did not check · ${air} µs air` + onAir;
+        } else if (sub && fmt.startsWith('802.11ac')) {
+          const v = parseVhtSigA(sub.symbols);
+          if (v) { pk.type = v.multiUser ? 'OFDM VHT MU' : `OFDM VHT MCS ${v.mcs}`; pk.fields = { proto: '802.11ac', vht: v, summary: `802.11ac · ${v.multiUser ? `multi-user (group ${v.group})` : `MCS ${v.mcs} (${v.modulation ?? '?'}, ${v.streams} stream${v.streams === 1 ? '' : 's'})`} · ${v.width} MHz${v.shortGi ? ' · short GI' : ''}${v.ldpc ? ' · LDPC' : ''}${v.beamformed ? ' · beamformed' : ''}${v.stbc ? ' · STBC' : ''} · ${air} µs air` + onAir }; }
+          else pk.fields.summary = `802.11ac frame; its signal field did not check · ${air} µs air` + onAir;
+        } else if (sub && /802\.11(ax|be)/.test(fmt)) { pk.type = fmt.includes('ax') ? 'OFDM HE' : 'OFDM EHT'; pk.fields = { proto: fmt.includes('ax') ? '802.11ax' : '802.11be', summary: `${fmt} frame, known by its repeated header; its own fields are not read · ${air} µs air` + onAir }; }
+      }
+      packets.push({
+        ...pk,
         rssiDbfs: +(10 * Math.log10(Math.max(run.pow, 1e-12))).toFixed(1),
         snrDb: +(10 * Math.log10(Math.max(run.pow - floor, 1e-12) / floor)).toFixed(1),
         t,
