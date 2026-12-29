@@ -9,11 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script>
-  // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
-  try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
-</script>
-<link rel="stylesheet" href="css/style.css?v=1.61.0">
+<script src="js/look.js?v=1.62.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.62.0">
 </head>
 <body>
 <div class="wrap">
@@ -656,6 +653,23 @@
       </div>
       <p class="hint">Covers the Tune, Display, Decode, Advanced and recording controls and the view options inside the windows. The theme, the layout and the console preferences are remembered separately and are not in the file.</p>
     </fieldset>
+    <fieldset class="fwgroup"><legend>Look</legend>
+      <div class="lookgrid">
+        <label for="lookTone">Tone</label>
+        <select id="lookTone"><option value="system">Follow this computer</option><option value="dark">Dark</option><option value="light">Light</option><option value="sepia">Sepia (warm paper)</option></select>
+        <label for="lookContrast">Contrast</label>
+        <select id="lookContrast"><option value="system">Follow this computer</option><option value="soft">Soft</option><option value="standard">Standard</option><option value="high">High</option></select>
+        <label for="lookMap">Waterfall colours</label>
+        <select id="lookMap"><option value="classic">Classic (blue, green, yellow, red)</option><option value="viridis">Viridis (purple to yellow)</option><option value="cividis">Cividis (blue to yellow, for colour-blind eyes)</option><option value="grey">Grey</option></select>
+        <label for="lookText">Text size</label>
+        <select id="lookText"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option></select>
+        <label for="lookFont">Font</label>
+        <select id="lookFont"><option value="page">Atkinson Hyperlegible (the page's own)</option><option value="system">This computer's font</option></select>
+      </div>
+      <label class="inline check"><input type="checkbox" id="lookMotion"> Reduce motion (no transitions or blinking)</label>
+      <p class="hint" id="lookNow" role="status"></p>
+      <p class="hint">Changes show at once, on every page of the site. <em>Follow this computer</em> uses its light or dark setting and its contrast setting. Soft is easier on eyes that find strong contrast glaring; every combination keeps text readable (4.5:1 or better, 7:1 on High). The button in the top bar still flips between dark and light.</p>
+    </fieldset>
     <fieldset class="fwgroup"><legend>Saved setups</legend>
       <div class="logrow">
         <label class="inline" for="setupName">Name</label>
@@ -767,6 +781,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.61.0"></script>
+<script type="module" src="js/app.js?v=1.62.0"></script>
 </body>
 </html>

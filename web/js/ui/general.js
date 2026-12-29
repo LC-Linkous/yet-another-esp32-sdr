@@ -5,14 +5,16 @@
 import { SETUPS_KEY, parseSetups, putSetup, dropSetup, summarise } from './setups.js';
 import { listStored, forgetAll } from './stored.js';
 import { fmtSize } from '../record/folder.js';
+import { setColormap, COLORMAPS } from '../plot/waterfall.js';
 
-export const KEY_START = 'ya-esp32-sdr.startTab', KEY_REAL = 'ya-esp32-sdr.realAddresses';
+export const KEY_START = 'ya-esp32-sdr.startTab', KEY_REAL = 'ya-esp32-sdr.realAddresses', KEY_MAP = 'ya-esp32-sdr.wfmap';
 
 /**
  * @param o.settings   the settings store: read() -> { id: value }, use(settings) -> number changed
  * @param o.forgetFolder()  drop the choice of recordings folder
+ * @param o.onLook()        colours or sizes changed: redraw the plots
  */
-export function initGeneral({ settings, log = () => {}, forgetFolder = async () => {}, doc = document, env = globalThis } = {}) {
+export function initGeneral({ settings, log = () => {}, forgetFolder = async () => {}, onLook = () => {}, doc = document, env = globalThis } = {}) {
   const $ = s => doc.querySelector(s), ls = env.localStorage;
   const read = (k, d = null) => { try { const v = ls.getItem(k); return v == null ? d : v; } catch { return d; } };
   const write = (k, v) => { try { ls.setItem(k, v); } catch { /* nothing remembered */ } };
@@ -41,6 +43,25 @@ export function initGeneral({ settings, log = () => {}, forgetFolder = async () 
   });
   $('#setupName').addEventListener('input', () => say(''));
   $('#setupName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#setupSave').click(); });
+
+  // ---- look: tone, contrast, text size, font, motion (js/look.js), and the waterfall's colours ----
+  const look = env.yaLook;
+  if (look && $('#lookTone')) {
+    const fields = [['#lookTone', 'theme'], ['#lookContrast', 'contrast'], ['#lookText', 'textSize'], ['#lookFont', 'font']];
+    const showLook = () => {
+      const c = look.chosen(), r = look.resolved();
+      for (const [sel, k] of fields) $(sel).value = c[k];
+      $('#lookMotion').checked = c.motion === 'reduce';
+      $('#lookNow').textContent = `Now: ${r.theme}, ${r.contrast} contrast` + (c.theme === 'system' || c.contrast === 'system' ? ' (from this computer\'s settings)' : '') + '.';
+    };
+    for (const [sel, k] of fields) $(sel).addEventListener('change', () => { look.set(k, $(sel).value); showLook(); drawStored(); onLook(); });
+    $('#lookMotion').addEventListener('change', () => { look.set('motion', $('#lookMotion').checked ? 'reduce' : 'system'); drawStored(); });
+    env.addEventListener?.('ya-look', showLook);
+    $('#lookMap').value = COLORMAPS.includes(read(KEY_MAP)) ? read(KEY_MAP) : 'classic';
+    setColormap($('#lookMap').value);
+    $('#lookMap').addEventListener('change', () => { if (setColormap($('#lookMap').value)) { write(KEY_MAP, $('#lookMap').value); drawStored(); onLook(); } });
+    showLook();
+  }
 
   // ---- the tab the page opens on (read by the frame at start-up) ----
   $('#setStartTab').value = read(KEY_START, '');

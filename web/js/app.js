@@ -1882,7 +1882,8 @@ initShell({
 // Remembered settings are applied last, once every control has its listeners.
 savedSettings = initSettings({ log, version: VERSION });
 // Settings, General: saved setups, the tab to open on, addresses by default, and what this browser keeps.
-initGeneral({ settings: savedSettings, log, forgetFolder: async () => { await recordings.folder.forget(); recordings.draw(); } });
+initGeneral({ settings: savedSettings, log, forgetFolder: async () => { await recordings.folder.forget(); recordings.draw(); }, onLook: () => dispatchEvent(new Event('resize')) });
+addEventListener('ya-look', () => dispatchEvent(new Event('resize')));   // the plots read their colours from the page: draw again
 
 // Browser capability hint
 if (!navigator.serial) $('#nowebserial').hidden = false;

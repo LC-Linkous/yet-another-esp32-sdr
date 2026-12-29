@@ -8,7 +8,7 @@ const WHAT = {
   settings: 'The values of the Tune, Display, Decode and Advanced controls',
   remember: 'Whether to remember those controls',
   setups: 'Your saved setups',
-  theme: 'Light or dark theme',
+  theme: 'The tone: dark, light, sepia, or following this computer', contrast: 'The contrast: soft, standard or high', textSize: 'The text size', font: 'The page\'s font or this computer\'s', motion: 'Whether motion is reduced', wfmap: 'The waterfall\'s colours',
   tab: 'The tab you were on', startTab: 'The tab the page opens on',
   realAddresses: 'Whether files you make hold real addresses',
   pktAlongside: 'Whether the packet table sits under the plots',

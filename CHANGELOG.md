@@ -2,6 +2,30 @@
 
 ## [Unreleased] — task-first layout
 
+### Look: tone, contrast, colours, text size
+
+- **The page now follows the computer** until you choose: its light or dark
+  setting, and its more or less contrast setting. Before, it always opened
+  dark. A browser that had the dark or light button pressed keeps that.
+- **Tone**: Dark, Light, and a new **Sepia** (warm paper, brown-black ink).
+- **Contrast**: Soft, Standard, High. High is the palette of the last
+  contrast change; Standard is now the default; Soft lifts the dark
+  backgrounds, greys the light ones and quietens the accents.
+- All nine combinations are measured, in the stylesheet by a test and in a
+  browser on 457 text elements: text is 4.5:1 or better everywhere, 7:1 on
+  High.
+- **Waterfall colours**: Classic, Viridis, Cividis and Grey. The three new
+  ones get lighter all the way up, so a stronger signal is never darker,
+  and do not rely on telling red from green.
+- **Text size** (Small, Normal, Large: the page scales, and click-to-tune
+  lands on the same frequency at each), **Font** (the page's or the
+  computer's) and **Reduce motion**.
+- All of it is in Settings, General, Look, and applies to the Firmware and
+  About pages too. The Firmware page used to forget the theme; it no longer
+  does.
+- New: `web/js/look.js` (loaded in each page's head before first paint),
+  `tests/look_test.mjs`.
+
 ### A fuller Settings tab
 
 - The settings tabs are now **General, Advanced, Board, Diagnostics**, with

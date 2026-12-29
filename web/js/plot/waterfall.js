@@ -8,16 +8,39 @@
 
 import { cssVar } from './dom.js';
 
-// Waterfall colormap (0..1 -> rgb). The bottom of the range fades into the
-// page background so quiet bins recede and only energy lights up; above that
-// it runs blue -> green -> yellow -> red like a conventional waterfall.
-export function heat(t) {
-  t = Math.max(0, Math.min(1, t));
+// Waterfall colour maps (0..1 -> rgb). "classic" fades the bottom of the range
+// into a dark ground so quiet bins recede, then runs blue -> green -> yellow ->
+// red. The others are for eyes that confuse red and green: viridis and cividis
+// rise steadily in lightness from dark blue to yellow, and grey is lightness
+// alone. Chosen on the Settings tab; setColormap() switches every plot.
+const STOPS = {
+  viridis: ['440154', '482878', '3e4989', '31688e', '26828e', '1f9e89', '35b779', '6ece58', 'b5de2b', 'fde725'],
+  cividis: ['00224e', '123570', '3b496c', '575d6d', '707173', '8a8678', 'a59c74', 'c3b369', 'e1cc55', 'fee838'],
+  grey: ['0b0d10', 'f4f6f9'],
+};
+export const COLORMAPS = ['classic', 'viridis', 'cividis', 'grey'];
+const rgb = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+const RAMPS = Object.fromEntries(Object.entries(STOPS).map(([k, v]) => [k, v.map(rgb)]));
+let current = 'classic';
+const changed = new Set();
+/** Choose the map. Returns false for a name that is not one. Rows already drawn keep their colours until they scroll away. */
+export function setColormap(name) { if (!COLORMAPS.includes(name)) return false; if (name !== current) { current = name; for (const f of changed) f(name); } return true; }
+export const colormap = () => current;
+/** Be told when the map changes (a plot that keeps a table of colours rebuilds it). */
+export const onColormap = f => { changed.add(f); };
+function classic(t) {
   const r = 255 * Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 3)));
   const g = 255 * Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 2)));
   const b = 255 * Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 1)));
   const k = Math.min(1, t / 0.35);                 // 0 at the floor, 1 from 35 % up
   return [Math.round(r * k + 20 * (1 - k)), Math.round(g * k + 26 * (1 - k)), Math.round(b * k + 34 * (1 - k))];
+}
+export function heat(t, map = current) {
+  t = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0));
+  const ramp = RAMPS[map];
+  if (!ramp) return classic(t);
+  const x = t * (ramp.length - 1), i = Math.min(ramp.length - 2, Math.floor(x)), f = x - i, a = ramp[i], c = ramp[i + 1];
+  return [Math.round(a[0] + (c[0] - a[0]) * f), Math.round(a[1] + (c[1] - a[1]) * f), Math.round(a[2] + (c[2] - a[2]) * f)];
 }
 
 export class WaterfallView {

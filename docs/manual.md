@@ -898,6 +898,21 @@ The **Settings** tab has four parts: *General*, *Advanced*, *Board* and
   Advanced and recording controls between visits. Untick *Remember settings
   on this device* to stop and remove what was stored. *Export* and *Import*
   move them between computers as a small file; *Reset* puts them back.
+- **Look**: how the page is drawn, on every page of the site.
+
+  | Choice | Options |
+  |---|---|
+  | Tone | *Follow this computer* (its light or dark setting), Dark, Light, or Sepia, a warm paper colour |
+  | Contrast | *Follow this computer* (its more or less contrast setting, otherwise Standard), Soft, Standard, High |
+  | Waterfall colours | Classic (blue, green, yellow, red); Viridis and Cividis, which get steadily lighter from dark blue to yellow and suit eyes that confuse red and green; Grey |
+  | Text size | Small, Normal, Large. The whole page scales, plots included |
+  | Font | the page's own (Atkinson Hyperlegible) or the computer's |
+  | Reduce motion | no transitions or blinking, whatever the computer says |
+
+  Soft is for eyes that find strong contrast glaring. Every combination
+  keeps text at 4.5:1 against its background or better, and 7:1 on High.
+  The button in the top bar still flips between dark and light. Until you
+  choose, the page follows the computer.
 - **Saved setups**: type a name and press *Save the controls as they are*.
   The setup appears in the list with what it sets (frequency, rate, gain,
   decoder). *Use* sets the controls from it; *Delete* removes it. Saving

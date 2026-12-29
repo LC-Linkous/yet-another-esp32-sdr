@@ -8,10 +8,11 @@
 
 import { cssVar, fit } from './dom.js';
 import { drawBands } from './bands.js';
-import { heat } from './waterfall.js';
+import { heat, onColormap } from './waterfall.js';
 import { Cal } from './cal.js';
 
-const HEAT = Array.from({ length: 256 }, (_, i) => heat(i / 255));
+let HEAT = Array.from({ length: 256 }, (_, i) => heat(i / 255));
+onColormap(() => { HEAT = Array.from({ length: 256 }, (_, i) => heat(i / 255)); });   // the persistence display uses the waterfall's colours
 const PERSIST_DECAY = 0.94;   // per frame: a hit fades to ~10 % in about 40 frames
 // Equivalent noise bandwidth of the Hann window, in bins. Summing bins
 // over-counts spread-out power by this much, because neighbouring bins'

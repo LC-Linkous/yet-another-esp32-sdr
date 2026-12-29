@@ -452,15 +452,74 @@ header nav a { padding: 4px 2px; }
   --st-b:    #2459b3;
 }
 /* the console keeps its terminal look in both themes */
-:root[data-theme="light"] .termpanel, :root[data-theme="light"] .fwlog {
+:root[data-theme="light"] .termpanel, :root[data-theme="light"] .fwlog, :root[data-theme="sepia"] .termpanel, :root[data-theme="sepia"] .fwlog {
   color-scheme: dark;
   --text: #f4f6f9; --muted: #bcc5d2; --faint: #9ca6b6; --line: #3d4a61; --line-strong: #5d6d89; --bg-2: #10151c; --card: #131922; --card-hover: #1b2433;
   --st-ok: #4ad98a; --st-warn: #f0b429; --st-fail: #ff7b72; --st-b: #7fb0ff; --err: #ff8a8a; --grid: #2b3546;
   --cyan: #22d3ee; --magenta: #f472b6; --green: #4ade80; --yellow: #facc15; --accent: #22d3ee; --accent-dim: rgba(34, 211, 238, .12);
   color: var(--text);
 }
-:root[data-theme="light"] button.on, :root[data-theme="light"] #recStart.on { color: #ffffff; }
+:root[data-theme="light"] button.on, :root[data-theme="light"] #recStart.on, :root[data-theme="sepia"] button.on, :root[data-theme="sepia"] #recStart.on { color: #ffffff; }
 :root[data-theme="light"] .panel { box-shadow: 0 1px 2px rgba(23, 32, 43, .06); }
+/* ---- contrast and tone ------------------------------------------------------
+   The two blocks above are the HIGH contrast dark and light palettes, and what
+   a page without scripts shows. js/look.js sets data-theme (dark, light, sepia)
+   and data-contrast (soft, standard, high) on <html>; the blocks below are the
+   other combinations. Every one keeps text at 4.5:1 or better on its ground. */
+:root[data-theme="dark"][data-contrast="standard"] {
+  --bg: #0e1218; --bg-2: #141a22; --card: #171e28; --card-hover: #1f2835; --line: #2f3a4d; --line-strong: #4b5a73;
+  --text: #e8ebf0; --muted: #adb6c3; --faint: #8f99a9; --grid: #273040; --err: #f87171;
+}
+:root[data-theme="dark"][data-contrast="soft"] {
+  --bg: #171c23; --bg-2: #1c222b; --card: #202731; --card-hover: #28303c; --line: #343f4f; --line-strong: #4d5a6e;
+  --text: #d3d8df; --muted: #a7b0bd; --faint: #919aa8; --grid: #2c3644;
+  --cyan: #5fc7da; --magenta: #e48fb9; --green: #72d49b; --yellow: #e3c45c; --err: #f08f8f;
+  --cyan-dim: rgba(95, 199, 218, .13); --magenta-dim: rgba(228, 143, 185, .13); --green-dim: rgba(114, 212, 155, .13); --yellow-dim: rgba(227, 196, 92, .13);
+  --st-ok: #72d49b; --st-warn: #e3b85a; --st-fail: #f08f8f; --st-b: #8fb6f2;
+}
+:root[data-theme="light"][data-contrast="standard"] {
+  --bg: #f3f5f8; --bg-2: #e9edf2; --card: #ffffff; --card-hover: #eef1f5; --line: #c3cad6; --line-strong: #94a0b3;
+  --text: #17202b; --muted: #3f4a59; --faint: #566171; --grid: #d6dbe4;
+  --cyan: #0b6079; --magenta: #a81555; --green: #156b35; --yellow: #7d4f00; --err: #b42318;
+  --cyan-dim: rgba(11, 96, 121, .11); --magenta-dim: rgba(168, 21, 85, .10); --green-dim: rgba(21, 107, 53, .11); --yellow-dim: rgba(125, 79, 0, .11);
+}
+:root[data-theme="light"][data-contrast="soft"] {
+  --bg: #e9ebee; --bg-2: #e1e4e8; --card: #f4f5f6; --card-hover: #e6e9ec; --line: #c7ccd4; --line-strong: #9da6b3;
+  --text: #2b333e; --muted: #48525f; --faint: #5a6471; --grid: #d5d9df;
+  --cyan: #14607a; --magenta: #9d2a5e; --green: #256b3d; --yellow: #775108; --err: #a83a2e;
+  --cyan-dim: rgba(20, 96, 122, .10); --magenta-dim: rgba(157, 42, 94, .09); --green-dim: rgba(37, 107, 61, .10); --yellow-dim: rgba(119, 81, 8, .10);
+  --st-ok: #256b3d; --st-warn: #7d5606; --st-fail: #a83a2e; --st-b: #2f5ca8;
+}
+/* sepia: a warm paper ground with brown-black ink. High contrast first, then the two quieter ones. */
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --bg: #efe4cc; --bg-2: #e6d9bd; --card: #f8f0dc; --card-hover: #ece0c4; --line: #b3a07a; --line-strong: #7f6d4c;
+  --text: #1d150a; --muted: #3b2e1c; --faint: #4d3e28; --grid: #d6c8a6;
+  --cyan: #083b42; --magenta: #7d1f47; --green: #1f5527; --yellow: #5f3f00; --err: #8a2014;
+  --cyan-dim: rgba(8, 59, 66, .09); --magenta-dim: rgba(125, 31, 71, .11); --green-dim: rgba(31, 85, 39, .12); --yellow-dim: rgba(95, 63, 0, .12);
+  --accent-ink: #fff8e8;
+  --st-ok: #1f5527; --st-warn: #6b4700; --st-fail: #8a2014; --st-b: #214a8a;
+}
+:root[data-theme="sepia"][data-contrast="standard"] {
+  --bg: #efe6d3; --bg-2: #e6dcc6; --card: #f7f0e0; --card-hover: #ece2cc; --line: #c4b592; --line-strong: #9a8966;
+  --text: #2f2516; --muted: #4c3e2a; --faint: #5f503a; --grid: #dccfb2;
+  --cyan: #17585f; --magenta: #86294f; --green: #275c2e; --yellow: #694600; --err: #93291c;
+}
+:root[data-theme="sepia"][data-contrast="soft"] {
+  --bg: #ebe3d2; --bg-2: #e3dac6; --card: #f2ebdc; --card-hover: #e8dfcb; --line: #c9bc9d; --line-strong: #a39373;
+  --text: #3d3223; --muted: #554835; --faint: #64563f; --grid: #dbd0b6;
+  --cyan: #245f66; --magenta: #8c3a5b; --green: #35643b; --yellow: #6e4f0e; --err: #984033;
+  --st-ok: #35643b; --st-warn: #6e4f0e; --st-fail: #984033; --st-b: #36568c;
+}
+:root[data-theme="sepia"] .panel { box-shadow: 0 1px 2px rgba(60, 40, 10, .08); }
+
+/* text size: the whole page scales, plots included. Font: the page's own, or the computer's. */
+:root[data-text="small"] body { zoom: .9; }
+:root[data-text="large"] body { zoom: 1.15; }
+:root[data-font="system"] { --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+:root[data-motion="reduce"] * { transition: none !important; animation: none !important; }
+:root[data-motion="reduce"] { scroll-behavior: auto; }
+
 header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 
 /* ---- packets as a window view; the decoder choice lives in the strip ---- */
@@ -983,3 +1042,7 @@ tr.hwhit td:first-child { font-weight: 600; }
 #spanel-set .fwgroup:first-of-type { margin-top: 4px; }
 #spanel-set .rectable td { vertical-align: middle; }
 #storedBody td:first-child, #setupBody td:nth-child(2) { font-family: var(--sans); font-weight: 400; font-size: 14px; }
+.lookgrid { display: grid; grid-template-columns: max-content minmax(0, 26em); gap: 8px 14px; align-items: center; margin: 4px 0 12px; }
+.lookgrid label { color: var(--muted); font-size: 15px; }
+.lookgrid select { width: 100%; }
+@media (max-width: 600px) { .lookgrid { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
