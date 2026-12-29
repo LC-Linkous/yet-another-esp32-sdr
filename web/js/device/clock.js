@@ -26,12 +26,12 @@
 /** The computer's clock, epoch ms, finer than Date.now() (which counts whole milliseconds). */
 export const hostNow = () => performance.timeOrigin + performance.now();
 
-export const RATE_SPAN_MS = 20_000;        // points must span this before a rate is fitted
-export const UNFITTED_PPM = 40, FITTED_PPM = 5;   // drift allowed for per second away from the nearest point: before and after a rate is known
-const KEEP = 24;
+export const RATE_SPAN_MS = 60_000;        // quick exchanges must span this before a rate is fitted: over less, their jitter looks like a rate
+export const UNFITTED_PPM = 40;   // drift allowed for, per second away from the nearest exchange, until a rate is known (then: how well the rate is known)
+const KEEP = 24, LOCAL_MAX_AGE_MS = 30_000;
 
 export class BoardClock {
-  constructor() { this.points = []; this.offsetMs = null; this.rate = 0; this.anchor = null; this.fitted = false; }
+  constructor() { this.local = null; this.good = []; this.line = null; this.points = []; this.offsetMs = null; this.rate = 0; this.ratePpmUnc = UNFITTED_PPM; this.anchor = null; this.fitted = false; }
   get ready() { return this.anchor != null; }
   /** One exchange. Returns false when it showed the board's count running backwards (a restart): the clock is then empty but for this point. */
   add(point) {
@@ -48,26 +48,40 @@ export class BoardClock {
   }
   _fit() {
     const pts = this.points, best = pts.reduce((a, b) => (b.roundTripMs < a.roundTripMs ? b : a));
-    this.anchor = best; this.rate = 0; this.fitted = false;
-    const span = pts[pts.length - 1].hostMs - pts[0].hostMs;
-    if (pts.length >= 3 && span >= RATE_SPAN_MS) {
-      // the quicker half of the exchanges, a straight line through them: host = a + (1 + rate) * board
-      const good = [...pts].sort((a, b) => a.roundTripMs - b.roundTripMs).slice(0, Math.max(3, Math.ceil(pts.length / 2)));
+    this.anchor = best; this.rate = 0; this.fitted = false; this.ratePpmUnc = UNFITTED_PPM;
+    // only exchanges nearly as quick as the best: a slow one was held up somewhere, and where is not known
+    const good = pts.filter(p => p.roundTripMs <= best.roundTripMs * 1.5 + 0.3), span = good.length ? good[good.length - 1].hostMs - good[0].hostMs : 0;
+    this.good = good; this.line = null;
+    // Until a rate is known, board time is carried over from one recent quick exchange. It is kept for as long as
+    // nothing as quick has come and it is under half a minute old: changing it moves every time a little, so it is
+    // changed rarely, and an old one lets the crystals' difference build up.
+    const newest = pts[pts.length - 1];
+    if (!this.local || !pts.includes(this.local) || newest.roundTripMs <= this.local.roundTripMs || newest.hostMs - this.local.hostMs > LOCAL_MAX_AGE_MS)
+      this.local = pts.filter(p => newest.hostMs - p.hostMs <= LOCAL_MAX_AGE_MS).reduce((a, b) => (b.roundTripMs < a.roundTripMs ? b : a));
+    if (good.length >= 4 && span >= RATE_SPAN_MS) {
+      // a straight line through them: host = a + (1 + rate) * board
       const mx = good.reduce((s, p) => s + p.boardUs / 1000, 0) / good.length, my = good.reduce((s, p) => s + p.hostMs, 0) / good.length;
       let sxx = 0, sxy = 0; for (const p of good) { const dx = p.boardUs / 1000 - mx; sxx += dx * dx; sxy += dx * (p.hostMs - my); }
       const slope = sxx > 0 ? sxy / sxx : 1;
-      if (Math.abs(slope - 1) < 500e-6) { this.rate = slope - 1; this.fitted = true; }      // more than 500 ppm is not a crystal: the points are wrong
+      // how well the line can be known: the exchanges' own slack over the time they span (1 ms over 1 s is 1000 ppm)
+      const unc = Math.max(2, best.roundTripMs / (span / 1000) * 1000);
+      // more than 100 ppm is not a crystal, and a line known no better than the allowance it replaces is no gain
+      if (Math.abs(slope - 1) < 100e-6 && unc < UNFITTED_PPM / 2) { this.rate = slope - 1; this.fitted = true; this.ratePpmUnc = unc; this.line = { mx, my, slope }; }
     }
   }
-  toHostMs(boardUs) { const a = this.anchor; return a ? a.hostMs + (boardUs - a.boardUs) / 1000 * (1 + this.rate) : null; }
-  /** Half the best round trip, plus the drift that may have built up since the nearest exchange. */
+  toHostMs(boardUs) {
+    if (!this.anchor) return null;
+    if (this.line) return this.line.my + (boardUs / 1000 - this.line.mx) * this.line.slope;       // the line through all the quick exchanges
+    const a = this.local; return a.hostMs + (boardUs - a.boardUs) / 1000;
+  }
+  /** Half the round trip of the exchange it rests on, plus the drift that may have built up between there and the time asked about. */
   uncertaintyMs(atBoardUs) {
     if (!this.anchor) return null;
-    const away = Math.min(...this.points.map(p => Math.abs(atBoardUs - p.boardUs))) / 1e6;       // seconds from the nearest point
-    return this.anchor.roundTripMs / 2 + away * (this.fitted ? FITTED_PPM : UNFITTED_PPM) / 1000;
+    if (this.line) { let away = Infinity; for (const p of this.good) away = Math.min(away, Math.abs(atBoardUs - p.boardUs)); return this.anchor.roundTripMs / 2 + away / 1e6 * this.ratePpmUnc / 1000; }
+    return this.local.roundTripMs / 2 + Math.abs(atBoardUs - this.local.boardUs) / 1e6 * UNFITTED_PPM / 1000;
   }
   /** For reports and the rack: what the clock rests on. */
-  summary() { return this.anchor ? { points: this.points.length, bestRoundTripMs: this.anchor.roundTripMs, ratePpm: this.fitted ? +(this.rate * 1e6).toFixed(2) : null } : null; }
+  summary() { return this.anchor ? { points: this.points.length, bestRoundTripMs: this.anchor.roundTripMs, ratePpm: this.fitted ? +(this.rate * 1e6).toFixed(2) : null, ratePpmKnownTo: this.fitted ? +this.ratePpmUnc.toFixed(1) : null } : null; }
 }
 
 export const ARRIVAL_UNCERTAINTY_MS = 25;   // a capture timed only by when it reached the page (stock firmware, the simulator)

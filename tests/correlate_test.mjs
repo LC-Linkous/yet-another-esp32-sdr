@@ -71,3 +71,37 @@ assert.equal(pass('board != b', two), false); assert.equal(pass('board == c', on
 assert.equal(pass('boards == 2 && board == a', two), true); assert.equal(pass('has board', { type: 'ADV_IND' }), false, 'a packet from before boards had letters');
 assert.equal(conditionFor('board', one), 'board == c'); assert.equal(conditionFor('board', { type: 'x' }), null);
 console.log('correlate: ok');
+
+// ---- board against board ----
+{
+  const { PairStats, middle, levelReading, ppm, MIN_SHARED } = await import('../web/js/ui/correlate.js');
+  assert.deepEqual(middle([]), { n: 0, mid: null, spread: null }); assert.deepEqual(middle([3, 1, 2]), { n: 3, mid: 2, spread: 1.4826 }); assert.equal(middle([1, 2, 3, 100]).mid, 2.5, 'one wild value does not move the middle');
+  let s = 99; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, noise = k => (rnd() + rnd() + rnd() - 1.5) * k;
+  // three boards: B's antenna is 6 dB down and its clock 0.8 ms late; C is 2 dB up, 2.5 ms early, and shares packets with B only
+  const truth = { A: { db: 0, ms: 0, khz: 0 }, B: { db: -6, ms: 0.8, khz: 14 }, C: { db: 2, ms: -2.5, khz: -9 } };
+  const mm = new Matcher(), st = new PairStats(); let k = 0;
+  const hear = (id, t, raw, level, own) => { const p = pkt(id, t + truth[id].ms / 1000 + noise(0.0002), { raw, tcUnc: 3, rssiDbfs: level + truth[id].db + noise(0.6), meanKHz: own + truth[id].khz + noise(0.4) }); const first = mm.take(p); if (first) st.note(first); return first; };
+  for (let i = 0; i < 300; i++) { const t = 1000 + i * 0.1, raw = 'aa' + (k++).toString(16).padStart(6, '0'), level = -60 + noise(10), own = noise(30);
+    if (i % 2) { hear('A', t, raw, level, own); hear('B', t, raw, level, own); } else { hear('C', t, raw, level, own); hear('B', t, raw, level, own); } }
+  const rows = st.summary(); assert.deepEqual(rows.map(r => `${r.a}${r.b}:${r.n}`), ['AB:150', 'BC:150']);
+  const ab = rows[0], bc = rows[1], close = (v, want, tol, msg) => assert.ok(Math.abs(v - want) <= tol, `${msg}: ${v} against ${want}`);
+  close(ab.level.mid, -6, 0.3, 'B against A, level'); close(ab.time.mid, 0.8, 0.05, 'B against A, time'); close(ab.freq.mid, 14, 0.2, 'B against A, frequency'); assert.ok(ab.level.spread < 1.2 && ab.time.spread < 0.2);
+  close(bc.level.mid, 8, 0.3, 'C against B, level'); close(bc.time.mid, -3.3, 0.05, 'C against B, time'); close(bc.freq.mid, -23, 0.2, 'C against B, frequency'); assert.equal(ab.clocksAllowMs, 6);
+  // the packet's own bits and the sender's error (the ±30 kHz above) cancel between two boards: the spread is the boards' own
+  assert.ok(ab.freq.spread < 1, String(ab.freq.spread));
+  // step 2: every board against A, C through B
+  const off = st.offsets('A'); assert.deepEqual([...off.keys()].sort(), ['A', 'B', 'C']); close(off.get('B').ms, 0.8, 0.05, 'B offset'); close(off.get('C').ms, -2.5, 0.08, 'C offset, through B'); assert.deepEqual(off.get('C').via, ['A', 'B']); assert.equal(off.get('A').ms, 0);
+  assert.ok(off.get('C').spread >= off.get('B').spread, 'a longer chain is no steadier than its links');
+  close(st.offsets('C').get('A').ms, 2.5, 0.08, 'the same, seen from C'); assert.equal(st.offsets('Z').get('A').ms, 0, 'an unknown reference falls back to the first board');
+  assert.match(levelReading(ab), /^B hears 6\.\d dB less than A$/); assert.match(levelReading(bc), /^B hears [78]\.\d dB less than C$/);
+  // too few shared packets: no offset, and the reading says so
+  const few = new PairStats(), m2 = new Matcher(); for (let i = 0; i < MIN_SHARED - 1; i++) { m2.take(pkt('A', i)); const f = m2.take(pkt('B', i)); few.note(f); }
+  assert.equal(few.offsets('A').size, 0); assert.match(levelReading(few.summary()[0]), /^7 shared so far: 8 are needed/);
+  // equal levels, and a difference that will not hold still
+  const eq = { a: 'A', b: 'B', level: { n: 50, mid: 0.4, spread: 0.5 } }; assert.match(levelReading(eq), /same level/);
+  assert.match(levelReading({ a: 'A', b: 'B', level: { n: 50, mid: 5, spread: 4 } }), /^A hears 5\.0 dB less than B, but it varies by ±4\.0 dB/);
+  assert.equal(ppm(24.02, 2402), 10); assert.equal(ppm(null, 2402), null);
+  // the store stays bounded, and clear empties it
+  const big = new PairStats(), m3 = new Matcher(); for (let i = 0; i < 1000; i++) { m3.take(pkt('A', i, { raw: 'bb' + i })); big.note(m3.take(pkt('B', i, { raw: 'bb' + i }))); } assert.equal(big.summary()[0].n, 1000); assert.equal(big.summary()[0].level.n, 400); big.clear(); assert.deepEqual(big.summary(), []);
+  console.log('pairs: ok');
+}

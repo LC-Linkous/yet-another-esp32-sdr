@@ -2,6 +2,61 @@
 
 ## [Unreleased] — task-first layout
 
+### Measuring with a transmitting board
+
+- **Measure view** and **+ Transmitter**: a board running the Test tone or
+  Signal source image connects beside the receivers.
+- **Four tone measurements**, run on every connected receiver at once:
+  level and frequency, gain steps (dB per gain index and where it stops
+  following), passband (3 dB width and flatness), and a sweep of 2402 to
+  2480 MHz with an optional kept reference.
+- **Signal source packets caught**: per source and receiver, caught, sent
+  meanwhile, share, level, and level against the best receiver.
+- Results download as JSON with no device address.
+- The tone is turned off after every measurement, on Stop and on
+  disconnect.
+- Not checked on hardware. Checked against fake boards with a known gain
+  law, loss, tuning error, passband and a notch between the boards, all of
+  which the measurements recovered.
+
+### Survey
+
+- **Survey view**: steps the boards across a wide range and stitches one
+  spectrum, mean and max hold. Ranges: 2.4 GHz band, 300 MHz around it,
+  5 GHz Wi-Fi, 5.8 GHz video channels, everything the chip receives, or
+  custom. One board is enough; several share the range.
+- **Quietest channels** by busy share (Wi-Fi 1/6/11, 802.15.4 11 to 26),
+  a per-channel table, and **what stands out** with a guess from width
+  and position ("looks like Wi-Fi on channel 6").
+- **Files**: the stitched spectrum as CSV, and busy share per channel by
+  the minute for long runs.
+- Runs at 16 MS/s or less on the middle four fifths of each capture, so
+  the receivers' own spike and spur stay out.
+- Not checked on hardware: how long a board needs to settle after each
+  step (the first capture after a retune is not used).
+
+### Boards compared on the packets they share
+
+- **Compare boards** tab in the dock (with several boards). For each pair,
+  over the packets both decoded: level difference, what is left of the
+  time difference, and tuning difference in kHz and ppm, each with how
+  much it varies, and a sentence reading the level.
+- **Clocks lined up on shared packets.** Each board's offset from the
+  first is worked out from the pairs, through a third board if needed.
+  Packets carry `tcAligned`; the opened row shows the time difference
+  before and after.
+- **Download comparison (.json)**: counts and differences only, no device
+  address.
+- BLE packets carry `meanKHz`, the mean frequency over the packet, which
+  is what the tuning comparison uses.
+- **The crystal rate is fitted more carefully.** It now needs quick
+  exchanges spanning a minute and reports how well it is known. Twenty
+  seconds of ordinary exchanges could give a rate that was wrong by
+  hundreds of ppm, which fake boards showed. Board time is carried over
+  from the nearest quick exchange, not from a single distant one.
+- Not built from this stage: recording and replay of a several-board
+  session.
+
 ### Seeing and setting up several boards
 
 - **Boards view**: every board's spectrum at once, as a row each or on one
@@ -31,7 +86,7 @@
 - **A common time for every packet** (`tc`, `tcUnc`). On this project's
   receiver build the board's clock is read a few times at the start and
   every ten seconds after, and captures are placed from the board time they
-  carry; after twenty seconds the crystal's rate is fitted too. Stock
+  carry; once quick exchanges span a minute the crystal's rate is fitted too. Stock
   firmware and the simulator are timed by arrival, ±25 ms.
 - Only the selected board's captures are kept: bursts, I/Q views and Track
   measurements are for its packets. Auto tune and Optimize rate act on it.

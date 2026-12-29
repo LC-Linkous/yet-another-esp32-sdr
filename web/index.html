@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.43.0">
+<link rel="stylesheet" href="css/style.css?v=1.46.0">
 </head>
 <body>
 <div class="wrap">
@@ -329,6 +329,47 @@
     <canvas id="boardsView" role="img" aria-label="The spectrum of every connected board" title="Click a board to put the views and controls on it"></canvas>
     <div class="spechint" id="boardsReadout">With one board this shows that board. Connect another with + Board to see them together.</div>
   </div>
+  <div class="viewblock" data-view="survey" data-label="Survey">
+    <div class="viewtools">
+      <label class="inline" title="The range to cover. With several boards connected, they share it.">Range <select id="svRange"></select></label>
+      <span id="svCustom" hidden><label class="inline">from <input id="svLo" type="number" min="100" max="6000" step="1" value="2400" style="width:5.5em"> MHz</label> <label class="inline">to <input id="svHi" type="number" min="100" max="6000" step="1" value="2484" style="width:5.5em"> MHz</label></span>
+      <button id="svStart" class="small" aria-pressed="false" title="Step every connected board across the range and build one spectrum from what they see. Runs until stopped; the longer it runs, the more it has seen.">Start survey</button>
+      <button id="svClear" class="small" title="Forget what the survey has gathered and begin again">Start again</button>
+      <button id="svCsv" class="small" disabled title="The stitched spectrum as a file: frequency, mean, max hold and how many looks, per quarter MHz">Spectrum (.csv)</button>
+      <button id="svLog" class="small" disabled title="How busy each channel was, one row per minute of the survey. For runs of hours.">Busy by minute (.csv)</button>
+    </div>
+    <canvas id="surveyView" role="img" aria-label="The stitched spectrum of the survey: mean and max hold against frequency" title="Filled: the mean over every look. Line: the highest seen. Click to tune the selected board there (when no survey is running)."></canvas>
+    <div class="spechint" id="surveyReadout">A survey steps the boards across a range much wider than one capture and stitches what they see. It works with one board; with several it covers the range faster.</div>
+    <div class="spechint" id="svQuiet"></div>
+    <ol id="svFound" class="anomlist" aria-label="What stands out of the survey, strongest first"></ol>
+    <details class="svdetails"><summary>Channels</summary>
+      <div class="pktwrap"><table class="pkttable cmptable"><thead><tr><th>channel</th><th>MHz</th><th title="How many captures looked at this channel">looks</th><th title="Share of those looks in which the channel was more than 10 dB above the floor">busy</th><th>mean</th><th>max</th></tr></thead><tbody id="svChannels"></tbody></table></div>
+    </details>
+  </div>
+  <div class="viewblock" data-view="bench" data-label="Measure">
+    <div class="viewtools">
+      <button id="bnAdd" class="small" title="Connect a board running the Test tone or the Signal source image, beside the receivers. It takes no captures: the page tells it what to send while the receivers measure.">+ Transmitter</button>
+      <span id="bnTx" class="bntx"></span>
+      <span id="bnTxNone" class="hint">No transmitting board connected. Flash the Test tone or Signal source image from the Firmware page, then connect it here.</span>
+    </div>
+    <div class="viewtools" id="bnToneTools">
+      <label class="inline" title="The tone board makes even frequencies from 2402 to 2480 MHz">Tone at <input id="bnMhz" type="number" min="2402" max="2480" step="2" value="2440" style="width:5.5em"> MHz</label>
+      <label class="inline" title="How far the tone board turns its output down, 0 to 40 dB. Start high when the boards are close together: a tone that overloads the receiver measures nothing.">attenuation <input id="bnAtten" type="number" min="0" max="40" step="1" value="20" style="width:4.5em"> dB</label>
+      <button id="bnLevel" class="small bnrun" data-run="level" disabled title="Every receiver measures the tone once: its level, how far over the floor, and how far off frequency. With several receivers, this is their difference on the same signal at the same moment.">Level and frequency</button>
+      <button id="bnGain" class="small bnrun" data-run="gain" disabled title="The tone stays put while each receiver steps through its gain indices: how many dB one index really is, and where the receiver stops following.">Gain steps</button>
+      <button id="bnPass" class="small bnrun" data-run="passband" disabled title="The tone stays put while each receiver is tuned so the tone lands across its span: the shape of the receiver's own response.">Passband</button>
+      <button id="bnSweep" class="small bnrun" data-run="sweep" disabled title="The tone steps from 2402 to 2480 MHz and the receivers follow it: the level against frequency of whatever is between the two boards (antennas, a cable, a filter).">Sweep the band</button>
+      <button id="bnRef" class="small" disabled title="Keep the last sweep as the reference. Later sweeps are then also shown against it: connect the boards directly (through an attenuator) for the reference, then put the part to measure between them.">Keep as reference</button>
+      <button id="bnStop" class="small" disabled>Stop</button>
+      <button id="bnSave" class="small" disabled title="The last measurement as a file. It holds levels and settings and no device address, so it is safe to keep with the project.">Results (.json)</button>
+    </div>
+    <canvas id="benchView" role="img" aria-label="The last measurement, one line per receiver"></canvas>
+    <div class="spechint" id="benchReadout">Measurements here use a board that transmits. The tone board is this project's Test tone image; its output level is not calibrated, so every result is a difference: between gain settings, frequencies, boards, or before and after.</div>
+    <ul id="bnNotes" class="anomlist" aria-label="What the last measurement found, per receiver"></ul>
+    <h3 class="subhead">Signal source packets caught</h3>
+    <p class="hint" id="bnCatchNone">None decoded yet. A board running the Signal source image sends numbered packets; with a decoder on, each receiver's share of them and their level appear here. The source does not need to be connected to this page.</p>
+    <div class="pktwrap"><table class="pkttable cmptable" id="bnCatchTable" hidden><thead><tr><th>source</th><th>kind</th><th>board</th><th title="Distinct packets this board decoded">caught</th><th title="How many the source sent between the first and the last caught (from their numbers)">sent meanwhile</th><th title="A burst receiver listens a few percent of the time, so this is mostly that. Compare boards with each other.">share</th><th>level</th><th title="This board's level against the board that hears this source best">against best</th></tr></thead><tbody id="bnCatch"></tbody></table></div>
+  </div>
   <div class="viewblock" data-view="track" data-label="Track">
     <div class="viewtools">
       <label class="inline" title="How far back the track looks">Last <select id="trackWindow"><option value="60">60 s</option><option value="300" selected>5 min</option><option value="1800">30 min</option><option value="0">everything</option></select></label>
@@ -362,6 +403,7 @@
       <button class="small" role="tab" id="dockTabPackets" aria-selected="true" aria-controls="dockPackets">Packets</button>
       <button class="small" role="tab" id="dockTabDevices" aria-selected="false" aria-controls="dockDevices" tabindex="-1">Devices</button>
       <button class="small" role="tab" id="dockTabCensus" aria-selected="false" aria-controls="dockCensus" tabindex="-1">Census</button>
+      <button class="small" role="tab" id="dockTabCompare" aria-selected="false" aria-controls="dockCompare" tabindex="-1" hidden title="With several boards: how they differ on the packets they both decoded">Compare boards</button>
     </div>
     <span class="paneltools">
       <button id="pktPause" class="small">Pause table</button>
@@ -428,6 +470,27 @@
       </div>
       <h3 class="subhead">Arrivals and departures</h3>
       <ol id="censusEvents" class="anomlist" aria-label="Arrivals and departures, newest first"></ol>
+    </div>
+    <div id="dockCompare" role="tabpanel" aria-labelledby="dockTabCompare" hidden>
+      <div class="censushead">
+        <span id="cmpState" class="hint" role="status"></span>
+        <button id="cmpReport" class="small" disabled title="The tables below as a file. It holds counts and differences between boards, and no device address, so it is safe to keep with the project.">Download comparison (.json)</button>
+        <button id="cmpClear" class="small" title="Forget the comparisons so far and start measuring again, for instance after moving a board or an antenna. The packet list is kept.">Start again</button>
+      </div>
+      <p class="hint">Put the boards on the same channel (<em>Set up boards… → All on the selected board's frequency</em>) with a decoder on. Each packet two boards both decode is one comparison; the tables show the middle of the last 400 and how much they vary. Levels are each board's own dBFS, so a difference includes any difference in gain setting: use the same fixed gain on both to compare antennas or placement.</p>
+      <div class="pktwrap">
+        <table class="pkttable cmptable">
+          <thead><tr><th>board</th><th>chip</th><th>tuned</th><th>decoded</th><th>only here</th><th title="Where this board's capture times come from">timing</th><th title="This board's clock against the first board's, from the packets they share. Applied to give each packet its aligned time (tcAligned).">clock, from shared packets</th></tr></thead>
+          <tbody id="cmpBoards"></tbody>
+        </table>
+      </div>
+      <h3 class="subhead">Pairs</h3>
+      <div class="pktwrap">
+        <table class="pkttable cmptable">
+          <thead><tr><th>pair</th><th>shared</th><th title="Level of the second board minus the first, on the same packets: the middle, and how much it varies">level</th><th title="Arrival time on the second board's clock minus the first's: what is left of the two clocks' disagreement">time</th><th title="Tuning of the second board against the first, from the same packets, and what that is in parts per million of the carrier">frequency</th><th>reading</th></tr></thead>
+          <tbody id="cmpPairs"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div>
@@ -572,6 +635,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.43.0"></script>
+<script type="module" src="js/app.js?v=1.46.0"></script>
 </body>
 </html>

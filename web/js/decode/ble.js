@@ -171,6 +171,10 @@ export function decodeBle(frame, ctx, { maxPackets = 8 } = {}) {
       p.t = t; p.channel = ch; p.mhz = mhz;
       // packet spans AA (32 symbols) + PDU + CRC (p.bits symbols) from p.s0
       Object.assign(p, measure(i, q, p.s0 ?? 0, 32 + (p.bits || 0), noise));
+      // The mean frequency over the packet, against where this board thinks the channel is. It holds the board's
+      // tuning error and the sender's, plus a part that depends on the packet's own bits; two boards that decode
+      // the same packet share the last two, so the difference between them is the difference in their tuning.
+      { const a = Math.max(1, p.s0 ?? 0), b = Math.min(d.length, a + (32 + (p.bits || 0)) * SPS); if (b - a >= 64) { let sum = 0; for (let k = a; k < b; k++) sum += d[k]; p.meanKHz = +(sum / (b - a) * OUT_RATE / (2 * Math.PI) / 1000).toFixed(2); } }
       packets.push(p);
       if (packets.length >= maxPackets) return { packets, detections, crcFails };
     }

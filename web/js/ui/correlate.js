@@ -23,7 +23,7 @@
 export const MATCH_MARGIN_MS = 1, MATCH_WINDOW_S = 3;
 
 const keyOf = p => (p.crcOk && typeof p.raw === 'string' && p.raw ? `${p._decoder || p.decoder || ''}|${p.channel ?? ''}|${p.raw}` : null);
-const hearing = p => ({ board: p.board, rssiDbfs: p.rssiDbfs ?? null, snrDb: p.snrDb ?? null, tc: p.tc });
+const hearing = p => ({ board: p.board, rssiDbfs: p.rssiDbfs ?? null, snrDb: p.snrDb ?? null, tc: p.tc, tcUnc: p.tcUnc ?? null, meanKHz: p.meanKHz ?? null });
 
 /**
  * Put a decoded packet on the common clock. meta is what the capture carried: { board, tc (capture start, seconds
@@ -88,3 +88,63 @@ export class Coverage {
     return s.boards.map(b => `${b.id} ${b.heard} (${b.only} only here)`).join(' · ') + ` · ${s.shared} heard by more than one` + (s.estimate ? ` · about ${s.estimate} sent, if the boards capture independently` : '');
   }
 }
+
+// ---- board against board ----
+// Every packet two boards both decoded is one measurement of how the two differ: in level (antenna, placement,
+// gain), in time (what is left of their clocks' disagreement) and in frequency (their crystals). One packet says
+// little; the middle of a few hundred says a lot, and the spread says how far to trust it.
+const KEEP = 400;
+const median = v => { if (!v.length) return null; const s = Float64Array.from(v).sort(), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+/** Middle and spread (the median distance from the middle, scaled to read like a standard deviation). */
+export function middle(v) { const m = median(v); if (m == null) return { n: 0, mid: null, spread: null }; return { n: v.length, mid: m, spread: 1.4826 * median(v.map(x => Math.abs(x - m))) }; }
+export const MIN_SHARED = 8;        // fewer shared packets than this and a pair says nothing yet
+
+export class PairStats {
+  constructor() { this.clear(); }
+  clear() { this.pairs = new Map(); }
+  /** Call when `first` (a packet) has just gained a hearing: every other board that has it is compared with the new one. */
+  note(first) {
+    const b = first.heard[first.heard.length - 1];
+    for (const a of first.heard.slice(0, -1)) {
+      const [x, y] = a.board < b.board ? [a, b] : [b, a], key = `${x.board}|${y.board}`;
+      let p = this.pairs.get(key); if (!p) this.pairs.set(key, p = { a: x.board, b: y.board, n: 0, level: [], time: [], freq: [], timeUnc: [] });
+      p.n++;
+      const push = (list, v) => { if (Number.isFinite(v)) { list.push(v); if (list.length > KEEP) list.shift(); } };
+      push(p.level, x.rssiDbfs != null && y.rssiDbfs != null ? y.rssiDbfs - x.rssiDbfs : NaN);
+      push(p.time, (y.tc - x.tc) * 1000); push(p.timeUnc, (x.tcUnc ?? NaN) + (y.tcUnc ?? NaN));
+      push(p.freq, x.meanKHz != null && y.meanKHz != null ? y.meanKHz - x.meanKHz : NaN);
+    }
+  }
+  /** One row per pair, b against a (b − a): { a, b, n, level, time, freq: { n, mid, spread }, clocksAllowMs }. */
+  summary() {
+    return [...this.pairs.values()].sort((p, q) => (p.a + p.b).localeCompare(q.a + q.b)).map(p => ({ a: p.a, b: p.b, n: p.n, level: middle(p.level), time: middle(p.time), freq: middle(p.freq), clocksAllowMs: median(p.timeUnc) }));
+  }
+  /**
+   * The second step of the common time base: how far each board's clock sits from the reference board's, in ms,
+   * worked out from the packets they share, through other boards where two share none directly.
+   * Returns Map(board -> { ms, spread, via }) with the reference at 0. Boards that cannot be reached are absent.
+   */
+  offsets(reference) {
+    const rows = this.summary().filter(r => r.time.n >= MIN_SHARED), ids = [...new Set(rows.flatMap(r => [r.a, r.b]))].sort();
+    const ref = reference != null && ids.includes(reference) ? reference : ids[0], out = new Map(); if (ref == null) return out;
+    out.set(ref, { ms: 0, spread: 0, via: [] });
+    for (let grew = true; grew;) {
+      grew = false;
+      // of the links from a placed board to an unplaced one, take the steadiest first
+      const next = rows.flatMap(r => (out.has(r.a) && !out.has(r.b) ? [{ from: r.a, to: r.b, ms: r.time.mid, spread: r.time.spread }] : out.has(r.b) && !out.has(r.a) ? [{ from: r.b, to: r.a, ms: -r.time.mid, spread: r.time.spread }] : []))
+        .sort((p, q) => (out.get(p.from).spread + p.spread) - (out.get(q.from).spread + q.spread))[0];
+      if (next) { const f = out.get(next.from); out.set(next.to, { ms: f.ms + next.ms, spread: Math.hypot(f.spread, next.spread), via: [...f.via, next.from] }); grew = true; }
+    }
+    return out;
+  }
+}
+
+/** A pair's level difference in words: who hears less, by how much, and whether that is settled. */
+export function levelReading(row) {
+  const l = row.level; if (l.n < MIN_SHARED) return `${l.n} shared so far: ${MIN_SHARED} are needed before a difference means anything`;
+  const d = Math.abs(l.mid), who = l.mid < 0 ? row.b : row.a, other = l.mid < 0 ? row.a : row.b, steady = l.spread <= Math.max(1.5, d / 2);
+  if (d < 1) return `${row.a} and ${row.b} hear these packets at the same level (within 1 dB)`;
+  return `${who} hears ${d.toFixed(1)} dB less than ${other}` + (steady ? '' : `, but it varies by ±${l.spread.toFixed(1)} dB from packet to packet: placement or fading, not a fixed loss`);
+}
+/** A frequency difference between two boards as parts per million of the carrier. */
+export const ppm = (kHz, carrierMHz) => (kHz == null || !carrierMHz ? null : kHz / carrierMHz * 1000);

@@ -26,7 +26,14 @@ import { SimSdr } from './device/sim.js';
 import { gateFor, noiseCeiling, GateTally, GATE_CALIBRATION, FLAG_PROBES } from './device/gate.js';
 import { Rack, MAX_BOARDS } from './device/rack.js';
 import { captureTime, hostNow, ARRIVAL_UNCERTAINTY_MS } from './device/clock.js';
-import { BoardsView } from './plot/boardsview.js';
+import { BoardsView, boardColour } from './plot/boardsview.js';
+import { SurveyView } from './plot/surveyview.js';
+import { XYView } from './plot/xyview.js';
+import { Transmitter } from './device/transmitter.js';
+import * as Bench from './ui/bench.js';
+import { surveyRate } from './ui/survey.js';
+import { RANGES as SURVEY_RANGES, planSurvey, chipRange, Stitch, emitters, quietestText, OccupancyLog, USABLE as SURVEY_USABLE } from './ui/survey.js';
+import { levelReading, ppm as pairPpm } from './ui/correlate.js';
 import { PRESETS as BOARD_PRESETS, plan as boardPlan } from './ui/boardpresets.js';
 import { SigmfPlayer } from './device/player.js';
 import { initRecorder } from './ui/recorder.js';
@@ -445,7 +452,9 @@ async function loop(board) {
     try {
       const mine = board === rack.selected;
       if (!mine && !board.settings) { await new Promise(r => setTimeout(r, 50)); continue; }   // between being selected and being told what to run with
-      const s = mine ? settings() : { ...board.settings }, want = mine && radio.hasGate ? gateFor($('#gate').value, s, gateCal) : {};
+      const s = mine ? settings() : { ...board.settings }, sweep = board.sweep, want = mine && radio.hasGate && !sweep && !board.probe ? gateFor($('#gate').value, s, gateCal) : {};
+      if (sweep) { s.frequency = sweep.centres[sweep.i]; s.rate = sweep.rate; }      // a survey is running: this board is on one of its steps
+      const probe = board.probe; if (probe) { Object.assign(s, probe.over); delete s.gate; }   // a measurement wants these captures (see takeCaptures)
       if (want.gate) s.gate = want.gate; else if (want.probe) s.gate = want.probe;
       const cap = await radio.capture(s);
       if (!board.running) break;                // Disconnect landed while the capture was in flight
@@ -455,6 +464,12 @@ async function loop(board) {
         const when = captureTime(board.clock, { boardUs: cap.boardUs, samples: cap.iq.length / 2, rate: cap.rate }, hostNow());
         cap.tc = when.startMs / 1000; cap.tcUnc = when.uncMs; board.timedBy = when.by;
         board.last = { bins: cap.spectrum, center: cap.frequency, rate: cap.rate, t: cap.tc };
+      }
+      if (sweep && cap.iq && board.sweep === sweep) surveyNote(board, sweep, cap);
+      if (probe && cap.iq && board.probe === probe) {
+        if (probe.skip) probe.skip = false;                // the first one may have begun before the new frequency or gain took hold
+        else probe.got.push({ bins: cap.spectrum, frequency: cap.frequency, rate: cap.rate });
+        if (probe.got.length >= probe.n) { board.probe = null; probe.resolve(probe.got); }
       }
       await keepClock(board);
       if (board !== rack.selected || !mine) {
@@ -597,13 +612,181 @@ function drawRack() {
     const item = $('#rackList').children[i], [id, name, state] = item.firstChild.children, mine = b === rack.selected, s = b.stats;
     const at = mine ? Number($('#freq').value) : b.settings?.frequency ?? s.frequency;
     id.textContent = b.id; name.textContent = `${b.device ?? 'connecting…'}${b.label ? ` “${b.label}”` : ''}${simNote(b)}`;
-    state.textContent = !b.connected ? 'connecting…' : b.paused ? `${mhz(at)} · paused` : `${mhz(at)} · ${s.perSecond == null ? '—' : s.perSecond.toFixed(1)} captures/s${s.peakDb == null ? '' : ` · peak ${Math.round(s.peakDb)} dBFS`}`;
+    state.textContent = !b.connected ? 'connecting…' : b.paused ? `${mhz(at)} · paused` : `${b.sweep ? 'surveying' : mhz(at)} · ${s.perSecond == null ? '—' : s.perSecond.toFixed(1)} captures/s${s.peakDb == null ? '' : ` · peak ${Math.round(s.peakDb)} dBFS`}`;
     item.firstChild.setAttribute('aria-pressed', String(mine));
     item.firstChild.title = (mine ? 'The views and controls are on this board.' : 'Put the views and controls on this board. It keeps capturing meanwhile, with the settings it was left with.') + ' ' + clockNote(b);
     item.lastChild.title = `Disconnect board ${b.id}`; item.lastChild.setAttribute('aria-label', item.lastChild.title);
   }
 }
 setInterval(() => { if (rack.size > 1 && !document.hidden) drawRack(); }, 500);
+// ---- measurements with a transmitting board (ui/bench.js, device/transmitter.js) ----
+/** Have a board take n captures with some settings overridden (frequency, rate, gain); resolves with their spectra. */
+function takeCaptures(board, over, n = 4) {
+  return new Promise((resolve, reject) => {
+    const p = { over, n, got: [], skip: true, resolve }; board.probe = p;
+    setTimeout(() => { if (board.probe === p) { board.probe = null; reject(new Error(`board ${board.id} delivered no captures`)); } }, 8000);
+  });
+}
+const transmitters = []; let txCount = 0;
+const bench = { running: null, last: null, reference: null };
+const benchView = new XYView($('#benchView'));
+function drawTransmitters() {
+  $('#bnTxNone').hidden = transmitters.length > 0;
+  $('#bnTx').replaceChildren(...transmitters.map(t => {
+    const item = document.createElement('span'); item.className = 'rackitem';
+    const name = document.createElement('span'); name.className = 'name'; name.textContent = `${t.id} · ${t.title}${t.sending ? (t.kind === 'tone' ? ` · tone on at ${t.sending.mhz} MHz` : ' · sending') : ''}`; item.append(name);
+    if (t.kind === 'source') for (const [text, fn] of [['Start', () => t.start()], ['Stop', () => t.stop()]]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'small'; b.textContent = text; b.addEventListener('click', async () => { try { await fn(); log(`[measure] ${t.id}: ${text.toLowerCase()} sent`); } catch (e) { log('⚠ [measure] ' + e.message); } drawTransmitters(); }); item.append(b); }
+    const off = document.createElement('button'); off.type = 'button'; off.className = 'rackx'; off.textContent = '×'; off.title = `Disconnect ${t.id}${t.kind === 'tone' ? ' (its output is turned off)' : ' (it carries on as it was)'}`; off.setAttribute('aria-label', `Disconnect ${t.id}`);
+    off.addEventListener('click', async () => { if (bench.running) bench.running.abort = true; await t.close(); dropTransmitter(t); });
+    item.append(off); return item;
+  }));
+  const tone = transmitters.some(t => t.kind === 'tone' && t.open), ready = tone && !bench.running;
+  for (const b of document.querySelectorAll('.bnrun')) b.disabled = !ready;
+  $('#bnStop').disabled = !bench.running; $('#bnSave').disabled = !bench.last || !!bench.running; $('#bnRef').disabled = !(bench.last?.kind === 'sweep') || !!bench.running;
+}
+function dropTransmitter(t) { const i = transmitters.indexOf(t); if (i >= 0) { transmitters.splice(i, 1); log(`[measure] ${t.id} (${t.title}) disconnected`); } drawTransmitters(); }
+$('#bnAdd').addEventListener('click', async () => {
+  if (!('serial' in navigator)) { $('#benchReadout').textContent = 'This browser cannot open serial ports. Use Chrome or Edge on a computer.'; return; }
+  const t = new Transmitter('T' + (++txCount), { onClose: x => { if (bench.running) bench.running.abort = true; dropTransmitter(x); } });
+  try { await t.connect(); transmitters.push(t); log(`[measure] ${t.id} connected: ${t.title}`); }
+  catch (e) { if (!/No port selected/i.test(e.message)) { $('#benchReadout').textContent = e.message; log('⚠ [measure] ' + e.message); } txCount--; }
+  drawTransmitters();
+});
+$('#bnStop').addEventListener('click', () => { if (bench.running) bench.running.abort = true; });
+const benchSeries = (r, y = 'levelDb') => Object.entries(r.boards).map(([id, b]) => ({ id, colour: boardColour(id), points: b.points.filter(p => p.found).map(p => ({ x: p.x, y: p[y] })) }));
+function showBench(r, done = false) {
+  const labels = { level: ['receiver', 'tone level, dBFS'], gain: ['gain index', 'tone level, dBFS'], passband: ['tone offset from the receiver\'s centre, MHz', 'dB against the middle'], sweep: ['tone frequency, MHz', 'tone level, dBFS'] }[r.kind];
+  let series = benchSeries(r);
+  if (r.kind === 'passband' && done) series = Object.entries(r.boards).map(([id, b]) => ({ id, colour: boardColour(id), points: (b.summary?.rows || []).map(q => ({ x: q.offsetMHz, y: q.relDb })) }));
+  if (r.kind === 'sweep' && done && bench.reference) { labels[1] = 'against the reference, dB'; series = Object.entries(r.boards).map(([id, b]) => ({ id, colour: boardColour(id), points: (b.delta || []).map(q => ({ x: q.x, y: q.deltaDb })) })); }
+  if (r.kind === 'level') series = Object.entries(r.boards).map(([id, b], i) => ({ id, colour: boardColour(id), points: b.points.filter(p => p.found).map(p => ({ x: i + 1, y: p.levelDb })) }));
+  benchView.set({ series, xLabel: labels[0], yLabel: labels[1], empty: 'The tone was not found by any receiver.' });
+  if (!done) return;
+  $('#bnNotes').replaceChildren(...Object.entries(r.boards).map(([id, b]) => { const li = document.createElement('li'); li.textContent = `${id} (${b.device ?? 'board'}, ${b.rateHz / 1e6} MS/s${r.kind === 'gain' ? '' : `, gain index ${b.gain}`}): ${b.note}`; return li; }));
+}
+async function runBench(kind) {
+  const tone = transmitters.find(t => t.kind === 'tone' && t.open), boards = rack.boards.filter(b => b.connected && !b.paused && b.kind !== 'replay');
+  if (!tone || bench.running) return;
+  if (!boards.length) { $('#benchReadout').textContent = 'Connect a receiver first: the measurement is of the receivers.'; return; }
+  if (survey.running) stopSurvey('a measurement started');
+  const F = Bench.toneGrid(Number($('#bnMhz').value) || 2440), A = Math.min(Bench.TONE_MAX_ATTEN_DB, Math.max(0, Number($('#bnAtten').value) || 0)); $('#bnMhz').value = F; $('#bnAtten').value = A;
+  const run = bench.running = { abort: false }, sel = rack.selected, what = { level: 'level and frequency', gain: 'gain steps', passband: 'passband', sweep: 'sweep' }[kind];
+  // each receiver at a rate of 16 MS/s or less (the spur 7 to 8 MHz off centre stays clear) and at a fixed gain: its own slider's index
+  const r = { kind, toneMHz: F, attenDb: A, boards: {} }, per = new Map();
+  for (const b of boards) {
+    const now = (b === sel ? settings() : b.settings) ?? {}, rate = surveyRate(b.info?.rates ?? [16e6]), gain = Number.isFinite(Number(now.gain)) ? Number(now.gain) : 40;
+    r.boards[b.id] = { device: b.device, label: b.label, rateHz: rate, gain, points: [], note: '' };
+    per.set(b.id, { rate, gain, xs: kind === 'gain' ? Bench.gainSteps(b.radio.gainMin ?? 0, b.radio.gainMax ?? 60, b.radio.gainStep ?? 1) : kind === 'passband' ? [...new Set(Bench.passbandOffsets(rate).map(x => Math.round(x)))].filter(x => x !== 0) : null });
+  }
+  const steps = kind === 'level' ? 1 : kind === 'sweep' ? Bench.sweepFrequencies().length : Math.max(...[...per.values()].map(p => p.xs.length));
+  drawTransmitters(); log(`[measure] ${what}: tone at ${F} MHz, ${A} dB attenuation, receivers ${boards.map(b => b.id).join(', ')}`);
+  try {
+    for (let i = 0; i < steps && !run.abort; i++) {
+      const f = kind === 'sweep' ? Bench.sweepFrequencies()[i] : F;
+      if (i === 0 || kind === 'sweep') { await tone.tone(f, A); await new Promise(res => setTimeout(res, 60)); }
+      else if (i % 20 === 0) await tone.tone(f, A);                    // asked again now and then, so the board's hold time does not run out mid-measurement
+      $('#benchReadout').textContent = `Measuring ${what}: step ${i + 1} of ${steps}…`; drawTransmitters();
+      await Promise.all(boards.map(async b => {
+        const p = per.get(b.id), x = kind === 'gain' || kind === 'passband' ? p.xs[i] : f; if (x === undefined) return;
+        const over = { rate: p.rate, gainMode: 'MANUAL', gain: kind === 'gain' ? x : p.gain, frequency: kind === 'passband' ? f - x : f + Bench.TUNE_OFF_MHZ };
+        let m; try { const caps = await takeCaptures(b, over); m = Bench.settle(caps.map(c => Bench.tonePeak(c.bins, c.frequency, c.rate, f))); } catch (e) { m = { found: false, error: e.message }; }
+        r.boards[b.id].points.push({ x, ...m });
+      }));
+      showBench(r);
+    }
+  } catch (e) { log('⚠ [measure] ' + e.message); $('#benchReadout').textContent = e.message; }
+  await tone.off().catch(() => {});
+  for (const b of rack.boards) if (b.probe) b.probe = null;
+  // what each receiver's points say
+  const first = Object.values(r.boards)[0];
+  for (const [id, b] of Object.entries(r.boards)) {
+    if (kind === 'gain') { b.summary = Bench.gainTable(b.points); b.note = b.summary.note; }
+    else if (kind === 'passband') { b.summary = Bench.passband(b.points, b.rateHz); b.note = b.summary.note; }
+    else if (kind === 'sweep') { const ref = bench.reference?.boards[id]; b.delta = ref ? Bench.sweepAgainst(b.points, ref.points) : null; b.note = Bench.sweepNote(b.points, b.delta); }
+    else { const p = b.points[0];
+      b.note = !p?.found ? `the tone was not found${p?.error ? ` (${p.error})` : p?.floorDb != null ? `; the floor here is ${p.floorDb} dBFS` : ''}. Lower the attenuation, raise the gain, or bring the boards closer.`
+        : `tone at ${p.levelDb} dBFS, ${p.snrDb} dB over the floor, ${p.offsetKHz >= 0 ? '+' : ''}${p.offsetKHz} kHz from ${F} MHz (${(p.offsetKHz / F * 1000).toFixed(1)} ppm between this board's crystal and the tone board's)`
+        + (b !== first && first.points[0]?.found ? `; ${(p.levelDb - first.points[0].levelDb >= 0 ? '+' : '')}${(p.levelDb - first.points[0].levelDb).toFixed(1)} dB against ${Object.keys(r.boards)[0]}` : '') + '.'; }
+  }
+  r.made = new Date().toISOString(); r.stopped = run.abort; bench.last = r; bench.running = null;
+  showBench(r, true);
+  $('#benchReadout').textContent = `${what[0].toUpperCase() + what.slice(1)}${run.abort ? ', stopped early' : ''}: tone at ${kind === 'sweep' ? '2402 to 2480' : F} MHz with ${A} dB attenuation. The tone is off again. Levels are each board's own dBFS at a fixed gain.` + (kind === 'sweep' && bench.reference ? ' Shown against the kept reference.' : '');
+  log(`[measure] ${what} done`); drawTransmitters();
+}
+for (const b of document.querySelectorAll('.bnrun')) b.addEventListener('click', () => runBench(b.dataset.run));
+$('#bnRef').addEventListener('click', () => { if (bench.last?.kind === 'sweep') { bench.reference = bench.last; log('[measure] sweep kept as the reference'); $('#benchReadout').textContent = 'Kept. Put the part to measure between the boards and sweep again: the plot will show the difference.'; } });
+$('#bnSave').addEventListener('click', () => { if (bench.last) download(new Blob([JSON.stringify({ kind: 'ya-esp32-sdr-measurement', format: 1, addresses: 'none', page: document.querySelector('[data-build]')?.textContent ?? null, ...bench.last, reference: bench.last.kind === 'sweep' && bench.reference ? { made: bench.reference.made, attenDb: bench.reference.attenDb } : null }, null, 1)], { type: 'application/json' }), `ya-esp32-sdr-${bench.last.kind}-${bench.last.made.replace(/[:T]/g, '-').slice(0, 19)}.json`); });
+let catchDrawn = 0;
+function drawCatch() {
+  if (!$('#bnCatch').closest('.viewblock').clientWidth || performance.now() - catchDrawn < 1900) return; catchDrawn = performance.now();
+  const rows = Bench.catchTable(packets.where(() => true)); $('#bnCatchNone').hidden = rows.length > 0; $('#bnCatchTable').hidden = !rows.length;
+  $('#bnCatch').replaceChildren(...rows.map(r => { const tr = document.createElement('tr'); for (const v of [`#${r.source}`, r.kind === 'z154' ? '802.15.4' : r.kind === 'ble' ? 'BLE' : 'Wi-Fi', r.board ?? '—', r.seen, r.sent, r.share == null ? '—' : `${(r.share * 100).toFixed(1)} %`, r.levelDb == null ? '—' : Cal.format(r.levelDb), r.againstBest == null ? '—' : r.againstBest === 0 ? 'best' : `${r.againstBest} dB`]) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); } return tr; }));
+}
+setInterval(() => { if (!document.hidden) { drawCatch(); if (benchView.data) benchView.draw(); } }, 1000);
+drawTransmitters();
+
+// ---- survey: the boards stepped across a wide range, and one spectrum stitched from it (ui/survey.js) ----
+const SURVEY_DWELL = 3;                 // captures used at each step; the one straight after a retune is not used
+const survey = { running: false, stitch: null, log: new OccupancyLog(), range: null, found: [], started: 0 };
+const surveyView = new SurveyView($('#surveyView'), mhz => { if (!survey.running && session.connected) tuneTo(mhz); });
+$('#svRange').append(...SURVEY_RANGES.map(r => new Option(r.label, r.id)));
+try { const r = localStorage.getItem('ya-esp32-sdr.surveyrange'); if (SURVEY_RANGES.some(x => x.id === r)) $('#svRange').value = r; } catch { /* starts on the first */ }
+const surveyRangeNow = () => {
+  const r = SURVEY_RANGES.find(x => x.id === $('#svRange').value);
+  if (r.id === 'custom') return { lo: Number($('#svLo').value), hi: Number($('#svHi').value) };
+  if (r.id === 'chip') return chipRange(rack.selected?.kind === 'board' ? rack.selected.radio.family : null);
+  return { lo: r.lo, hi: r.hi };
+};
+$('#svRange').addEventListener('change', () => { $('#svCustom').hidden = $('#svRange').value !== 'custom'; try { localStorage.setItem('ya-esp32-sdr.surveyrange', $('#svRange').value); } catch { /* not remembered */ } });
+$('#svCustom').hidden = $('#svRange').value !== 'custom';
+function surveyNote(board, sweep, cap) {
+  if (sweep.skip) sweep.skip = false;                     // the first capture on a new frequency may have begun before the radio settled
+  else if (survey.stitch) survey.stitch.add(cap.spectrum, cap.frequency, cap.rate, board.id);
+  if (--sweep.left > 0) return;
+  sweep.i = (sweep.i + 1) % sweep.centres.length; if (sweep.i === 0) sweep.passes++;
+  sweep.left = SURVEY_DWELL + 1; sweep.skip = sweep.centres.length > 1;
+}
+function startSurvey() {
+  const range = surveyRangeNow(), boards = rack.boards.filter(b => b.connected && b.kind !== 'replay' && !b.paused);
+  const made = planSurvey(range, boards.map(b => ({ id: b.id, family: b.kind === 'board' ? b.radio.family ?? null : null, rates: b.info?.rates ?? [] })));
+  if (!made.ok) { $('#surveyReadout').textContent = boards.length ? made.why : 'Connect a board (or the simulator) first.'; return; }
+  if (!survey.stitch || survey.range?.lo !== Math.round(range.lo) || survey.range?.hi !== Math.round(range.hi)) { survey.range = { lo: Math.round(range.lo), hi: Math.round(range.hi) }; survey.stitch = new Stitch(survey.range.lo, survey.range.hi); survey.log = new OccupancyLog(); survey.found = []; }
+  for (const b of boards) { const st = made.steps[b.id]; if (st) b.sweep = { rate: st.rate, centres: st.centres, i: 0, left: SURVEY_DWELL + 1, skip: true, passes: 0 }; }
+  survey.running = true; survey.started = performance.now();
+  $('#svStart').textContent = 'Stop survey'; $('#svStart').setAttribute('aria-pressed', 'true');
+  log(`[survey] ${survey.range.lo} to ${survey.range.hi} MHz: ${Object.entries(made.steps).map(([id, st]) => `${id} ${st.centres.length} steps at ${st.rate / 1e6} MS/s`).join(' · ')}`);
+  for (const n of made.notes) log(`[survey] ${n}`);
+}
+function stopSurvey(why) {
+  if (!survey.running) return;
+  for (const b of rack.boards) delete b.sweep;
+  survey.running = false; $('#svStart').textContent = 'Start survey'; $('#svStart').setAttribute('aria-pressed', 'false');
+  log(`[survey] stopped${why ? ': ' + why : ''}; the boards are back where they were`); drawSurvey(true);
+}
+$('#svStart').addEventListener('click', () => (survey.running ? stopSurvey() : startSurvey()));
+$('#svClear').addEventListener('click', () => { if (survey.range) { survey.stitch = new Stitch(survey.range.lo, survey.range.hi); survey.log = new OccupancyLog(); survey.found = []; } drawSurvey(true); });
+$('#svCsv').addEventListener('click', () => { if (survey.stitch) download(new Blob([survey.stitch.csv()], { type: 'text/csv' }), `ya-esp32-sdr-survey-${survey.range.lo}-${survey.range.hi}-${new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)}.csv`); });
+$('#svLog').addEventListener('click', () => download(new Blob([survey.log.csv()], { type: 'text/csv' }), `ya-esp32-sdr-busy-${new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)}.csv`));
+let surveyDrawn = 0;
+function drawSurvey(force = false) {
+  const st = survey.stitch, sweeping = rack.boards.filter(b => b.sweep);
+  if (survey.running && !sweeping.length) { stopSurvey('no board is left to step'); return; }
+  if (survey.running && st) survey.log.note(st, Date.now() / 1000);
+  if (!$('#surveyView').clientWidth || (!force && performance.now() - surveyDrawn < 400)) return; surveyDrawn = performance.now();
+  if (st && st.captures) survey.found = emitters(st);
+  surveyView.set(st, survey.found);
+  surveyView.draw({ boards: sweeping.map(b => ({ mhz: b.sweep.centres[b.sweep.i], span: b.sweep.rate / 1e6 * SURVEY_USABLE, colour: boardColour(b.id) })) });
+  $('#svCsv').disabled = !(st && st.captures); $('#svLog').disabled = !survey.log.rows.length;
+  if (!st || !st.captures) { $('#svFound').replaceChildren(); $('#svChannels').replaceChildren(); $('#svQuiet').textContent = ''; return; }
+  const passes = sweeping.length ? Math.min(...sweeping.map(b => b.sweep.passes)) : null, table = st.channelTable();
+  $('#surveyReadout').textContent = `${survey.range.lo} to ${survey.range.hi} MHz · ${st.captures} captures from ${[...st.by.keys()].sort().join(', ')}${Math.round(st.covered() * 100) < 100 ? ` · ${Math.round(st.covered() * 100)} % of the range looked at so far` : ''}`
+    + (survey.running ? ` · running${passes != null ? `, ${passes} full pass${passes === 1 ? '' : 'es'}` : ''}. The other views follow the selected board as it steps.` : ' · stopped.') + ' Filled: mean. Line: highest seen. Levels are each board\'s own dBFS.';
+  $('#svQuiet').textContent = quietestText(table);
+  $('#svFound').replaceChildren(...survey.found.map(e => { const li = document.createElement('li'); li.textContent = `${e.lo.toFixed(1)} to ${e.hi.toFixed(1)} MHz (${e.width} MHz wide), up to ${e.peakDb} dBFS, ${e.steady ? 'there on most looks' : 'comes and goes'}: looks like ${e.looksLike}`; return li; }));
+  if ($('#svChannels').closest('details').open) $('#svChannels').replaceChildren(...table.map(r => { const tr = document.createElement('tr'); for (const v of [r.name, r.mhz, r.looks, `${Math.round(r.busy * 100)} %`, `${r.meanDb} dBFS`, `${r.maxDb} dBFS`]) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); } return tr; }));
+}
+setInterval(() => { if (!document.hidden) drawSurvey(); }, 500);
+
 // ---- every board at once: the Boards view, and setting the boards up in one step ----
 const boardsView = new BoardsView($('#boardsView'),
   () => rack.boards.map(b => ({ id: b.id, name: `${b.device ?? ''}${b.label ? ` “${b.label}”` : ''}${simNote(b)}`, selected: b === rack.selected, paused: b.paused, last: b.last, note: b.stats.perSecond == null ? '' : `${b.stats.perSecond.toFixed(0)} captures/s` })),
@@ -832,14 +1015,63 @@ $('#wsTrace').addEventListener('click', () => setWorkspace('trace'));
 
 // ---- the packet dock: Packets and Devices tabs, collapsible ----
 function setDockTab(tab) {
-  if (!['packets', 'devices', 'census'].includes(tab)) tab = 'packets';
-  for (const [name, tabId, paneId] of [['packets', '#dockTabPackets', '#dockPackets'], ['devices', '#dockTabDevices', '#dockDevices'], ['census', '#dockTabCensus', '#dockCensus']]) {
+  if (!['packets', 'devices', 'census', 'compare'].includes(tab) || (tab === 'compare' && $('#dockTabCompare').hidden)) tab = 'packets';
+  for (const [name, tabId, paneId] of [['packets', '#dockTabPackets', '#dockPackets'], ['devices', '#dockTabDevices', '#dockDevices'], ['census', '#dockTabCensus', '#dockCensus'], ['compare', '#dockTabCompare', '#dockCompare']]) {
     $(tabId).setAttribute('aria-selected', String(name === tab)); $(tabId).tabIndex = name === tab ? 0 : -1; $(paneId).hidden = name !== tab;
   }
   remember('ya-esp32-sdr.docktab', tab);
-  tracePanel.renderDevices(); drawCensus();
+  tracePanel.renderDevices(); drawCensus(); drawCompare(true);
 }
 $('#dockTabCensus').addEventListener('click', () => setDockTab('census'));
+$('#dockTabCompare').addEventListener('click', () => setDockTab('compare'));
+
+// ---- several boards compared on the packets they share (ui/correlate.js) ----
+const signed = (v, digits = 1) => (v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(digits));
+const tunedOf = b => (b === rack.selected ? Number($('#freq').value) : b.settings?.frequency ?? b.stats.frequency ?? null);
+/** What the Compare tab shows, as plain data: also what the downloaded file holds. No device address is in it. */
+function comparison() {
+  const { rows, offsets } = packets.pairs(), cov = packets.coverage(), ref = [...offsets.keys()].find(k => offsets.get(k).ms === 0 && !offsets.get(k).via.length) ?? null;
+  return {
+    reference: ref,
+    boards: rack.boards.map(b => { const c = cov.boards.find(x => x.id === b.id), o = offsets.get(b.id), ck = b.clock.summary();
+      return { id: b.id, device: b.device, label: b.label, kind: b.kind, tunedMHz: tunedOf(b), rateHz: (b === rack.selected ? settings().rate : b.settings?.rate) ?? null, decoded: c?.heard ?? 0, onlyHere: c?.only ?? 0,
+        timing: b.timedBy, clock: ck, offsetMs: o ? +o.ms.toFixed(3) : null, offsetSpreadMs: o ? +o.spread.toFixed(3) : null, offsetVia: o?.via ?? null }; }),
+    pairs: rows.map(r => { const carrier = tunedOf(rack.get(r.a) ?? {}) || null, f = r.freq.mid;
+      const round = m => ({ n: m.n, mid: m.mid == null ? null : +m.mid.toFixed(3), spread: m.spread == null ? null : +m.spread.toFixed(3) });
+      return { a: r.a, b: r.b, shared: r.n, levelDb: round(r.level), timeMs: round(r.time), clocksAllowMs: r.clocksAllowMs == null ? null : +r.clocksAllowMs.toFixed(2), frequencyKHz: round(r.freq), frequencyPpm: f == null || !carrier ? null : +pairPpm(f, carrier).toFixed(2), reading: levelReading(r) }; }),
+    shared: cov.shared, unique: cov.unique, estimate: cov.estimate,
+  };
+}
+let compareDrawn = 0;
+function drawCompare(force = false) {
+  const many = rack.size > 1 || packets.multi(); $('#dockTabCompare').hidden = !many;
+  if (!many && !$('#dockCompare').hidden) { setDockTab('packets'); return; }
+  if ($('#dockCompare').hidden || (!force && performance.now() - compareDrawn < 900)) return; compareDrawn = performance.now();
+  const c = comparison(), cell = (tr, text, title) => { const td = document.createElement('td'); td.textContent = text; if (title) td.title = title; tr.appendChild(td); return td; };
+  $('#cmpBoards').replaceChildren(...c.boards.map(b => {
+    const tr = document.createElement('tr');
+    cell(tr, b.id).style.color = boardColour(b.id); cell(tr, `${b.device ?? '—'}${b.label ? ` “${b.label}”` : ''}`); cell(tr, b.tunedMHz ? `${b.tunedMHz} MHz` : '—'); cell(tr, String(b.decoded)); cell(tr, String(b.onlyHere));
+    cell(tr, b.timing === 'board' ? `board clock, ±${b.clock ? (b.clock.bestRoundTripMs / 2).toFixed(1) : '?'} ms` : b.timing ? `arrival, ±${ARRIVAL_UNCERTAINTY_MS} ms` : '—', clockNote(rack.get(b.id)));
+    cell(tr, b.offsetMs == null ? 'not enough shared packets yet' : b.id === c.reference ? 'the reference' : `${signed(b.offsetMs, 2)} ms, steady to ±${b.offsetSpreadMs.toFixed(2)} ms${b.offsetVia.length > 1 ? ` (through ${b.offsetVia.slice(1).join(', ')})` : ''}`);
+    return tr;
+  }));
+  $('#cmpPairs').replaceChildren(...c.pairs.map(p => {
+    const tr = document.createElement('tr'), pm = (m, unit, d = 1) => (m.mid == null ? '—' : `${signed(m.mid, d)} ${unit} ±${m.spread.toFixed(d)}`);
+    cell(tr, `${p.b} against ${p.a}`); cell(tr, String(p.shared)); cell(tr, pm(p.levelDb, 'dB'));
+    cell(tr, pm(p.timeMs, 'ms', 2), p.clocksAllowMs == null ? '' : `The two clocks by themselves allow ±${p.clocksAllowMs} ms.`);
+    cell(tr, p.frequencyKHz.mid == null ? '—' : `${pm(p.frequencyKHz, 'kHz')}${p.frequencyPpm == null ? '' : ` (${signed(p.frequencyPpm)} ppm)`}`); cell(tr, p.reading).style.whiteSpace = 'normal';
+    return tr;
+  }));
+  $('#cmpState').textContent = c.pairs.length ? `${c.shared} packets decoded by more than one board, of ${c.unique}.` : rack.size > 1 ? 'No packet has been decoded by two boards yet. Put two boards on one channel with a decoder on.' : 'One board connected.';
+  $('#cmpReport').disabled = !c.pairs.length;
+}
+setInterval(() => { if (!document.hidden) drawCompare(); }, 1000);
+$('#cmpClear').addEventListener('click', () => { packets.clearPairs(); log('[boards] comparisons started again'); drawCompare(true); });
+$('#cmpReport').addEventListener('click', () => {
+  const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19), name = `ya-esp32-sdr-boards-${stamp}.json`;
+  download(new Blob([JSON.stringify({ kind: 'ya-esp32-sdr-board-comparison', format: 1, addresses: 'none', made: new Date().toISOString(), page: document.querySelector('[data-build]')?.textContent ?? null, decoder: $('#decDecoder').value, ...comparison() }, null, 1)], { type: 'application/json' }), name);
+  log(`[boards] ${name}: counts and differences between boards, no device address`);
+});
 
 // ---- census (ui/census.js): who is in range, who arrived, who left ----
 census.join = recall('ya-esp32-sdr.censusJoin') === '1'; $('#censusJoin').checked = census.join;

@@ -11,7 +11,7 @@
 
 import { $ } from '../plot/dom.js';
 import { compile, conditionFor, combine, FIELDS, COLUMN_FIELDS } from './pktfilter.js';
-import { Matcher, Coverage, placeInTime } from './correlate.js';
+import { Matcher, Coverage, PairStats, placeInTime } from './correlate.js';
 import { Cal } from '../plot/cal.js';
 import { toJson, toPcap } from '../decode/export.js';
 import { ADV_CHANNELS } from '../decode/ble.js';
@@ -118,7 +118,13 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   // record-on-decode, auto tune). Every other board has a decoder of its own here: its packets join the same list,
   // marked with its letter, but its captures are not kept, so those packets have no burst to show.
   // A packet two boards both decoded is one transmission: it stays one row, and the second board is added to it.
-  const sides = new Map(), matcher = new Matcher(), coverage = new Coverage();
+  const sides = new Map(), matcher = new Matcher(), coverage = new Coverage(), pairs = new PairStats();
+  // The second step of the common clock: each board's offset from the first, from the packets they share. Worked out
+  // again at most once a second. Matching goes on using the boards' own clocks, so a wrong offset can never stop
+  // packets from being recognised as shared (which is what the offsets are made from).
+  let aligned = new Map(), alignedAt = 0;
+  function alignment() { const now = performance.now(); if (now - alignedAt > 1000) { alignedAt = now; aligned = pairs.offsets(); } return aligned; }
+  function align(p) { const o = alignment().get(p.board); if (o && Number.isFinite(p.tc)) { p.tcAligned = +(p.tc - o.ms / 1000).toFixed(6); p.tcAlignedUnc = +Math.max(0.01, o.spread).toFixed(3); } }
   function sideFor(id) {
     let s = sides.get(id); if (s) return s;
     s = { worker: new Worker(new URL('../decode/worker.js', import.meta.url), { type: 'module' }), busy: false, pending: null };
@@ -161,13 +167,18 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     Object.defineProperty(p, '_decoder', { value: state.decoder, enumerable: false });   // for the filter's proto and source fields, and for matching; kept out of exports
     const first = matcher.take(p);
     if (first) {                                        // another board had this transmission already
-      coverage.again(first, p.board); coverageNote();
+      coverage.again(first, p.board); coverageNote(); pairs.note(first);
       onHeard(first, first.heard[first.heard.length - 1]);
       if (!state.paused) { const tr = [...ui.body.children].find(r => r._packet === first); if (tr) tr.children[1].textContent = boardsOf(first); }
       return;
     }
-    coverage.fresh(p); coverageNote();
+    coverage.fresh(p); coverageNote(); align(p);
     addPacket(p);
+  }
+  // how far apart two boards put the same packet: by their own clocks, and once the clocks are lined up on shared packets
+  function heardApart(a, h) {
+    const raw = (h.tc - a.tc) * 1000, al = alignment(), oa = al.get(a.board), oh = al.get(h.board);
+    return `${raw.toFixed(2)} ms against ${a.board}` + (oa && oh ? `; ${(raw - (oh.ms - oa.ms)).toFixed(2)} ms once the clocks are lined up` : '');
   }
   const boardsOf = p => (state.multi ? (p.heard ? p.heard.map(h => h.board) : [p.board]).filter(b => b != null).join(' ') : '');
 
@@ -223,7 +234,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
       for (const [name, value] of Object.entries(v.values || {})) add(`· ${name}`, Array.isArray(value) ? value.join(', ') : value);
     }
     for (const [k, v] of Object.entries(p)) if (k !== 'fields' && k !== 'heard' && v != null && typeof v === 'object') add(k, v);
-    if (p.heard && (p.heard.length > 1 || state.multi)) add('heard by', p.heard.map((h, i) => `${h.board ?? '—'}${h.rssiDbfs != null ? ' ' + fmtLevel(h.rssiDbfs) : ''}${i && Number.isFinite(h.tc) && Number.isFinite(p.tc) ? ` (${((h.tc - p.tc) * 1000).toFixed(1)} ms against ${p.heard[0].board})` : ''}`).join(' · '));
+    if (p.heard && (p.heard.length > 1 || state.multi)) add('heard by', p.heard.map((h, i) => `${h.board ?? '—'}${h.rssiDbfs != null ? ' ' + fmtLevel(h.rssiDbfs) : ''}${i && Number.isFinite(h.tc) && Number.isFinite(p.tc) ? ` (${heardApart(p.heard[0], h)})` : ''}`).join(' · '));
     add('bytes', p.raw ? p.raw.replace(/(..)(?=.)/g, '$1 ') : 'none (truncated or CRC failed)');
 
     // The burst this packet was decoded from: show it in the views, or save its I/Q.
@@ -433,7 +444,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     state.crcFails = 0; state.truncated = 0; state.t0 = null; state.airByRate.clear();
     state.open = 0; ui.body.replaceChildren(); ui.empty.hidden = false; shownNote(); counters();
     armHoldNext(false); bursts.release(); bursts.clear(); select(null);
-    matcher.clear(); coverage.clear(); if (boardCount() < 2) setMulti(false); else coverageNote(true);
+    matcher.clear(); coverage.clear(); pairs.clear(); aligned = new Map(); if (boardCount() < 2) setMulti(false); else coverageNote(true);
   });
   ui.follow.addEventListener('click', () => select(null));
 
@@ -531,5 +542,5 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   /** The newest packet that passes the table filter and whose burst is still in memory, or null. */
   const latestMatching = () => latestWhere(p => matches(cellsFor(p), p));
 
-  return { push, pushOther, dropBoard, coverage: () => coverage.summary(), refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, where: ok => state.packets.filter(ok), filterText: () => flt.mode === 'text' ? flt.source : '', hold, count: () => state.packets.length, t0: () => state.t0 };
+  return { push, pushOther, dropBoard, coverage: () => coverage.summary(), pairs: () => ({ rows: pairs.summary(), offsets: pairs.offsets() }), clearPairs: () => { pairs.clear(); aligned = new Map(); }, multi: () => state.multi, refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, where: ok => state.packets.filter(ok), filterText: () => flt.mode === 'text' ? flt.source : '', hold, count: () => state.packets.length, t0: () => state.t0 };
 }

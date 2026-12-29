@@ -110,11 +110,68 @@ and in exports) and how well that is known (`tcUnc`, ms).
   The page asks the board for its clock a few times after connecting and
   then every ten seconds, keeps the quickest exchanges, and places board
   time on the computer's clock from them. A quick exchange takes 1–4 ms, so
-  times are good to about a millisecond or two. After twenty seconds the
-  page also knows how fast the board's crystal runs against the computer.
+  times are good to about a millisecond or two. Once quick exchanges
+  span a minute the page also works out how fast the board's crystal runs
+  against the computer, and says how well it knows that.
 - **Stock ESP-SDR and the simulator** report no board time. Their captures
   are timed by when they reached the page, taken as ±25 ms.
 - Hover a board in the list to see which applies and what its clock rests on.
+
+That is the first of three steps: enough to tell that two boards heard the
+same packet. The second step uses those shared packets as the reference
+(below). The third, a wire between boards, is not built.
+
+#### Comparing boards on the packets they share
+
+With several boards, the dock gains a **Compare boards** tab. Put the boards
+on one channel (*Set up boards… → All on the selected board's frequency*)
+with a decoder on. Every packet two boards both decode is one comparison
+of those two boards; the tab shows the middle of the last 400 and how much
+they vary (±).
+
+| Column | What it tells you |
+|---|---|
+| level | How much less (or more) the second board hears the same packets. With the same fixed gain on both, this is the antenna, the cable or the placement. A small ± means a fixed loss; a large ± means it changes from packet to packet, which is placement or fading. |
+| time | What is left of the two clocks' disagreement. The ± here is how well the two boards can be lined up in time. |
+| frequency | The second board's tuning against the first, in kHz and in parts per million. The sender's own error and the packet's contents cancel, because both boards heard the same packet. BLE packets only. |
+| reading | The level difference in a sentence. |
+
+- **This is the antenna check for boards in place:** both boards measure
+  the same packets at the same moment, so nothing else differs.
+- **Lining the clocks up.** The top table gives each board's clock against
+  the first board's, taken from the time column, through a third board
+  where two share no packets directly. Each packet then also carries
+  `tcAligned` and `tcAlignedUnc`. The opened row of a shared packet shows
+  both: how far apart the boards put it by their own clocks, and once
+  lined up. The second figure is the one to trust.
+- **Levels are each board's own dBFS.** Automatic gain differs between
+  boards and over time; set the same fixed gain on each before reading
+  the level column as an antenna comparison.
+- **Start again** forgets the comparisons, for instance after moving a
+  board. **Download comparison** saves both tables as a file. It holds
+  counts and differences and no device address, so it is safe to keep
+  with the project.
+- Eight shared packets are needed before a pair says anything.
+- Not built: recording and replaying a several-board session with its
+  I/Q. The packet export does carry each packet's board, times and every
+  board that heard it.
+- Every board added opens the browser's port picker, where all boards look
+  alike. A name stored on the board (Check hardware, on the Firmware page)
+  is what tells them apart in the list.
+- Only boards running the SDR receiver can be added here. A signal source,
+  test tone or sniffer is still driven from the Firmware page.
+
+The captures-per-second figure is also the quickest check of a USB hub: if
+it falls on every board as boards are added, they are sharing one link.
+
+Which firmware a board runs decides what is available:
+
+| | stock ESP-SDR | ya-esp32-sdr build |
+|---|---|---|
+| Spectrum, waterfall, decoding, recording | yes | yes |
+| Gain the capture was really taken at | no | yes |
+| Send only captures with a signal | no | yes |
+| Board health and a stored name | no | yes |
 
 #### Seeing every board: the Boards view
 
@@ -156,27 +213,101 @@ The log says where each board went.
 - A preset is a starting point. Select a board and change anything
   afterwards; the others keep what they were given.
 
-This is the first of three steps. It is enough to tell that two boards
-heard the same packet. It is not enough to compare arrival times between
-boards: that needs packets both boards heard as the reference, which is a
-later stage.
-- Every board added opens the browser's port picker, where all boards look
-  alike. A name stored on the board (Check hardware, on the Firmware page)
-  is what tells them apart in the list.
-- Only boards running the SDR receiver can be added here. A signal source,
-  test tone or sniffer is still driven from the Firmware page.
+#### Survey: one spectrum over a wide range
 
-The captures-per-second figure is also the quickest check of a USB hub: if
-it falls on every board as boards are added, they are sharing one link.
+The **Survey** view (in every window's row of views) steps the boards
+across a range much wider than one capture and stitches what they see.
+It works with one board. With several, the boards share the range and
+it fills in faster.
 
-Which firmware a board runs decides what is available:
+1. Choose a **Range**: the 2.4 GHz band, 300 MHz around it, 5 GHz Wi-Fi,
+   the 5.8 GHz video channels, everything the selected board's chip has
+   been seen to receive, or a custom range (up to 1200 MHz).
+2. Press **Start survey**. It runs until stopped; the longer it runs, the
+   more it has seen. Boards return to where they were when it stops.
 
-| | stock ESP-SDR | ya-esp32-sdr build |
+What it shows:
+
+- **The plot.** Filled: the mean over every look. Line: the highest
+  level seen (max hold). A coloured bar along the bottom shows where each
+  board is looking now. Click the plot to tune the selected board there
+  (when no survey is running).
+- **Quietest channels**, for choosing one: Wi-Fi among 1, 6 and 11, and
+  802.15.4 among all sixteen, ranked by how often each was busy (more
+  than 10 dB over the floor), then by mean level.
+- **What stands out**, numbered on the plot: each stretch well above the
+  floor, how wide it is, whether it was there on most looks, and what it
+  looks like from its width and position. That is a guess, never an
+  identification. A steady narrow carrier may be made by a receiver.
+- **Channels** (open the list): looks, busy share, mean and max per
+  channel.
+- **Spectrum (.csv)** saves the stitched spectrum. **Busy by minute
+  (.csv)** saves one row per minute with each channel's busy share, for
+  runs of hours.
+
+What to keep in mind:
+
+- A board looks at one step at a time, for about a millisecond per
+  capture. A signal that comes and goes is seen only if it is on while a
+  board is there. Run longer to catch more.
+- Surveys run at 16 MS/s or less and use the middle four fifths of each
+  capture. That keeps the receivers' own centre spike and the spur 7 to
+  8 MHz off centre out of the result.
+- Levels are each board's own dBFS. Where two boards' shares meet, a
+  step in the floor is a difference in gain. Use the same fixed gain.
+- While a survey runs, the selected board's other views, the decoder and
+  any recording follow it from step to step. The frequency box does not
+  change. A board added during a survey joins at the next Start.
+- 5 GHz ranges need an ESP32-C5, and reach 5805 MHz. Boards whose chip
+  has not been seen to receive a range sit it out.
+- Not built: classes beyond width and position (a microwave oven or
+  analogue video is only suggested, not recognised).
+
+#### Measuring with a board that transmits
+
+The **Measure** view uses a board running this project's *Test tone* or
+*Signal source* image (flash them from the Firmware page). **+ Transmitter**
+connects one beside the receivers. It takes no captures: the page tells it
+what to send while every connected receiver measures.
+
+With a **tone board** connected, set the tone's frequency (even, 2402 to
+2480 MHz) and its attenuation (0 to 40 dB), then choose:
+
+| Measurement | What happens | What it tells you |
 |---|---|---|
-| Spectrum, waterfall, decoding, recording | yes | yes |
-| Gain the capture was really taken at | no | yes |
-| Send only captures with a signal | no | yes |
-| Board health and a stored name | no | yes |
+| Level and frequency | Each receiver measures the tone once | Its level, how far over the floor, and how far off frequency (the receiver's crystal against the tone board's). With several receivers: their difference on one signal at one moment. |
+| Gain steps | The tone stays put; each receiver steps through its gain indices | How many dB one gain index really is, over which indices that holds, and where the level stops following (compression, or an index with no further effect). |
+| Passband | The tone stays put; each receiver is tuned so the tone lands across its span | The receiver's own response: where it is 3 dB down, and how flat the middle is. |
+| Sweep the band | The tone steps from 2402 to 2480 MHz and the receivers follow | Level against frequency of whatever is between the two boards. |
+
+- **Keep as reference** stores a sweep; later sweeps are also drawn against
+  it. Connect the boards directly through an attenuator for the reference,
+  then put the cable, filter or antennas between them and sweep again.
+- **Every result is a difference.** The tone board's output is not
+  calibrated, so nothing here is in dBm. Compare gain settings,
+  frequencies, boards, or before and after.
+- **Each receiver is held at a fixed gain** (its own gain slider's index)
+  and at 16 MS/s or less while it measures, and returns to its own
+  settings afterwards.
+- **If the tone is not found**, lower the attenuation, raise the gain, or
+  move the boards closer. **If the top of Gain steps goes flat early**, the
+  tone is overloading the receiver: raise the attenuation.
+- The tone goes off when a measurement ends, when it is stopped, and when
+  the transmitter is disconnected. The board also turns it off by itself
+  two minutes after the page last asked for it.
+- **Results (.json)** saves the last measurement: levels and settings, no
+  device address.
+- Not checked on hardware: any of the four on real boards. The tone image
+  has been seen to transmit at one frequency.
+
+**Signal source packets caught.** A Signal source sends numbered packets.
+With a decoder on, the table at the bottom of the view shows, for each
+source and receiver, how many were caught, how many were sent meanwhile,
+the share, the level, and the level against the receiver that hears that
+source best. A burst receiver listens a few percent of the time, so the
+share is mostly that; compare receivers with each other. The source does
+not need to be connected to the page. If it is, **Start** and **Stop**
+are on its entry.
 
 ## The top of the page
 
@@ -228,6 +359,12 @@ Which firmware a board runs decides what is available:
 waterfall, occupancy, time domain, I/Q scatter, signal level, when heard.
 *Trace* shows up to four traced packets side by side. The spectrum has
 markers with a table, hold and averaging, and band overlays.
+
+Three more views are described under [Several boards](#several-boards),
+though two of them work with one board: **Boards** (every board's
+spectrum), **Survey** (one spectrum over a wide range, with quietest
+channels) and **Measure** (measurements with a tone or signal source
+board).
 
 ## Packets and the dock
 
@@ -676,6 +813,7 @@ Other people's devices have addresses, and an address identifies a device.
 |---|---|---|
 | Self-test JSON, sniffer summary, firmware diagnostics, hardware-check report | counts, levels, the board's replies | yes |
 | Baseline file | levels and spreads | yes |
+| Board comparison (`…-boards-….json`), measurement results (`…-level/gain/passband/sweep-….json`), survey spectrum and busy-by-minute CSV | counts, levels, differences between boards | yes |
 | Event log whose first line says `"addresses":"stand-ins"` | stand-ins such as device-1 | yes |
 | Event log whose first line says `"addresses":"real"` | real addresses and names | no |
 | Recordings (`.sigmf`, self-test `.tar`), packet exports (JSON, pcap), sniffer frame logs | whatever was on the air | no |
