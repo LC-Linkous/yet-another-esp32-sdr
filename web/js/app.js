@@ -65,6 +65,7 @@ import { createPanes } from './ui/panes.js';
 import { DeviceBook, deviceKey } from './ui/devices.js';
 import { Follower } from './ui/follow.js';
 import { initMinimise } from './ui/minimise.js';
+import { initShell } from './ui/shell.js';
 import { BAND_PRESETS, healthFindings } from './ui/hwcheck.js';
 import { Track, measure, thin, LANES } from './ui/track.js';
 import { Watcher } from './ui/anomaly.js';
@@ -1864,6 +1865,13 @@ for (const list of document.querySelectorAll('.stabs')) {
     });
   });
 }
+
+// The page's frame: main tabs, sidebar cards. After every panel has its listeners, so that choosing a tab can use them.
+initShell({
+  openView: view => { if (!$('#traceSpace').hidden) setWorkspace('windows'); panes.ensure(view); },
+  setDockTab: name => setDockTab(name),
+  onLayout: () => { dispatchEvent(new Event('resize')); },
+});
 
 // Remembered settings are applied last, once every control has its listeners.
 savedSettings = initSettings({ log, version: VERSION });

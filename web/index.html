@@ -13,26 +13,15 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.57.0">
+<link rel="stylesheet" href="css/style.css?v=1.59.0">
 </head>
 <body>
 <div class="wrap">
 
-<header>
-  <p class="eyebrow">Software-defined radio · browser tool</p>
+<div class="topbar" id="sourcebar">
+  <button id="stripToggle" class="small" aria-expanded="true" aria-controls="stripBody" title="Fold the controls down to one line, to leave more room for the views. They fold by themselves while a device is followed.">Hide controls</button>
   <h1>yet-another-esp32-sdr</h1>
-  <p class="tag"><strong>Receive-only.</strong> A browser SDR for ESP32 boards running <a href="https://github.com/ESPARGOS/esp-sdr">ESP-SDR</a>:
-    spectrum, waterfall and packet decoding over Web Serial.</p>
-  <nav aria-label="Page">
-    <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
-    <a href="firmware.html">Firmware</a>
-    <a href="about.html">About</a>
-    <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr">Source</a>
-  </nav>
-</header>
 
-<div class="bar sourcebar" id="sourcebar">
-  <span class="barlabel">Source</span>
   <button id="connect" class="primary">Connect board</button>
   <button id="sim">Try simulator</button>
   <button id="replayLoad" title="Play a recording back into the page — views and decoder run on it, no board needed. Takes a .sigmf archive or a .sigmf-meta + .sigmf-data pair.">Open recording…</button>
@@ -42,20 +31,19 @@
   <button id="rackAddSim" class="small" hidden title="Add a simulated board, to try several boards without owning them.">+ Simulated</button>
   <span id="status">Not connected</span>
   <button id="boardChip" class="small boardchip" hidden aria-expanded="false" aria-controls="boardHealth" title="The board's own state: why it last restarted, its temperature, memory, and captures sent. Needs the ya-esp32-sdr build of the receiver firmware.">Board health</button>
+  <span class="topgap"></span>
   <span id="recStatus" class="recstatus">Connect or start the simulator, then record.</span>
   <span class="recgroup">
     <button id="recStart" class="small" disabled>● Record</button>
     <button id="recStop" class="small" disabled>■ Stop</button>
     <button id="recDownload" class="small" disabled>Download .sigmf</button>
   </span>
-</div>
-<div id="rack" class="rack" hidden>
-  <span class="barlabel" id="rackLabel">Boards</span>
-  <div id="rackList" class="racklist" role="group" aria-labelledby="rackLabel"></div>
-  <label class="inline" title="Tune every board in one step for a common job. Nothing changes until you choose one."><select id="rackPreset" aria-label="Set up the boards"><option value="">Set up boards…</option></select></label>
-  <label class="inline" title="Boards with the ya-esp32-sdr receiver build (XW_WHEN) take their captures at the same moments, so a packet one board hears is in the others' captures too. Works best at low sample rates, where a capture is several milliseconds long; tie the clocks with a wire (Compare boards) for higher rates."><input type="checkbox" id="rackTogether"> Capture together</label>
-  <button id="rackShow" class="small" title="Open the Boards view: every board's spectrum at once, a row each or all on one frequency axis.">Show all</button>
-  <button id="rackOff" class="small" title="Disconnect every board.">Disconnect all</button>
+  <nav aria-label="Page">
+    <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
+    <a href="firmware.html">Firmware</a>
+    <a href="about.html">About</a>
+    <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr">Source</a>
+  </nav>
 </div>
 
 <div class="boardhealth" id="boardHealth" hidden>
@@ -81,13 +69,23 @@
   <button class="preset" data-preset="z154" aria-pressed="false" title="802.15.4 decoder with Zigbee and Thread dissectors, 802.15.4 overlay and occupancy">Decode Zigbee / Thread</button>
   <button class="preset" data-preset="wifi" aria-pressed="false" title="802.11b DSSS decoder with ESP-NOW, Wi-Fi overlay and occupancy">Decode Wi‑Fi / ESP‑NOW</button>
   <button class="preset" data-preset="wifi5" aria-pressed="false" disabled title="Needs a board that receives 5 GHz (the ESP32-C5). Connect one to use this.">Decode 5 GHz Wi‑Fi</button>
+  <button class="task" data-task="follow" title="Opens the Devices tab: every device heard, to pick one and follow it.">Follow a device</button>
+  <button class="task" data-task="survey" title="Opens the Measure tab with the Survey view: step across a range and see what is where.">Survey a band</button>
+  <button class="task" data-task="compare" title="Opens the Measure tab with every board's spectrum. Needs two or more boards connected.">Compare boards</button>
+  <span id="stripSummary" class="stripsummary" hidden></span>
 </div>
 
-<div class="panel strip needs-source" id="tuneStrip">
-  <div class="striphead">
-    <button id="stripToggle" class="small" aria-expanded="true" aria-controls="stripBody" title="Fold the controls down to one line, to leave more room for the views. They fold by themselves while a device is followed.">Hide controls</button>
-    <span id="stripSummary" class="stripsummary" hidden></span>
-  </div>
+<div class="shell" id="shell">
+<aside class="sidebar" id="sidebar" aria-label="Controls">
+<div id="rack" class="rack sidecard" data-card="boards" hidden>
+  <span class="barlabel" id="rackLabel">Boards</span>
+  <div id="rackList" class="racklist" role="group" aria-labelledby="rackLabel"></div>
+  <label class="inline" title="Tune every board in one step for a common job. Nothing changes until you choose one."><select id="rackPreset" aria-label="Set up the boards"><option value="">Set up boards…</option></select></label>
+  <label class="inline" title="Boards with the ya-esp32-sdr receiver build (XW_WHEN) take their captures at the same moments, so a packet one board hears is in the others' captures too. Works best at low sample rates, where a capture is several milliseconds long; tie the clocks with a wire (Compare boards) for higher rates."><input type="checkbox" id="rackTogether"> Capture together</label>
+  <button id="rackShow" class="small" title="Open the Boards view: every board's spectrum at once, a row each or all on one frequency axis.">Show all</button>
+  <button id="rackOff" class="small" title="Disconnect every board.">Disconnect all</button>
+</div>
+<div class="strip needs-source" id="tuneStrip">
   <div id="stripBody">
       <div class="tunenote" id="tuneAuto" hidden>
         <strong id="tuneAutoHead">The decoder is tuning for you</strong>
@@ -97,8 +95,8 @@
       </div>
   <p class="hint tunerange" id="tuneRange" role="status" hidden></p>
   <div class="stripgroups">
-    <div class="stripgroup">
-      <h2>Tune</h2>
+    <div class="stripgroup sidecard" data-card="tune">
+      <h2><button type="button" class="cardhead" aria-expanded="true">Tune</button></h2>
       <div class="controls row">
         <div>
           <label for="freq" title="ESP-SDR accepts 100–6000 MHz, but reception outside the chip's front-end range is best-effort: the C5 also receives 5 GHz">Center frequency (MHz)</label>
@@ -139,8 +137,8 @@
   </div>
       </div>
     </div>
-    <div class="stripgroup">
-      <h2>Display</h2>
+    <div class="stripgroup sidecard" data-card="display">
+      <h2><button type="button" class="cardhead" aria-expanded="true">Display</button></h2>
       <div class="controls row">
   <div>
     <label for="floor">Floor (dBFS)</label>
@@ -166,8 +164,8 @@
   </div>
       </div>
     </div>
-    <div class="stripgroup">
-      <h2>Decode</h2>
+    <div class="stripgroup sidecard" data-card="decode">
+      <h2><button type="button" class="cardhead" aria-expanded="true">Decode</button></h2>
       <div class="controls row decctl">
       <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi OFDM airtime (2.4 and 5 GHz)</option><option value="nrf24" title="Nordic Enhanced ShockBurst at 1 and 2 Mbit/s: older wireless mice and keyboards, radio control, hobby links. Found by energy, preamble, length and CRC, on whichever whole megahertz in the span is busy.">nRF24 (Enhanced ShockBurst)</option></select>
       <label class="inline" title="Steps across the decoder's channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
@@ -178,8 +176,28 @@
   </div>
 </div>
 </div>
-
-<div class="panel specpanel">
+</aside>
+<main class="mainarea" id="mainArea" data-tab="plots">
+  <div class="maintabs" id="mainTabs">
+    <div class="mtabs" role="tablist" aria-label="Main view">
+      <button class="mtab" role="tab" id="mtab-plots" data-tab="plots" aria-selected="true">Plots</button>
+      <button class="mtab" role="tab" id="mtab-packets" data-tab="packets" aria-selected="false" tabindex="-1">Packets</button>
+      <button class="mtab" role="tab" id="mtab-devices" data-tab="devices" aria-selected="false" tabindex="-1">Devices</button>
+      <button class="mtab" role="tab" id="mtab-measure" data-tab="measure" aria-selected="false" tabindex="-1">Measure</button>
+      <button class="mtab" role="tab" id="mtab-recordings" data-tab="recordings" aria-selected="false" tabindex="-1">Recordings</button>
+      <button class="mtab" role="tab" id="mtab-settings" data-tab="settings" aria-selected="false" tabindex="-1">Settings</button>
+    </div>
+    <label class="inline check" data-tabs="plots" title="Keep the packet table under the plots, so both are in view. Off: the Plots tab has the plots only, and the Packets tab has the table."><input type="checkbox" id="pktAlongside" checked> packets under the plots</label>
+  </div>
+  <div class="tabtools" id="measureTools" data-tabs="measure" role="group" aria-label="Measurements">
+    <span class="barlabel">Open</span>
+    <button class="small" data-view="survey" title="Step across a range of frequencies and show the level at each stop.">Survey</button>
+    <button class="small" data-view="bench" title="Measure the receiver with a test tone board: level, frequency, gain steps, passband.">Measure with a tone</button>
+    <button class="small" data-view="boards" title="Every connected board's spectrum at once.">All boards</button>
+    <button class="small" id="measureCompare" title="What the boards heard in common, and how they differ. Needs two or more boards.">Compare boards</button>
+    <button class="small" id="measureSelfTest" title="The self-test and the diagnostics report, on the Settings tab.">Self-test…</button>
+  </div>
+<div class="panel specpanel" data-tabs="plots">
   <div class="panelhead">
     <h2>Spectrum + waterfall</h2>
     <span class="paneltools">
@@ -261,7 +279,7 @@
     </details>
 </div>
 
-<div class="panel plotarea">
+<div class="panel plotarea" data-tabs="plots devices measure">
   <div class="panelhead workhead">
     <div class="wsswitch" role="tablist" aria-label="Workspace">
       <button class="small" role="tab" id="wsWindows" aria-selected="true" title="General views, in one, two or four windows">Windows</button>
@@ -416,7 +434,7 @@
   </div>
 </div>
 
-<div class="panel dock" id="dock">
+<div class="panel dock" id="dock" data-tabs="plots packets devices measure">
   <div class="panelhead dockhead">
     <h2>Packet dock</h2>
     <div class="docktabs" role="tablist" aria-label="Dock view">
@@ -545,10 +563,18 @@
   </div>
 </div>
 
-<div class="panel settabs">
+<div class="panel recpanel" id="recPanel" data-tabs="recordings">
+  <div class="panelhead"><h2>Recordings</h2></div>
+  <p class="hint" style="margin:0 0 10px"><strong>Record</strong>, <strong>Stop</strong> and <strong>Download</strong> are in the bar at the top, on every tab. <strong>Open recording…</strong>, also there, plays a file back through the views and decoders.</p>
+  <h3 class="subhead">What goes into a recording</h3>
+  <div id="spanel-rec">
+  <label class="inline" title="All bursts: a faithful capture (the default). Only bursts that decode: keeps just the bursts where the active decoder found something (access address, CRC pass or fail) — dense fixtures, but it drops the misses and needs a decoder on.">Keep <select id="recMode"><option value="all" selected>all bursts</option><option value="on-decode">only bursts that decode</option></select></label>
+  <p class="hint" style="margin:8px 0 0">Recordings are SigMF archives (ci8 / ci16, one capture entry per burst) — bit-identical on replay, and they open in GNU Radio, inspectrum and friends.</p>
+  </div>
+</div>
+<div class="panel settabs" data-tabs="settings">
   <div class="stabs" role="tablist" aria-label="Settings">
     <button class="stab" role="tab" id="stab-adv" data-panel="spanel-adv" aria-controls="spanel-adv" aria-selected="true">Advanced</button>
-    <button class="stab" role="tab" id="stab-rec" data-panel="spanel-rec" aria-controls="spanel-rec" aria-selected="false" tabindex="-1">Recording options</button>
     <button class="stab" role="tab" id="stab-board" data-panel="spanel-board" aria-controls="spanel-board" aria-selected="false" tabindex="-1">Board</button>
     <button class="stab" role="tab" id="stab-set" data-panel="spanel-set" aria-controls="spanel-set" aria-selected="false" tabindex="-1">Settings</button>
     <button class="stab" role="tab" id="stab-diag" data-panel="spanel-diag" aria-controls="spanel-diag" aria-selected="false" tabindex="-1">Diagnostics</button>
@@ -585,10 +611,6 @@
     </div>
   </div>
   </div>
-  </div>
-  <div role="tabpanel" id="spanel-rec" aria-labelledby="stab-rec" hidden>
-  <label class="inline" title="All bursts: a faithful capture (the default). Only bursts that decode: keeps just the bursts where the active decoder found something (access address, CRC pass or fail) — dense fixtures, but it drops the misses and needs a decoder on.">Keep <select id="recMode"><option value="all" selected>all bursts</option><option value="on-decode">only bursts that decode</option></select></label>
-  <p class="hint" style="margin:8px 0 0">Recordings are SigMF archives (ci8 / ci16, one capture entry per burst) — bit-identical on replay, and they open in GNU Radio, inspectrum and friends.</p>
   </div>
   <div role="tabpanel" id="spanel-board" aria-labelledby="stab-board" hidden>
     <p id="boardEmpty" class="hint" style="margin:0">Connect a board, the simulator or a recording to see what it reports about itself.</p>
@@ -674,6 +696,9 @@
   </div>
 </div>
 
+</main>
+</div>
+
 <footer>
   yet-another-esp32-sdr, build <span class="build" data-build title="The commit this copy of the site was built from. 'dev' means a local copy.">dev</span> ·
   Sibling of <a href="https://github.com/LC-Linkous/hackrf-web">hackrf-web</a>.
@@ -685,6 +710,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.57.0"></script>
+<script type="module" src="js/app.js?v=1.59.0"></script>
 </body>
 </html>

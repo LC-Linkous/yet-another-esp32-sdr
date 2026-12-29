@@ -65,7 +65,8 @@ async function card(image) {
   row.append(go, eraseLabel, bar);
   const logBox = el('details', 'fwlog'), logText = el('pre'); logBox.append(el('summary', null, 'Flasher log'), logText); logBox.hidden = true;
   const done = el('p', 'fwdone'); done.hidden = true;
-  root.append(row, done, logBox);
+  const group = el('fieldset', 'fwgroup'); group.append(el('legend', null, 'Flash'), row, done, logBox);   // one bordered group, as on the tabs below
+  root.append(group);
 
   go.addEventListener('click', async () => {
     go.disabled = true; done.hidden = true; bar.hidden = false; bar.value = 0; logBox.hidden = false; logText.textContent = '';

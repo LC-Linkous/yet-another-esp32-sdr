@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmware · yet-another-esp32-sdr</title>
 <meta name="description" content="Put firmware on an ESP32 board from the browser: the images ya-esp32-sdr builds, what each is and where it comes from.">
-<link rel="stylesheet" href="css/style.css?v=1.57.0">
+<link rel="stylesheet" href="css/style.css?v=1.59.0">
 <script src="js/moved.js"></script>
 </head>
 <body>
@@ -46,6 +46,7 @@
     <p>Not sure what a board is running, or whether a flash worked? This connects to it, works out which image it has, asks that image its own questions,
       and says what is right and what is not. It only asks questions, with one exception: a sniffer that is idle is told to listen for BLE for three seconds.
       Close the main tool's connection and the other panels' connections to that board first. The port is let go as soon as the check is done; <em>Check again</em> and the command box open it again by themselves.</p>
+    <fieldset class="fwgroup"><legend>Check</legend>
     <div class="logrow">
       <button id="diagRun" class="small primary">Connect and check a board…</button>
       <button id="diagAgain" class="small" hidden>Check again</button>
@@ -57,15 +58,19 @@
     <div class="snfwrap" id="diagStepsWrap" hidden>
       <table class="snftable"><thead><tr><th>asked</th><th>answered in</th><th>length</th><th>reply</th></tr></thead><tbody id="diagSteps"></tbody></table>
     </div>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Ask it yourself</legend>
     <div class="logrow">
       <input type="text" id="diagCmd" placeholder="Any command, e.g. STATUS? or VERSION?" aria-label="Command for the connected board" size="50">
       <button id="diagSend" class="small">Send</button>
     </div>
     <details class="fwlog"><summary>Serial log</summary><pre id="diagLog"></pre></details>
+    </fieldset>
   </div>
   <div class="toolpane" id="hardware" role="tabpanel" aria-labelledby="tab-hardware" hidden>
     <p>For a board running either <em>SDR receiver</em> image: is the board itself well, does the radio hear anything, where, and does the antenna do its work? The board is stepped across each band
       and the level in every megahertz is measured. Nothing is transmitted. Levels are dB on the receiver's own scale, good for comparing, and are not dBm.</p>
+    <fieldset class="fwgroup"><legend>Connection</legend>
     <div class="logrow">
       <button id="hwConnect" class="small primary">Connect to a receiver…</button>
       <button id="hwDisconnect" class="small" hidden>Disconnect</button>
@@ -74,19 +79,22 @@
       <span id="hwState" class="recstatus" role="status">Not connected.</span>
     </div>
     <ul id="hwBoard" class="stsummary"></ul>
-    <h3>Board health</h3>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Board health</legend>
     <ul id="hwHealth" class="diagfindings"></ul>
     <div class="logrow">
       <button id="hwHealthAgain" class="small" type="button" hidden disabled>Ask again</button>
       <span id="hwLabelRow" hidden><label>name this board <input type="text" id="hwLabel" size="26" maxlength="24" placeholder="e.g. c5-a" disabled></label>
         <button id="hwLabelSet" class="small" type="button" disabled title="Stored on the board. Empty removes it.">Store on the board</button></span>
     </div>
-    <h3>Bands</h3>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Bands</legend>
     <p class="hint">Tick what to measure, change the edges, or add your own rows: anything from 100 to 6000 MHz is accepted by the firmware, though each chip only receives over part of that.
       Gain is <em>mid</em>, <em>high</em> or a gain index of the board. Your table is remembered in this browser.</p>
     <div class="snfwrap"><table class="snftable hwbands"><thead><tr><th></th><th>band</th><th>first MHz</th><th>last MHz</th><th>gain</th><th></th><th></th></tr></thead><tbody id="hwBands"></tbody></table></div>
     <div class="logrow"><button id="hwAddBand" class="small" type="button">Add a band</button><button id="hwResetBands" class="small" type="button">Back to the presets</button></div>
-    <h3>Measure, and check the antenna</h3>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Measure, and check the antenna</legend>
     <p class="hint"><strong>To see what each band holds:</strong> press the first button once.</p>
     <ol class="hint hwsteps">
       <li><strong>To check the antenna:</strong> with the antenna near a signal (a Wi-Fi router, a window), press <em>Measure: antenna in place</em>.</li>
@@ -107,7 +115,8 @@
       <div id="hwVerdict" class="hwverdict" role="status"></div>
       <div class="snfwrap"><table class="snftable"><thead><tr><th>reading</th><th>band</th><th>floor</th><th>strongest signal</th><th></th></tr></thead><tbody id="hwResults"></tbody></table></div>
     </div>
-    <h3>Tuning survey</h3>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Tuning survey</legend>
     <p class="hint">Steps across a range and shows the floor and the strongest signal at each stop: a way to find what your board picks up beyond the usual bands.
       A signal is proof the chip receives there. Only the floor proves nothing either way: there may be nothing on the air, or the synthesizer may not have locked.</p>
     <div class="logrow">
@@ -117,16 +126,20 @@
       <button id="hwSurvey" class="small" disabled>Run the survey</button>
     </div>
     <div class="snfwrap" id="hwSurveyWrap" hidden><table class="snftable"><thead><tr><th>tuned to</th><th>floor</th><th>strongest over the floor</th><th></th><th></th></tr></thead><tbody id="hwSurveyRows"></tbody></table></div>
+    </fieldset>
   </div>
   <div class="toolpane" id="source" role="tabpanel" aria-labelledby="tab-source" hidden>
     <p>For a board running the <em>Signal source</em> image: see what it is sending and change it. Changes take effect at once and are lost at the next
       power cycle unless you press <em>Save</em>. The counters show what each radio accepted: if "failed" climbs with everything on at once, try <em>One at a time</em>.</p>
+    <fieldset class="fwgroup"><legend>Connection</legend>
     <div class="logrow">
       <button id="srcConnect" class="small primary">Connect to a source…</button>
       <button id="srcDisconnect" class="small" hidden>Disconnect</button>
       <span id="srcState" class="recstatus" role="status">Not connected.</span>
     </div>
     <ul id="srcStatus" class="stsummary"></ul>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>What it sends</legend>
     <div class="logrow" id="srcButtons">
       <button class="small" data-cmd="START" title="Begin transmitting">Start</button>
       <button class="small" data-cmd="STOP" title="Stop transmitting; the radios stay ready">Stop</button>
@@ -139,6 +152,8 @@
       <button class="small" data-cmds="BLE ON 100; Z154 ON 50; Z154CH 15,20,25,26" title="Back to the default pattern: BLE every 100 ms, 802.15.4 every 50 ms on channels 15, 20, 25, 26.">Default pattern</button>
       <button class="small" data-cmd="SAVE" title="Keep the current settings across power cycles">Save</button>
     </div>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Commands</legend>
     <div class="logrow">
       <input type="text" id="srcCmd" placeholder="A command, e.g. POWER -8, Z154CH 15,20, WIFIRATE 24, STATUS?" aria-label="Command for the signal source" size="60">
       <button id="srcSend" class="small">Send</button>
@@ -147,17 +162,21 @@
     <p class="hint">Commands: <code>START</code>, <code>STOP</code>, <code>BLE|Z154|WIFI ON|OFF [interval ms]</code>, <code>Z154CH 15,20</code>, <code>WIFICH 1,6,11</code>,
       <code>WIFI5CH 36,149</code>, <code>WIFIRATE 1|6|24|54|CYCLE</code>, <code>POWER dBm</code>, <code>ID n</code>, <code>CYCLE ON|OFF [tenths of a second]</code>,
       <code>AUTOSTART ON|OFF</code>, <code>COUNTRY US</code>, <code>SAVE</code>, <code>DEFAULTS</code>, <code>RESET</code>, <code>STATUS?</code>.</p>
+    </fieldset>
   </div>
   <div class="toolpane" id="tone" role="tabpanel" aria-labelledby="tab-tone" hidden>
     <p>For a board running the <em>Test tone</em> image: a steady, unmodulated carrier at a frequency you choose, for measuring a receiver (how many dB each gain
       step is, how far off its tuning is). It can also send Wi‑Fi test packets without pause at a chosen rate, to look at a modulation in the constellation view.
       Out of the box nothing starts by itself, and the board turns its output off after the hold time even if this page is closed.
       It can also be saved to run from a power supply with no computer (the last row below).</p>
+    <fieldset class="fwgroup"><legend>Connection</legend>
     <div class="logrow">
       <button id="toneConnect" class="small primary">Connect to a test tone board…</button>
       <button id="toneDisconnect" class="small" hidden>Disconnect</button>
       <span id="toneState" class="recstatus" role="status">Not connected.</span>
     </div>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Output</legend>
     <div class="logrow" id="toneControls">
       <label class="inline">carrier at <select id="toneMhz"><option value="2402">2402 MHz</option><option value="2404">2404 MHz</option><option value="2406">2406 MHz</option><option value="2408">2408 MHz</option><option value="2410">2410 MHz</option><option value="2412">2412 MHz</option><option value="2414">2414 MHz</option><option value="2416">2416 MHz</option><option value="2418">2418 MHz</option><option value="2420">2420 MHz</option><option value="2422">2422 MHz</option><option value="2424">2424 MHz</option><option value="2426">2426 MHz</option><option value="2428">2428 MHz</option><option value="2430">2430 MHz</option><option value="2432">2432 MHz</option><option value="2434">2434 MHz</option><option value="2436">2436 MHz</option><option value="2438">2438 MHz</option><option value="2440" selected>2440 MHz</option><option value="2442">2442 MHz</option><option value="2444">2444 MHz</option><option value="2446">2446 MHz</option><option value="2448">2448 MHz</option><option value="2450">2450 MHz</option><option value="2452">2452 MHz</option><option value="2454">2454 MHz</option><option value="2456">2456 MHz</option><option value="2458">2458 MHz</option><option value="2460">2460 MHz</option><option value="2462">2462 MHz</option><option value="2464">2464 MHz</option><option value="2466">2466 MHz</option><option value="2468">2468 MHz</option><option value="2470">2470 MHz</option><option value="2472">2472 MHz</option><option value="2474">2474 MHz</option><option value="2476">2476 MHz</option><option value="2478">2478 MHz</option><option value="2480">2480 MHz</option></select></label>
       <label class="inline" title="How far below the chip's full power, in dB (steps of 0.25). With the boards close together use 20 dB or more, or the receiver clips.">attenuation <input type="number" id="toneAtten" value="20" min="0" max="40" step="0.25"> dB</label>
@@ -168,12 +187,15 @@
         <label>channel <select id="tonePktCh"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6" selected>6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option></select></label> <label>rate <select id="tonePktRate"><option value="1">1 Mbit/s (802.11b)</option><option value="11">11 Mbit/s (802.11b)</option><option value="6">6 Mbit/s (BPSK)</option><option value="12">12 Mbit/s (QPSK)</option><option value="24">24 Mbit/s (16-QAM)</option><option value="54" selected>54 Mbit/s (64-QAM)</option><option value="MCS0">MCS0 (802.11n, BPSK)</option><option value="MCS7">MCS7 (802.11n, 64-QAM)</option></select></label></span>
       <button class="small" id="toneOff">Off</button>
     </div>
+    <p id="toneStatus" class="recstatus" role="status"></p>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Run without a computer</legend>
     <div class="logrow" id="toneKeep">
       <label class="inline check" title="On: whenever this board gets power it starts the output that is on now, with no computer attached. Off: it stays silent until told."><input type="checkbox" id="toneAuto"> start by itself at power-up</label>
       <button class="small" id="toneSave" title="Store the output that is on now (or was last), the hold and repeat times, and the tick box, in the board">Save to the board</button>
       <span class="hint">For running it from a USB power supply: start what you want, tick the box, save, then move the board.</span>
     </div>
-    <p id="toneStatus" class="recstatus" role="status"></p>
+    </fieldset>
     <p class="hint">A carrier occupies its frequency completely while it is on: keep the hold short, the attenuation high, and stay off channels your own network uses.
       The attenuation is relative to the chip's full power, which Espressif gives as about 20 dBm for the Wi‑Fi carrier; this page does not know the absolute power.</p>
   </div>
@@ -181,11 +203,14 @@
     <p>For a board running the <em>Sniffer</em> image: the chip's own radio reports every frame it receives with a good checksum, so you can see what is really
       on the air and compare it with what the SDR receiver decodes. One radio listens at a time, on one channel. It never transmits.
       With a <em>Signal source</em> board running, this shows how many of its numbered packets arrive and how strong they are.</p>
+    <fieldset class="fwgroup"><legend>Connection</legend>
     <div class="logrow">
       <button id="snfConnect" class="small primary">Connect to a sniffer…</button>
       <button id="snfDisconnect" class="small" hidden>Disconnect</button>
       <span id="snfState" class="recstatus" role="status">Not connected.</span>
     </div>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Listen</legend>
     <div class="logrow" id="snfButtons">
       <button class="small" id="snfBle">Listen: BLE</button>
       <span class="inline"><button class="small" id="snfZ154" title="ESP32-C5 and ESP32-C6">Listen: 802.15.4</button> <label>channel <select id="snfZCh"><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15" selected>15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option></select></label></span>
@@ -195,6 +220,8 @@
       <label class="inline" title="How many bytes of each frame the board sends. Shorter keeps up with a busier channel.">frame start <select id="snfSnap"><option value="32">32 bytes</option><option value="64" selected>64 bytes</option><option value="128">128 bytes</option><option value="256">256 bytes</option></select></label>
     </div>
     <p id="snfStatus" class="recstatus" role="status"></p>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>What it heard</legend>
     <ul id="snfSources" class="stsummary"></ul>
     <div class="logrow">
       <button id="snfSummary" class="small" disabled title="Counts only: frames by type, and for each signal source how many packets arrived and how strong. Safe to share.">Download summary (JSON)</button>
@@ -206,6 +233,7 @@
     </div>
     <p class="hint">The frame log and the table hold the addresses of other people's devices: fine to look at, not to publish. The summary holds counts only.
       Received strength is the radio's own figure in dBm, which the SDR receiver cannot give.</p>
+    </fieldset>
   </div>
   </section>
   <details class="panel fold">
@@ -222,6 +250,6 @@
 <footer>
   <p>yet-another-esp32-sdr, build <span class="build" data-build title="The commit this copy of the site was built from. 'dev' means a local copy.">dev</span> · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/LICENSES.md">licences</a></p>
 </footer>
-<script type="module" src="js/firmware-page.js?v=1.57.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.59.0"></script>
 </body>
 </html>

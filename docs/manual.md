@@ -11,7 +11,9 @@ page, the page is older than the manual: reload it. Pictures are in
 `media/` and were taken from the page running its simulator and the bundled
 recordings, so the addresses in them are made up.
 
-![The main page on the simulated board: source bar, controls, spectrum and waterfall](../media/main-overview.png)
+![The main page on the simulated board, in the earlier layout: controls, spectrum and waterfall](../media/main-overview.png)
+
+> The pictures in this manual were taken before the page got its sidebar and tabs. Every control in them is still there, under the same name; where it sits is described in [The top of the page](#the-top-of-the-page).
 
 > This project was called espsdr-web until 28 December 2026. Reports, recordings and settings files saved under that name still open, and what your browser remembered carries over. The short form of the name, used in file names and for the firmware build, is ya-esp32-sdr.
 
@@ -52,8 +54,8 @@ a saved capture.
 
 With a board connected, **+ Board** connects one more and keeps the first;
 **+ Simulated** adds a simulated one, to try this without the hardware. The
-page holds up to ten. From the second board on, a list appears under the
-Source bar with one entry per board: its letter, the chip and its label, the
+page holds up to ten. From the second board on, a *Boards* card appears at
+the top of the sidebar with one entry per board: its letter, the chip and its label, the
 frequency it is on, how many captures a second it delivers, and the peak
 level of its last capture.
 
@@ -352,8 +354,36 @@ are on its entry.
 
 ## The top of the page
 
-- **Source bar**: the ways in (board, simulator, recording), then the board's
-  name once connected, with its stored label if it has one.
+The page is one frame: a bar across the top, the *I want to* row under it,
+then the controls in a sidebar on the left and the main area, with its
+tabs, on the right.
+
+- **The top bar** stays in view as you scroll. Left to right: *Hide
+  controls*, the ways in (board, simulator, recording), the board's name
+  once connected with its stored label if it has one, then *Record*, *Stop*
+  and *Download*, and the links to the Firmware page, About and the source.
+- **I want to**: one press sets the page up for a job. The solid buttons
+  tune, choose a decoder and bring the plots back. The three with a dashed
+  edge open a tab instead: *Follow a device* (Devices), *Survey a band*
+  (Measure, with the Survey view) and *Compare boards* (Measure, with every
+  board's spectrum).
+- **The sidebar** holds the controls as cards: *Boards* (with two or more
+  boards), *Tune*, *Display* and *Decode*. Press a card's title to fold it;
+  what is folded is remembered. The sidebar keeps its place while the main
+  area scrolls. On a narrow window it moves above the main area.
+- **The tabs** of the main area:
+
+  | Tab | What it shows |
+  |---|---|
+  | Plots | spectrum and waterfall, the windows, and the packet table under them while *packets under the plots* is ticked |
+  | Packets | the packet table at full height |
+  | Devices | the device list, then the windows (where the Track view opens when you follow a device) |
+  | Measure | buttons that open the Survey, Measure and Boards views, Compare boards and the self-test, then the windows and the dock |
+  | Recordings | what goes into a recording |
+  | Settings | Advanced, Board, Settings and Diagnostics |
+
+  The console is under every tab. The tab is remembered, and is in the
+  page's address (`…/#packets`), so a link or a reload lands on it.
 - **Board health** (ya-esp32-sdr build): press it for why the board last
   restarted, its temperature, memory, and captures sent. The button then
   shows the temperature and *ok*, *look* or *problem*. Tick *keep reading
@@ -362,9 +392,10 @@ are on its entry.
   capturing, waiting on the board for a signal, measuring the noise, paused,
   holding one capture, which decoder is running, whether a device is
   followed and whether a filter is on.
-- **Hide controls** folds the tuning strip down to one line that still
-  shows the frequency, rate, gain, send mode and decoder. It folds by itself
-  while a device is followed and unfolds when the follow ends.
+- **Hide controls** (top bar) takes the sidebar away and gives the plots
+  its width. A line at the right of the *I want to* row then still shows
+  the frequency, rate, gain, send mode and decoder. The sidebar hides by
+  itself while a device is followed and comes back when the follow ends.
 - **Minimise** on a panel (spectrum, dock, console) folds it down to its
   title; the small **–** on a window folds that window. Everything keeps
   running while folded, and what is folded is remembered.
@@ -822,8 +853,8 @@ packet row or from the Devices tab.
 
 ## Recording and replay
 
-*Recording options* saves captures as SigMF, by hand or only when something
-decodes. Recordings replay through *Open recording…* with the same views and
+*Record* in the top bar saves captures as SigMF; the Recordings tab chooses
+whether every capture is kept or only those where something decodes. Recordings replay through *Open recording…* with the same views and
 decoders. Recordings hold other people's device addresses: keep them
 private.
 
@@ -852,7 +883,7 @@ The row of tabs under the dock.
 | Sample depth | 8-bit or 10-bit samples. 10-bit is about a fifth slower over USB |
 | Level units | raw dBFS, or approximate dBm after a one-point calibration: point a known signal at the radio, enter its level under *cal to*, and press *set from peak*. Differences (SNR, marker deltas) never change |
 
-**Recording options**: keep *all bursts* (a faithful capture, the default)
+**Recordings tab**: keep *all bursts* (a faithful capture, the default)
 or *only bursts that decode* (smaller, but it drops the misses and needs a
 decoder on).
 

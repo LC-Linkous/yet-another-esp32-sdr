@@ -2,6 +2,41 @@
 
 ## [Unreleased] — task-first layout
 
+### A frame for the main page: top bar, sidebar, tabs (first step)
+
+- **One bar across the top**, always in view: Hide controls, the ways in,
+  the board's name, Record / Stop / Download, and the page links. The big
+  title block is gone.
+- **The controls are a sidebar** of cards (Boards, Tune, Display, Decode).
+  A card folds when its title is pressed, and stays folded. *Hide controls*
+  now hides the sidebar and gives the plots its width; the one-line summary
+  moves to the right of the *I want to* row. It still hides by itself
+  while a device is followed.
+- **The main area has tabs**: Plots, Packets, Devices, Measure, Recordings,
+  Settings. Each shows panels that were already on the page; nothing was
+  rewritten inside them. *packets under the plots* keeps the table on the
+  Plots tab. The tab is remembered and is in the address (`#packets`).
+- **I want to** keeps its six buttons and gains three that open a tab:
+  *Follow a device*, *Survey a band*, *Compare boards*.
+- *Recording options* moved from the settings tabs to the Recordings tab.
+- New module `web/js/ui/shell.js` and `tests/shell_test.mjs`. No control was
+  renamed or removed.
+- Still to come in this layout: saving recordings to a folder with a list of
+  them, a fuller Settings tab, and a start screen. The manual's pictures
+  show the earlier layout.
+
+### Firmware page: controls in labelled groups
+
+- Every tab under *Check a board* (Check a board, Check hardware, Signal
+  source, Test tone, Sniffer) now has its controls in bordered groups with
+  a short label and a slightly different background, so a tab can be
+  scanned: for instance *Connection*, *Board health*, *Bands*, *Measure, and
+  check the antenna* and *Tuning survey* on Check hardware. The flash tabs'
+  button, progress bar and log are one group, *Flash*, and their settings
+  box has the same look.
+- Nothing was renamed or moved between tabs. On Test tone the status line
+  now sits inside *Output*, beside the controls it reports on.
+
 ### Higher contrast, both themes
 
 - **Text.** Every piece of text on the three pages now has at least 7:1
