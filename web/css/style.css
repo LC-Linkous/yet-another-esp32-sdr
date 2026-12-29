@@ -306,8 +306,7 @@ body.presenter #iq { aspect-ratio: auto; height: calc(56vh + 6px); max-height: n
 
 /* ---- Part 3: task-first layout (v1.1) ---------------------------------------
    Source bar, presets, spectrum beside Tune/Display, tabbed secondary views,
-   packet filter + expandable rows, folded specialist panels. The previous
-   layout is kept untouched under web/classic/. */
+   packet filter + expandable rows, folded specialist panels. */
 
 .sourcebar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; margin-bottom: 0; border-bottom: 1px solid var(--line); }
 .barlabel { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
@@ -508,6 +507,8 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .about li { margin-bottom: 6px; }
 .about .setupsteps li { margin-bottom: 10px; }
 .about code { font-family: var(--mono); font-size: .9em; }
+.about .owngrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 28px; } .about .owngrid > div { min-width: 0; }
+.about pre.cli { margin: 8px 0; padding: 10px 12px; font: 12.5px/1.55 var(--mono); color: var(--text); background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
 .toc { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--mono); font-size: 13px; }
 .tablewrap { overflow-x: auto; margin-bottom: 12px; }
 .facts-table { width: 100%; border-collapse: collapse; font-size: 14px; }

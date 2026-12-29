@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.53.0">
+<link rel="stylesheet" href="css/style.css?v=1.55.0">
 </head>
 <body>
 <div class="wrap">
@@ -678,14 +678,13 @@
   yet-another-esp32-sdr, build <span class="build" data-build title="The commit this copy of the site was built from. 'dev' means a local copy.">dev</span> ·
   Sibling of <a href="https://github.com/LC-Linkous/hackrf-web">hackrf-web</a>.
   Works in Chrome and Edge via Web Serial.
-  Receiver firmware: <a href="https://github.com/ESPARGOS/esp-sdr">ESPARGOS ESP-SDR</a> (GPL-3.0);
-  flash it with their <a href="https://espargos.net/espsdr/app/flash.html">browser installer</a>.
+  Receiver firmware: <a href="https://github.com/ESPARGOS/esp-sdr">ESPARGOS ESP-SDR</a> (GPL-3.0-or-later);
+  flash it from the <a href="firmware.html">Firmware page</a>.
   Licensing: see <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/LICENSES.md">LICENSES.md</a>.
-  Prefer the old layout? <a href="classic/">Classic UI</a>.
   Maintained by <a href="https://github.com/LC-Linkous">LC Linkous</a>.
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.53.0"></script>
+<script type="module" src="js/app.js?v=1.55.0"></script>
 </body>
 </html>

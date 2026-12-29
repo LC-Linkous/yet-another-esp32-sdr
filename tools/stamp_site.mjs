@@ -20,14 +20,14 @@
  *
  * Every file gets the same version, which matters: the same file under two
  * addresses would be loaded twice and keep two copies of its state.
- * Only relative addresses are touched. `classic/` (the frozen earlier layout)
- * and `vendor/` are left alone. Running it twice is harmless.
+ * Only relative addresses are touched. `vendor/` is left alone. Running it
+ * twice is harmless.
  */
 import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const SKIP = new Set(['classic', 'vendor', 'firmware']);
+const SKIP = new Set(['vendor', 'firmware']);
 const REL = String.raw`(?!(?:[a-z]+:)?//)(?:\.{1,2}/)?[^'"?#\s]+`;     // a relative address, without query
 
 /** The text of one script, stamped. */

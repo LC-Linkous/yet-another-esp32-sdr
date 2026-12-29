@@ -45,16 +45,16 @@ assert.deepEqual(lanAddresses({ lo: [{ family: 'IPv4', internal: true, address: 
 // ---- a real server on a made-up site ----
 const get = (port, path, method = 'GET') => new Promise((done, fail) => { const r = request({ host: '127.0.0.1', port, path, method }, res => { const parts = []; res.on('data', d => parts.push(d)); res.on('end', () => done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts).toString() })); }); r.on('error', fail); r.end(); });
 const dir = mkdtempSync(join(tmpdir(), 'serve-')), web = join(dir, 'web'), fw = join(dir, 'mine');
-mkdirSync(join(web, 'js'), { recursive: true }); mkdirSync(join(web, 'firmware')); mkdirSync(fw); mkdirSync(join(web, 'classic'));
+mkdirSync(join(web, 'js'), { recursive: true }); mkdirSync(join(web, 'firmware')); mkdirSync(fw); mkdirSync(join(web, 'sub'));
 writeFileSync(join(web, 'index.html'), '<h1>tool</h1>'); writeFileSync(join(web, 'js', 'app.js'), 'export const a = 1;'); writeFileSync(join(web, 'firmware', 'index.json'), '{"from":"web"}');
-writeFileSync(join(fw, 'index.json'), '{"from":"mine"}'); writeFileSync(join(fw, 'image.bin'), Buffer.from([1, 2, 3, 4])); writeFileSync(join(dir, 'secret.txt'), 'not for serving'); writeFileSync(join(web, 'classic', 'index.html'), 'old');
+writeFileSync(join(fw, 'index.json'), '{"from":"mine"}'); writeFileSync(join(fw, 'image.bin'), Buffer.from([1, 2, 3, 4])); writeFileSync(join(dir, 'secret.txt'), 'not for serving'); writeFileSync(join(web, 'sub', 'index.html'), 'old');
 const a = makeServer(web), b = makeServer(web, fw), c = makeServer(web);
 try {
   const pa = await listen(a, 0, '127.0.0.1'); assert.ok(pa > 0); assert.equal(a.address().address, '127.0.0.1', 'bound to this computer only');
   let r = await get(pa, '/'); assert.equal(r.status, 200); assert.equal(r.body, '<h1>tool</h1>'); assert.match(r.headers['content-type'], /^text\/html/); assert.equal(r.headers['cache-control'], 'no-store', 'a refresh always shows the files as they are');
   r = await get(pa, '/js/app.js?v=abc1234'); assert.equal(r.status, 200); assert.match(r.headers['content-type'], /^text\/javascript/, 'a module must be sent as a script or the browser refuses it');
   r = await get(pa, '/firmware/index.json'); assert.equal(r.body, '{"from":"web"}');
-  r = await get(pa, '/classic'); assert.equal(r.status, 301); assert.equal(r.headers.location, '/classic/'); assert.equal((await get(pa, '/classic/')).body, 'old');
+  r = await get(pa, '/sub'); assert.equal(r.status, 301); assert.equal(r.headers.location, '/sub/'); assert.equal((await get(pa, '/sub/')).body, 'old');
   assert.equal((await get(pa, '/nothing.html')).status, 404); assert.equal((await get(pa, '/js/')).status, 404, 'a folder is not listed');
   for (const bad of ['/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/js/..%2f..%2fsecret.txt']) { r = await get(pa, bad); assert.ok([403, 404].includes(r.status) && !r.body.includes('not for serving'), `${bad} -> ${r.status}`); }
   assert.equal((await get(pa, '/', 'POST')).status, 405); assert.equal((await get(pa, '/index.html', 'DELETE')).status, 405);

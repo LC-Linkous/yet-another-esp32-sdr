@@ -24,11 +24,35 @@ See [Scope and limits](#scope-and-limits).
 
 ## Use it
 
-1. Flash ESP-SDR onto the board with ESPARGOS's
-   [browser installer](https://espargos.net/espsdr/app/flash.html).
-2. Open the page in Chrome or Edge, click **Connect board**, pick the port
-   named *USB JTAG/serial*.
+1. Flash a board from the [Firmware page](https://lc-linkous.github.io/yet-another-esp32-sdr/firmware.html)
+   in Chrome or Edge. It offers two receiver images: ESPARGOS's ESP-SDR
+   unchanged, and this project's build of it with a few added commands.
+   ESPARGOS's own [browser installer](https://espargos.net/espsdr/app/flash.html)
+   works too.
+2. Open [the tool](https://lc-linkous.github.io/yet-another-esp32-sdr/),
+   click **Connect board**, pick the port named *USB JTAG/serial*.
 3. No board? **Try simulator** runs a simulated S3.
+
+To run your own copy, or build the firmware yourself, see
+[Run your own copy](#run-your-own-copy) and
+[Build the firmware](#build-the-firmware).
+
+## Whose work this is
+
+The receiver firmware, and the discovery that an ESP32's radio can be read
+as an SDR at all, is **ESP-SDR by [ESPARGOS](https://espargos.net/espsdr/)**
+([source](https://github.com/ESPARGOS/esp-sdr), GPL-3.0-or-later). This
+project is independent of them and builds on their work:
+
+- **[`firmware/sdr-xw/`](firmware/sdr-xw/) is a copy of ESP-SDR's source**
+  at one commit, with this project's additions.
+  [`UPSTREAM.md`](firmware/sdr-xw/UPSTREAM.md) says exactly what was copied
+  and how the copy is checked; [`CHANGES.md`](firmware/sdr-xw/CHANGES.md)
+  lists every change. 162 of its 172 files are byte for byte theirs.
+- **The serial client** the page talks to a board through is adapted from
+  their browser viewer.
+- **Everything else** (the page, the decoders, the signal source, sniffer
+  and test tone firmware, the tests and tools) is this project's own.
 
 The page's own [About page](web/about.html) (linked as *About*)
 carries these steps, the limits and the links for people who never open this
@@ -262,17 +286,43 @@ audio demod** (AM/FM/SSB) and **no real-time wideband monitoring** — the
 | export | `node tests/export_test.mjs` — pcap link types and on-air byte order (BLE AA+CRC, 802.15.4 PSDU+FCS, Wi-Fi MAC+FCS), JSON stays free of raw byte arrays |
 | synth | regenerates every fixture from scratch (BLE two seeds, 802.15.4 one, Wi-Fi DSSS two seeds, OFDM one) and decodes them — each Python generator and its JS decoder are independent implementations of the same spec, so this guards both |
 
-## Running locally
+## Run your own copy
 
 The live site at <https://lc-linkous.github.io/yet-another-esp32-sdr/> is the whole
 tool and needs nothing below. This is for running the same pages from your
 own copy of the repository: to try a change before pushing it, or to work
-without the hosted site. It needs [Node](https://nodejs.org) 22 or newer
-and nothing else.
+without the hosted site. It needs git and [Node](https://nodejs.org) 22 or
+newer, and nothing else. The commands are the same in PowerShell, bash and
+zsh.
 
 ```bash
+git clone https://github.com/LC-Linkous/yet-another-esp32-sdr
+cd yet-another-esp32-sdr
 node tools/serve.mjs
 ```
+
+Other things you may want from the same folder:
+
+```bash
+node tools/serve.mjs --browser edge                      # open in Edge, whatever the system browser is
+node tools/serve.mjs --page firmware --firmware fetch    # the Firmware page, with the published builds downloaded
+node tools/xw_source.mjs                                 # is firmware/sdr-xw still ESP-SDR plus the listed changes?
+```
+
+Every test, as the repository's own check runs them:
+
+```bash
+# bash or zsh
+for t in tests/*.mjs; do node "$t" || break; done
+sh firmware/test/run.sh        # the firmware's source on a PC: needs a C compiler; runs ESP-SDR's own tests too
+```
+
+```powershell
+# PowerShell
+Get-ChildItem tests\*.mjs | ForEach-Object { node $_.FullName; if ($LASTEXITCODE) { throw "$($_.Name) failed" } }
+```
+
+### What the server does
 
 It prints an address (`http://localhost:8000/`), opens it in your system's
 browser, and serves the files in `web/` until you press Ctrl+C. A board
@@ -338,6 +388,110 @@ Without Node, any static file server does the basic job
 (`python3 -m http.server 8000 -d web`); opening `index.html` straight from
 the disk does not, because browsers will not load the page's scripts that
 way.
+
+## Build the firmware
+
+You do not need to: the Firmware page flashes builds made by this
+repository's workflow. This is for changing the firmware, or for building
+exactly what you flash.
+
+**1. ESP-IDF, once.** Each image is built with the ESP-IDF commit named for
+its chip in [`firmware/sdr-xw/firmware-targets.json`](firmware/sdr-xw/firmware-targets.json).
+For the four chips built here (ESP32-C3, C5, C6, S3) that is one commit.
+Espressif's [prerequisites](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/)
+(git, Python, CMake, Ninja) come first.
+
+```bash
+# bash or zsh
+git clone https://github.com/espressif/esp-idf ~/esp/esp-idf
+cd ~/esp/esp-idf
+git checkout 25fe69f946311abdaf9ad56591f25fedbc20ac98
+git submodule update --init --recursive
+./install.sh esp32c3,esp32c5,esp32c6,esp32s3
+```
+
+```powershell
+# PowerShell
+git clone https://github.com/espressif/esp-idf C:\esp\esp-idf
+cd C:\esp\esp-idf
+git checkout 25fe69f946311abdaf9ad56591f25fedbc20ac98
+git submodule update --init --recursive
+.\install.ps1 esp32c3,esp32c5,esp32c6,esp32s3
+```
+
+**2. In every new terminal**, switch ESP-IDF on:
+
+```bash
+. ~/esp/esp-idf/export.sh          # bash or zsh
+```
+
+```powershell
+C:\esp\esp-idf\export.ps1          # PowerShell
+```
+
+**3. The receiver** ([`firmware/sdr-xw/`](firmware/sdr-xw/), ESP-SDR with
+this project's additions). From the top of this repository:
+
+```bash
+python firmware/fetch_esp_dsp.py      # once: Espressif's esp-dsp, the one library the copy does not store
+cd firmware/sdr-xw
+idf.py -B build-c5 -DIDF_TARGET=esp32c5 -DSDKCONFIG=build-c5/sdkconfig -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.esp32c5 build
+idf.py -B build-c5 -p /dev/ttyACM0 flash        # on Windows: -p COM5, or whichever port the board is
+```
+
+For another chip, change the three places that say `c5`:
+
+| Chip | `-DIDF_TARGET=` | `-DSDKCONFIG_DEFAULTS=` |
+|---|---|---|
+| ESP32-C3 | `esp32c3` | `sdkconfig.defaults.esp32c3` |
+| ESP32-C5 | `esp32c5` | `sdkconfig.defaults.esp32c5` |
+| ESP32-C6 | `esp32c6` | `sdkconfig.defaults.esp32c6` |
+| ESP32-S3 | `esp32s3` | `sdkconfig.defaults.esp32s3` |
+
+That is ESP-SDR's own build procedure, unchanged. If the board does not take
+the flash, hold its BOOT button while plugging it in. Then open the tool and
+connect: the *Board* tab shows the revision, which is the commit of your
+copy of this repository (with `-dirty` if you had uncommitted changes).
+
+**4. This project's own images** (signal source, sniffer, test tone) build
+the same way, without the defaults file:
+
+```bash
+cd firmware/sigsrc        # or firmware/sniffer, firmware/tone
+idf.py -B build-c5 -DIDF_TARGET=esp32c5 -DSDKCONFIG=build-c5/sdkconfig build
+idf.py -B build-c5 -p /dev/ttyACM0 flash
+```
+
+**After changing the receiver's source**, add an entry to
+[`firmware/sdr-xw/CHANGES.md`](firmware/sdr-xw/CHANGES.md) and run the
+checks; that file's last section has the steps.
+
+```bash
+node tools/xw_source.mjs
+sh firmware/test/run.sh
+```
+
+The Firmware page offers an image only when it has a build for every chip
+the image lists, made from a commit with nothing uncommitted. For one board
+and one build, `idf.py flash` is the way.
+
+## Your own fork, with its own site and builds
+
+The workflows use the repository they run in, so a fork can build and host
+everything itself. This has not been tried on a fork yet; these are the
+steps the workflows expect.
+
+1. Fork the repository on GitHub.
+2. *Settings → Pages → Build and deployment → Source*: **GitHub Actions**.
+3. *Actions* tab: allow workflows to run.
+4. *Actions → Build firmware → Run workflow*. It builds every image,
+   publishes each as a release in your fork, and deploys the site with them.
+
+Your site is then at `https://<your-name>.github.io/<repository-name>/`.
+The links on its Firmware and About pages to source and documents still
+point at this repository. If you publish builds of the receiver, GPL v3
+asks you to keep ESP-SDR's licence and notices and to say what you changed:
+keeping `firmware/sdr-xw/UPSTREAM.md` and `CHANGES.md` up to date does that.
 
 ## License
 

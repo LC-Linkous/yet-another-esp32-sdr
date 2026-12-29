@@ -27,7 +27,7 @@ assert.throws(() => stampSite('.', 'a b'), /letters, digits/); assert.throws(() 
 // ---- the real site: stamp a copy, then every import in it must carry the version and still point at a file ----
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), copy = mkdtempSync(join(tmpdir(), 'stamp-'));
 try {
-  cpSync(join(root, 'web'), copy, { recursive: true, filter: p => !/[\\/](firmware|classic)$/.test(p) });
+  cpSync(join(root, 'web'), copy, { recursive: true, filter: p => !/[\\/]firmware$/.test(p) });
   const changed = stampSite(copy, 'abc1234'); assert.ok(changed > 30, `${changed} files stamped`);
   let imports = 0; const files = [];
   const walk = d => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) { if (n !== 'vendor') walk(p); } else if (['.js', '.html'].includes(extname(n))) files.push(p); } };

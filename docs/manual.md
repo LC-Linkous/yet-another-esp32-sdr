@@ -2,7 +2,8 @@
 
 How to use the site: every part of the page, what each setting does, and what
 the hardware was measured to do. The board protocol is in `PROTOCOL.md`;
-where each firmware image comes from is in `firmware/PROVENANCE.md`; the raw
+where each firmware image comes from is in `firmware/PROVENANCE.md`, and the
+receiver's source and change log are in `firmware/sdr-xw/`; the raw
 results from real boards are in `hardware-log/`.
 
 The manual is updated with each feature. If something here is not on the
@@ -118,8 +119,8 @@ and in exports) and how well that is known (`tcUnc`, ms).
 - Hover a board in the list to see which applies and what its clock rests on.
 
 That is the first of three steps: enough to tell that two boards heard the
-same packet. The second step uses those shared packets as the reference
-(below). The third, a wire between boards, is not built.
+same packet. The second step uses those shared packets as the reference,
+and the third is a wire between boards (both below).
 
 #### Choosing when captures are taken
 
@@ -661,9 +662,9 @@ figures.
 - It is an indication from an uncalibrated receiver, not a compliance
   test. The Measure view's gain steps and passband say how far the
   receiver itself can be trusted.
-- Not built: capturing at the moment a device transmits (that needs the
-  timed capture of a later stage), so the start of a packet is in the
-  capture only by chance.
+- The start of a packet is in a capture only by chance, unless *Aim
+  captures at this device* (Track view) is on: it has the board capture at
+  the moment the device is expected to send.
 
 ### Flags for interest
 
@@ -939,7 +940,12 @@ and is safe to share.
 ![Flash a board: one tab per firmware image](../media/firmware-flash.png)
 
 - **Flash a board**: one tab per firmware image. The chip is detected and
-  its build is written, each file checked against its SHA-256.
+  its build is written, each file checked against its SHA-256. Each tab
+  names its source: the stock receiver is ESPARGOS's ESP-SDR, built
+  unchanged from their repository; the ya-esp32-sdr build comes from the copy
+  of that source in `firmware/sdr-xw/`, with its change log beside it. To
+  build an image yourself, see
+  [appendix B](#building-the-firmware-yourself).
 The strip at the top of the page says whether the page holds a board right
 now, which chip it is and which tab has it, with a Disconnect button. Only one
 tab holds the board at a time: connecting in one tab, or starting a flash,
@@ -1120,6 +1126,48 @@ their work and carries their licence.
 - **The stock image** is still built from ESPARGOS's repository, unchanged,
   for comparison.
 
+### Building the firmware yourself
+
+Not needed to use the site: the Firmware page flashes builds made by the
+repository's workflow. For changing the firmware, or building exactly what
+you flash.
+
+1. **Install ESP-IDF** at the commit `firmware/sdr-xw/firmware-targets.json`
+   names for your chip, and switch it on in the terminal (`export.sh`, or
+   `export.ps1` on Windows). The README's *Build the firmware* section has
+   the commands for both.
+2. **Fetch one library, once.** ESP-SDR uses Espressif's esp-dsp, which the
+   repository does not store:
+
+   ```sh
+   python firmware/fetch_esp_dsp.py
+   ```
+
+3. **Build and flash the receiver**, here for an ESP32-C5:
+
+   ```sh
+   cd firmware/sdr-xw
+   idf.py -B build-c5 -DIDF_TARGET=esp32c5 -DSDKCONFIG=build-c5/sdkconfig -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.esp32c5 build
+   idf.py -B build-c5 -p /dev/ttyACM0 flash
+   ```
+
+   For a C3, C6 or S3 change `c5` in three places. On Windows the port is
+   `COM5` or similar. Hold BOOT while plugging in if the board does not
+   take the flash.
+4. **This project's own images** build the same way in `firmware/sigsrc`,
+   `firmware/sniffer` and `firmware/tone`, without the
+   `-DSDKCONFIG_DEFAULTS` part.
+
+A board flashed this way reports the commit of your copy of the repository
+as its revision, with `-dirty` if you had uncommitted changes. The Firmware
+page offers an image only when it has a build for every chip the image
+lists, from a commit with nothing uncommitted, so for one board `idf.py
+flash` is the way.
+
+After changing the receiver's source, add an entry to
+`firmware/sdr-xw/CHANGES.md` and run `node tools/xw_source.mjs` and `sh
+firmware/test/run.sh`.
+
 ### Why the board waits for a signal itself (`XW_GATE`)
 
 A capture is one snapshot: the chip writes 16,380 samples into a memory
@@ -1193,6 +1241,7 @@ So that you know what a green run of the repository's checks means.
 | Recording | SigMF written and read back, bit for bit |
 | Firmware images | the real source of the signal source, sniffer and test tone, and this project's additions to the receiver, run on a PC against stand-in headers; ESP-SDR's own tests, run on the copy in `firmware/sdr-xw/` |
 | Firmware pipeline | the index, manifests and the flasher against a stand-in ROM |
+| Receiver source | that `firmware/sdr-xw/` differs from ESP-SDR only in the files its change log lists, by a SHA-256 of every upstream file; the build workflow repeats that against ESPARGOS's repository |
 
 What only a board can show: that the images compile and link with the real
 ESP-IDF (the build workflow does this), that the radios do what the calls
@@ -1202,9 +1251,16 @@ not in the automatic run.
 
 ### Running the site from your own copy
 
-`node tools/serve.mjs` serves the pages from the repository folder, prints
-the address and opens it in your browser; a board connects as on the live
-site. The README's *Running locally* section has the settings, the `.env`
+```sh
+git clone https://github.com/LC-Linkous/yet-another-esp32-sdr
+cd yet-another-esp32-sdr
+node tools/serve.mjs
+```
+
+serves the pages from the repository folder, prints the address and opens it
+in your browser; a board connects as on the live site. It needs Node 22 or
+newer. `node tools/serve.mjs --page firmware --firmware fetch` opens the
+Firmware page with the published builds downloaded. The README's *Run your own copy* section has the settings, the `.env`
 file, and what opening it to other devices on your network means. The live
 site never depends on it.
 

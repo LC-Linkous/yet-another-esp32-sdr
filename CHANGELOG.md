@@ -2,6 +2,31 @@
 
 ## [Unreleased] — task-first layout
 
+### README and About page: run it and build it yourself
+
+- **README**: *Use it* now starts at this project's Firmware page. A new
+  *Whose work this is* section credits ESP-SDR and says which parts of the
+  repository are theirs. *Run your own copy* (was *Running locally*) starts
+  with clone-and-serve and has the commands for running every test, in bash
+  and PowerShell. A new *Build the firmware* section has the ESP-IDF set-up
+  and the build and flash commands for the receiver and for this project's
+  own images, and *Your own fork* has the steps for a fork that builds and
+  hosts everything itself (not yet tried on a fork).
+- **About page**: a *Run and build it yourself* section with the same
+  commands in short form, and the credits say that the repository holds a
+  modified copy of ESP-SDR's source.
+- **The earlier page layout is removed** (`web/classic/`, 30 files), with
+  its links in the footer and on the About page. The address `classic/` no
+  longer exists.
+- **About page, Links**: cut down to the manual, the source, the report
+  form, and ESP-SDR's project page and source.
+- **Manual**: a *Building the firmware yourself* section; the Firmware page
+  section says where each receiver image's source is; two statements that
+  timed captures and the wire had made untrue are corrected; the clone and
+  serve commands are in *Running the site from your own copy*.
+- The main page's footer points at this project's Firmware page for
+  flashing.
+
 ### The receiver's source is in the repository
 
 - **`firmware/sdr-xw/` now holds ESP-SDR's source**, at the pinned commit
