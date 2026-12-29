@@ -731,6 +731,39 @@ band table from Check hardware, and the census and follow switches.
 
 ## Diagnostics and the self-test
 
+### The session report
+
+**Settings → Diagnostics → Session report (.json)** writes down everything
+the page is doing at that moment. It is the file to save after each test
+and to send with a question. **Copy summary** gives the same as a
+screenful of text.
+
+| Part | What is in it |
+|---|---|
+| Each board | Chip, label, firmware and its capability words, settings, captures a second now and sampled every 5 s over the last quarter hour, and whether it is paused or surveying |
+| Its link | Average wait and read time per capture, the worst wait, kB/s, how many captures had to be retried, errors and the last one |
+| Its clock | Whether captures are timed by the board's clock or by arrival, how many readings, the best round trip, the crystal's rate once known |
+| Its health | Temperature, free memory, uptime and last reset reason, where the firmware reports them |
+| The decoder | Which, its counters, coverage per board |
+| Comparison | The Compare boards tables |
+| Survey | Range, coverage, floor, quietest channels, what stands out, the channel table |
+| Measurement | The last one from the Measure view |
+| Log | The last 200 lines, including ones the log is set not to show |
+
+- **No device address is in it.** The tables hold none. In the log, every
+  address is replaced by a stand-in (device-1, device-2, the same one for
+  the same address) and advertised names by their length. Board labels you
+  set yourself are kept.
+- **For boards that misbehave together**, compare two reports: one board
+  alone, then all of them. Look at captures a second (and dips), worst
+  wait, retried captures and errors per board.
+- Making the report asks each board for its health once. It changes
+  nothing.
+
+The older *Collect sample* below records one board's raw replies to a fixed
+set of commands; it is still the thing to attach to a bug report about the
+protocol.
+
 The *Diagnostics* tab has the link's error counts and the hardware
 self-test, which measures capture rates, sweeps the bands, checks the
 decoders and, on the ya-esp32-sdr build, measures how much of the time the
@@ -813,6 +846,7 @@ Other people's devices have addresses, and an address identifies a device.
 |---|---|---|
 | Self-test JSON, sniffer summary, firmware diagnostics, hardware-check report | counts, levels, the board's replies | yes |
 | Baseline file | levels and spreads | yes |
+| Session report (`…-session-….json`) | every board's settings, link and clock, counters, the log with addresses replaced | yes |
 | Board comparison (`…-boards-….json`), measurement results (`…-level/gain/passband/sweep-….json`), survey spectrum and busy-by-minute CSV | counts, levels, differences between boards | yes |
 | Event log whose first line says `"addresses":"stand-ins"` | stand-ins such as device-1 | yes |
 | Event log whose first line says `"addresses":"real"` | real addresses and names | no |

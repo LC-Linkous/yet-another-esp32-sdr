@@ -31,6 +31,7 @@ import { SurveyView } from './plot/surveyview.js';
 import { XYView } from './plot/xyview.js';
 import { Transmitter } from './device/transmitter.js';
 import * as Bench from './ui/bench.js';
+import { buildSessionReport, summaryText } from './ui/sessionreport.js';
 import { surveyRate } from './ui/survey.js';
 import { RANGES as SURVEY_RANGES, planSurvey, chipRange, Stitch, emitters, quietestText, OccupancyLog, USABLE as SURVEY_USABLE } from './ui/survey.js';
 import { levelReading, ppm as pairPpm } from './ui/correlate.js';
@@ -74,7 +75,7 @@ import { initTracePanel, TRACE_STYLE } from './ui/tracepanel.js';
 
 // The console owns the log; sendCommand and describeSession are defined further
 // down (function declarations), and are only called once the page is running.
-const { log } = initConsole({ send: cmd => sendCommand(cmd), describe: () => describeSession() });
+const { log, lines: logLines } = initConsole({ send: cmd => sendCommand(cmd), describe: () => describeSession() });
 
 // Shared, read live by the panels.
 let savedSettings = null;      // the Settings tab's store; set once every control is wired (end of this file)
@@ -458,7 +459,7 @@ async function loop(board) {
       if (want.gate) s.gate = want.gate; else if (want.probe) s.gate = want.probe;
       const cap = await radio.capture(s);
       if (!board.running) break;                // Disconnect landed while the capture was in flight
-      cap.board = board.id;
+      cap.board = board.id; board.link.note(cap, Date.now() / 1000);
       if (cap.iq) {
         // when it was taken, on this computer's clock: from the board's own clock where the firmware gives it, else from when it got here
         const when = captureTime(board.clock, { boardUs: cap.boardUs, samples: cap.iq.length / 2, rate: cap.rate }, hostNow());
@@ -509,7 +510,8 @@ async function loop(board) {
       packets.push(cap);            // transfers cap.iq — must be last
     } catch (e) {
       if (e.code === 'INTERRUPTED') continue;    // the Interrupt / Reset buttons report for themselves
-      log('⚠ ' + e.message);
+      board.link.fail(e.message, Date.now() / 1000);
+      log('⚠ ' + (rack.size > 1 ? `[${board.id}] ` : '') + e.message);
       if (radio.failed) { log(`⚠ [boards] ${boardTitle(board)}: the link is gone`); await stop(false, board); if (!rack.selected) setStatus('Disconnected: ' + e.message, false); break; }
       await new Promise(r => setTimeout(r, 300));
     }
@@ -619,6 +621,45 @@ function drawRack() {
   }
 }
 setInterval(() => { if (rack.size > 1 && !document.hidden) drawRack(); }, 500);
+// ---- the session report: everything the page is doing, in one file with no device address (ui/sessionreport.js) ----
+setInterval(() => { const now = Date.now() / 1000; for (const b of rack.boards) if (b.connected) b.history.note(now, b.paused ? 0 : b.stats.perSecond); }, 1000);
+async function sessionReport() {
+  const now = Date.now() / 1000, sel = rack.selected;
+  const boards = await Promise.all(rack.boards.map(async b => {
+    const r = b.radio, s = (b === sel ? settings() : b.settings) ?? {};
+    // the board's own account of itself, where the firmware has one; not asked of a board that is paused (its link is being left alone)
+    let health = null; if (r.hasHealth && !b.paused && b.connected) health = await Promise.race([r.boardHealth().catch(() => null), new Promise(res => setTimeout(() => res(null), 1500))]);
+    return { id: b.id, selected: b === sel, kind: b.kind, device: b.device, label: b.label, family: r.family ?? null,
+      firmware: b.kind === 'board' ? `protocol ${r.protocol ?? '?'}${r.build?.revision ? `, ${String(r.build.revision).slice(0, 12)}` : ''}${r.build?.profile ? ` (${r.build.profile})` : ''}` : null,
+      build: r.build ?? null, caps: r.caps ?? null, info: b.info ? { identity: b.info.identity, rates: b.info.rates, bandwidth: b.info.bandwidth, captureDetails: b.info.capture_details } : null,
+      gainRange: [r.gainMin ?? null, r.gainMax ?? null, r.gainStep ?? null],
+      settings: { frequency: s.frequency, rate: s.rate, bits: s.bits, fft: s.fft, gainMode: s.gainMode, gain: s.gain, bandwidth: s.bandwidth, window: s.window, iqCorrect: s.iqCorrect },
+      paused: b.paused, surveying: !!b.sweep, capturesPerSecond: b.stats.perSecond == null ? null : +b.stats.perSecond.toFixed(1), peakDb: b.stats.peakDb == null ? null : +b.stats.peakDb.toFixed(1),
+      rateHistory: { ...b.history.summary(), everySeconds: b.history.everyS, samples: b.history.rows.map(x => x.v) }, link: b.link.summary(now), timing: b.timedBy, clock: b.clock.summary(), health };
+  }));
+  const st = survey.stitch;
+  return buildSessionReport({
+    build: document.querySelector('[data-build]')?.textContent ?? null, url: location.origin + location.pathname, windows: panes.layout,
+    browser: { userAgent: navigator.userAgent, webSerial: 'serial' in navigator, cores: navigator.hardwareConcurrency ?? null, memoryGb: navigator.deviceMemory ?? null, pixelRatio: window.devicePixelRatio, hidden: document.hidden },
+    boards, transmitters: transmitters.map(t => ({ id: t.id, kind: t.kind, chip: t.chip, title: t.title, sending: !!t.sending })),
+    decoder: { name: $('#decDecoder').selectedOptions[0].textContent, value: $('#decDecoder').value, auto: $('#decAuto').checked, optimizeRate: $('#decOptRate').checked, counters: $('#decCounters').textContent, filterInUse: !!$('#pktFilter').value.trim() },
+    coverage: packets.coverage(), comparison: rack.size > 1 || packets.multi() ? comparison() : null,
+    survey: st && st.captures ? { lo: st.lo, hi: st.hi, captures: st.captures, boards: [...st.by.keys()].sort(), covered: +st.covered().toFixed(3), floorDb: st.floor(), running: survey.running, quietest: quietestText(st.channelTable()), standsOut: emitters(st), channels: st.channelTable() } : null,
+    measurement: bench.last ? { ...bench.last, reference: bench.reference ? { made: bench.reference.made } : null } : null,
+    census: (() => { const c = census.summary(); return { addresses: c.addresses, devices: c.devices, here: c.here, arrived: c.arrived, left: c.left }; })(),
+    log: logLines(),
+  });
+}
+$('#srDownload').addEventListener('click', async () => {
+  $('#srStatus').textContent = 'Gathering…';
+  try { const r = await sessionReport(), name = `ya-esp32-sdr-session-${r.made.replace(/[:T]/g, '-').slice(0, 19)}.json`; download(new Blob([JSON.stringify(r, null, 1)], { type: 'application/json' }), name); $('#srStatus').textContent = `${name}: ${r.boards.length} board${r.boards.length === 1 ? '' : 's'}, ${r.log.length} log lines${r.logAddressesReplaced ? `, ${r.logAddressesReplaced} address${r.logAddressesReplaced === 1 ? '' : 'es'} in the log replaced by stand-ins` : ''}.`; }
+  catch (e) { $('#srStatus').textContent = 'Could not make the report: ' + e.message; }
+});
+$('#srCopy').addEventListener('click', async () => {
+  try { const text = summaryText(await sessionReport()); $('#srText').value = text; $('#srText').hidden = false; try { await navigator.clipboard.writeText(text); $('#srStatus').textContent = 'Summary copied; it is also in the box below.'; } catch { $('#srStatus').textContent = 'The summary is in the box below (this browser did not allow copying by itself).'; $('#srText').select(); } }
+  catch (e) { $('#srStatus').textContent = 'Could not make the summary: ' + e.message; }
+});
+
 // ---- measurements with a transmitting board (ui/bench.js, device/transmitter.js) ----
 /** Have a board take n captures with some settings overridden (frequency, rate, gain); resolves with their spectra. */
 function takeCaptures(board, over, n = 4) {

@@ -129,5 +129,7 @@ export function initConsole({ send, describe = () => [] }) {
     ui.cmd.value = at === history.length ? draft : history[at];
   });
 
-  return { log };
+  /** Every line kept, whatever the log is set to show, each with its time: for the session report. */
+  const lines = () => entries.map(e => `[${e.t.toTimeString().slice(0, 8)}] ${e.text}`);
+  return { log, lines };
 }

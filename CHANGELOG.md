@@ -2,6 +2,20 @@
 
 ## [Unreleased] — task-first layout
 
+### Session report
+
+- **Settings → Diagnostics → Session report (.json)**: every board's chip,
+  firmware, settings, link timing, retries and errors, captures a second
+  over the last quarter hour, clock and health; the decoder's counters;
+  coverage and the Compare boards tables; the survey; the last
+  measurement; and the last 200 log lines.
+- **Copy summary** gives it as a screenful of text for pasting.
+- No device address is in it: addresses in the log become stand-ins and
+  advertised names become their length.
+- Each board now keeps link figures (wait, read, worst wait, kB/s,
+  retried captures, errors). With several boards, a capture error in the
+  log says which board it was.
+
 ### Measuring with a transmitting board
 
 - **Measure view** and **+ Transmitter**: a board running the Test tone or

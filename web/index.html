@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.46.0">
+<link rel="stylesheet" href="css/style.css?v=1.47.0">
 </head>
 <body>
 <div class="wrap">
@@ -569,6 +569,14 @@
     <button id="diagDownload" class="small" disabled>Download JSON</button>
     <span id="diagStatus" class="recstatus">Connect a board (or the simulator) first.</span>
   </div>
+  <h3 class="subhead selftesthead">Session report</h3>
+  <p class="hint">Everything the page is doing right now, in one file: every board (chip, firmware, settings, where its link's time goes, retries and errors, captures a second over the last quarter hour, its clock, and its own health report where the firmware has one), the decoder's counters, what the boards covered and how they compare, the survey, the last measurement, and the end of the log. It holds no device address: addresses in the log are replaced by stand-ins, so it is safe to keep with the project or send with a question.</p>
+  <div class="logrow">
+    <button id="srDownload" class="small">Session report (.json)</button>
+    <button id="srCopy" class="small" title="The same in a screenful of plain text, for pasting into a message">Copy summary</button>
+    <span id="srStatus" class="recstatus"></span>
+  </div>
+  <textarea id="srText" class="srtext" rows="14" readonly hidden aria-label="Session summary as text"></textarea>
   <h3 class="subhead selftesthead">Hardware self-test</h3>
   <p class="hint">Runs a fixed sequence on the connected board and writes what it saw to one JSON file: capture rate at every
     sample rate and where the time goes, a sweep of three 2.4 GHz and all 5 GHz Wi‑Fi channels, 5 GHz header decoding with the raw
@@ -635,6 +643,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.46.0"></script>
+<script type="module" src="js/app.js?v=1.47.0"></script>
 </body>
 </html>
