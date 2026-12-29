@@ -27,6 +27,7 @@ const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, i) => {
   return c >>> 0;
 });
 import { gateCommand, parseGateLine, listeningShare } from './gate.js';
+import { atCommand, trigCommand, edgeCommand, pulseCommand, parseWhenLine, AT_MAX_AHEAD_MS } from './when.js';
 
 export function crc32(bytes) {
   let c = 0xffffffff;
@@ -469,6 +470,7 @@ export class EspSdr {
     }
     // Also from the ya-esp32-sdr build: a name kept on the board, and XW_HEALTH? (asked only when something wants it,
     // because it reads the chip's temperature sensor).
+    this.hasWhen = caps.includes('XW_WHEN');       // XW_WHEN: capture at a set board time or on a pin's edge; edge times and pulses (./when.js)
     this.hasGate = caps.includes('XW_GATE');       // XW_GATE: the board sends only a capture that holds a signal (./gate.js)
     this.hasHealth = caps.includes('XW_HEALTH'); this.hasLabel = caps.includes('XW_LABEL'); this.label = null;
     if (this.hasLabel) {
@@ -561,6 +563,30 @@ export class EspSdr {
     });
   }
 
+  /**
+   * XW_WHEN: the board's clock at the next edge on a pin (µs), or null on a timeout. `armed` is called once the
+   * board has been told to wait, so a pulse can be sent from another board.
+   */
+  edgeTime(pin, edge = 'rise', timeoutMs = 1000, armed = () => {}) {
+    if (!this.hasWhen) return Promise.reject(new Error('This firmware cannot time an edge.'));
+    return this._exclusive(async () => {
+      await this._cmd(edgeCommand(pin, edge, timeoutMs)); armed();
+      const line = await this._line('', 512, timeoutMs + 3000); if (line.startsWith('ERR')) throw new Error(`${line}: pin ${pin} is not free on this board`);
+      const w = parseWhenLine(line); if (!w) throw new Error('Unexpected reply to XW_EDGE: ' + line);
+      return w.result === 'edge' ? w.us : null;
+    });
+  }
+  /** XW_WHEN: put a pulse on a pin; resolves with the board's clock just before the pin went high (µs). */
+  pulse(pin, widthUs = 200) {
+    if (!this.hasWhen) return Promise.reject(new Error('This firmware cannot send a pulse.'));
+    return this._exclusive(async () => {
+      await this._cmd(pulseCommand(pin, widthUs));
+      const line = await this._line(); if (line.startsWith('ERR')) throw new Error(`${line}: pin ${pin} is not free on this board`);
+      const w = parseWhenLine(line); if (w?.result !== 'sent') throw new Error('Unexpected reply to XW_PULSE: ' + line);
+      return w.us;
+    });
+  }
+
   async _setGpio(pin, state) {
     if (!this.hasGpio) throw new Error('This firmware has no spare GPIO.');
     await this._cmd(`GPIO ${pin} ${state}`);
@@ -575,7 +601,8 @@ export class EspSdr {
   // samples: leave out for a full capture; a shorter one (256 or more) is quicker to fetch, for sweeps that want many looks
   capture(opts) { return this._exclusive(() => this._capture(opts)); }
 
-  async _capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gainMode = 'HARDWARE', gain = 40, bandwidth = null, window: win = 'hann', iqCorrect = false, samples = null, gate = null } = {}) {
+  async _capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gainMode = 'HARDWARE', gain = 40, bandwidth = null, window: win = 'hann', iqCorrect = false, samples = null, gate = null, at = null, trigger = null } = {}) {
+    if ((at != null || trigger) && !this.hasWhen) throw new Error('This firmware cannot choose when to capture: the ya-esp32-sdr build of the receiver can.');
     if (gate && !this.hasGate) throw new Error('This firmware cannot wait for a signal: the ya-esp32-sdr build of the receiver can.');
     if (!this.port) throw new Error('Connect the board first.');
     const divider = RATE_CODES.indexOf(rate);
@@ -586,16 +613,22 @@ export class EspSdr {
     const bw = bandwidth == null ? this.bwSetting : await this.setBandwidth(bandwidth);
 
     const n = Math.max(nfft, 256, Math.min(this.maxSamples, 16380, samples ?? 16380));
-    let bytes, captureUs, retries = 0, details = null, gated = null;
+    let bytes, captureUs, retries = 0, details = null, gated = null, edgeUs = null;
+    const when = at != null || !!trigger;
     // Where the time of one capture goes (ms), for the self-test: applying the controls, waiting
     // for the board to capture and answer, reading the samples off the link, and the page's own DSP.
     const timing = { setupMs: performance.now() - start, waitMs: 0, readMs: 0, dspMs: 0 };
     for (let attempt = 0; ; attempt++) {
       const sent = performance.now();
-      await this._cmd(gate ? gateCommand(n, divider, bits, gate) : `CAP${bits * 2} ${n} ${divider}`);
+      await this._cmd(gate ? gateCommand(n, divider, bits, gate) : at != null ? atCommand(at, n, divider, bits) : trigger ? trigCommand(trigger.pin, trigger.edge, trigger.timeoutMs, n, divider, bits) : `CAP${bits * 2} ${n} ${divider}`);
       try {
-        let header = await this._line('', 512, gate ? gate.timeoutMs + 3000 : 5000);
+        let header = await this._line('', 512, gate ? gate.timeoutMs + 3000 : at != null ? AT_MAX_AHEAD_MS + 5000 : trigger ? trigger.timeoutMs + 5000 : 5000);
         if (header.startsWith('ERR')) throw new Error(header);
+        if (when) {
+          // a wait that ended without a capture says so in one line
+          const w = parseWhenLine(header);
+          if (w) return { when: w, iq: null, frequency: this.frequency, rate, bits, gain: g, bandwidth: bw, retries: attempt, elapsedMs: performance.now() - start };
+        }
         if (gate) {
           // first the board says how the wait ended; samples follow only after a hit
           gated = parseGateLine(header);
@@ -609,6 +642,7 @@ export class EspSdr {
         if (!h || Number(h[1]) !== n) throw Object.assign(new Error('Bad capture header'), { code: 'DAMAGED' });
         const need = Math.ceil(n * bits * 2 / 8);
         bytes = await this._read(need, performance.now() + 5000, 500);
+        if (trigger) { const w = parseWhenLine(await this._line()); if (w?.result === 'edge') edgeUs = w.us; }      // after a triggered capture: the board's clock at the edge
         if (crc32(bytes) !== parseInt(h[2], 16)) throw Object.assign(new Error('Capture CRC mismatch'), { code: 'DAMAGED' });
         captureUs = Number(h[3]); retries = attempt;
         details = h[4] ? { boardUs: Number(h[5]), gainUsed: gainFromHeader(Number(h[4]), h.slice(6, 11).map(x => x == null ? null : Number(x))) } : null;
@@ -616,6 +650,7 @@ export class EspSdr {
         break;
       } catch (e) {
         if (this.failed || !['TIMEOUT', 'DAMAGED'].includes(e.code)) throw e;
+        if (when) { try { await this._sync(); } catch { /* the caller hears of the first error */ } throw e; }   // its moment has passed: asking again would be another capture, so the caller decides
         this.health[e.code === 'TIMEOUT' ? 'timeouts' : 'damaged']++;
         this.health.lastError = e.message; this.health.lastErrorAt = Date.now();
         try { await this._sync(); } catch (se) { throw new Error(`${e.message}; resync failed: ${se.message}`); }
@@ -661,6 +696,7 @@ export class EspSdr {
       captureUs, samples: n, retries,
       // gated captures only: how the board's wait went ({ result: 'hit', attempts, waitedUs, hits, peak }) and the share of it spent capturing
       gate: gated && { ...gated, listening: listeningShare(gated, captureUs) },
+      askedUs: at, edgeUs,                       // XW_WHEN: the board time asked for, and the board time of the edge that started it
       // ya-esp32-sdr receiver build only: gain indices the capture was taken at, and the board's clock when it finished
       gainUsed: details?.gainUsed ?? null, boardUs: details?.boardUs ?? null,
       elapsedMs: performance.now() - start,

@@ -61,6 +61,67 @@ def data_field(psdu, seed):
     return np.concatenate([bpsk_symbol(coded[48 * n:48 * n + 48], n) for n in range(nsym)])
 
 
+# ---- every legacy rate (17.3.5): modulation, coding rate, puncturing, the two-step interleaver ----
+MODES = {6: (1, 1, 2), 9: (1, 3, 4), 12: (2, 1, 2), 18: (2, 3, 4), 24: (4, 1, 2), 36: (4, 3, 4), 48: (6, 2, 3), 54: (6, 3, 4)}   # bits per subcarrier, coding rate
+GRAY = {1: [-1, 1], 2: [-3, -1, 3, 1], 3: [-7, -5, -1, -3, 7, 5, 1, 3]}       # index: the axis's bits, first bit most significant
+KMOD = {1: 1.0, 2: 1 / np.sqrt(2), 4: 1 / np.sqrt(10), 6: 1 / np.sqrt(42)}
+
+
+def puncture(coded, num, den):
+    """From the rate-1/2 stream A1 B1 A2 B2 ...: 2/3 drops every second B; 3/4 drops B2 and A3 of every three pairs."""
+    if (num, den) == (1, 2):
+        return coded
+    keep = [1, 1, 1, 0] if (num, den) == (2, 3) else [1, 1, 1, 0, 0, 1]
+    return [c for i, c in enumerate(coded) if keep[i % len(keep)]]
+
+
+def interleave(bits, nbpsc):
+    n = 48 * nbpsc
+    sdiv = max(nbpsc // 2, 1)
+    out = [0] * n
+    for k in range(n):
+        i = (n // 16) * (k % 16) + k // 16
+        j = sdiv * (i // sdiv) + (i + n - (16 * i) // n) % sdiv
+        out[j] = bits[k]
+    return out
+
+
+def qam_symbol(bits, nbpsc, n):
+    """One data symbol: 48 * nbpsc interleaved bits onto the data subcarriers; the first half of each group is I, the second Q."""
+    f = np.zeros(NFFT, complex)
+    half = max(nbpsc // 2, 1)
+    for i, m in enumerate(DATA_SC):
+        g = bits[i * nbpsc:(i + 1) * nbpsc]
+        if nbpsc == 1:
+            v = 2 * g[0] - 1
+        else:
+            ival = GRAY[half][int("".join(map(str, g[:half])), 2)] if half > 1 else 2 * g[0] - 1
+            qval = GRAY[half][int("".join(map(str, g[half:])), 2)] if half > 1 else 2 * g[1] - 1
+            v = (ival + 1j * qval) * KMOD[nbpsc]
+        f[sc2bin(m)] = v
+    for m in PILOTS:
+        f[sc2bin(m)] = PILOT_VAL[m] * POL[(n + 1) % 127]
+    return ofdm_symbol(f)
+
+
+def data_field_rate(psdu, seed, rate):
+    nbpsc, num, den = MODES[rate]
+    ndbps = 48 * nbpsc * num // den
+    bits = [0] * 16
+    for byte in psdu:
+        bits += [(byte >> i) & 1 for i in range(8)]
+    tail_at = len(bits)
+    bits += [0] * 6
+    nsym = -(-len(bits) // ndbps)
+    bits += [0] * (nsym * ndbps - len(bits))
+    sc = scramble(bits, seed)
+    for i in range(6):
+        sc[tail_at + i] = 0
+    coded = puncture(conv_encode(sc), num, den)
+    ncbps = 48 * nbpsc
+    return np.concatenate([qam_symbol(interleave(coded[ncbps * n:ncbps * (n + 1)], nbpsc), nbpsc, n) for n in range(nsym)])
+
+
 def with_fcs(mpdu):
     return bytes(mpdu) + zlib.crc32(bytes(mpdu)).to_bytes(4, "little")
 
@@ -132,7 +193,16 @@ def l_length_for(us_after_lsig):
 def make(rng, kind, k, snr_db):
     ch = int(rng.choice(list(WIFI)))
     exp = {"kind": kind, "channel": ch}
-    if kind == "legacy":
+    if kind.startswith("rate"):
+        rate = int(kind[4:])
+        if k % 2 == 0:
+            ssid = f"rate-{rate}"; psdu = beacon(ssid, f"02:11:22:33:{rate:02x}:{k:02x}"); exp.update(sub="Beacon", ssid=ssid, addr2=f"02:11:22:33:{rate:02x}:{k:02x}")
+        else:
+            psdu = data_frame(rng, int(rng.integers(60, 400)), "02:00:00:00:00:02", f"02:de:ad:be:{rate:02x}:{k:02x}"); exp.update(sub="Data", addr2=f"02:de:ad:be:{rate:02x}:{k:02x}")
+        seed = int(rng.integers(1, 128))
+        wave = np.concatenate([frame(rate, len(psdu)), data_field_rate(psdu, seed, rate)])
+        exp.update(rate=rate, length=len(psdu), raw=psdu[:-4].hex(), fcs=int.from_bytes(psdu[-4:], "little"), seed=seed)
+    elif kind == "legacy":
         which = k % 3
         if which == 0:
             ssid = f"ya-test-{k:02d}"; psdu = beacon(ssid, f"02:11:22:33:44:{k:02x}"); exp.update(sub="Beacon", ssid=ssid, addr2=f"02:11:22:33:44:{k:02x}")
@@ -178,16 +248,19 @@ def main():
     ap.add_argument("--out", default="fixtures/wifiofdm_frames_15db")
     ap.add_argument("--snr", type=float, default=15.0)
     ap.add_argument("--seed", type=int, default=11)
+    ap.add_argument("--rates", action="store_true", help="every legacy rate from 9 to 54 Mbit/s with real contents, instead of the default set")
     args = ap.parse_args()
     rng = np.random.default_rng(args.seed)
     kinds = ["legacy"] * 12 + ["ht"] * 8 + ["vht"] * 8
+    if args.rates:
+        kinds = [f"rate{r}" for r in (6, 9, 12, 18, 24, 36, 48, 54) for _ in range(2)]
     data, captures, expected = [], [], []
     for b, kind in enumerate(kinds):
         i8, center, exp = make(rng, kind, b, args.snr)
         captures.append({"core:sample_start": b * BURST, "core:frequency": center * 1e6, "core:datetime": "2026-01-01T00:00:00Z", "espsdr:capture_us": round(BURST / FS * 1e6)})
         data.append(i8); exp["burst"] = b; expected.append(exp)
     meta = {"global": {"core:datatype": "ci8", "core:sample_rate": FS, "core:version": "1.0.0", "core:recorder": "tools/synth_80211_frames.py",
-                       "core:description": f"synthetic Wi-Fi OFDM frames with contents (6 Mbit/s MAC frames, HT-SIG, VHT-SIG-A), {len(kinds)} bursts, {args.snr:g} dB in-band SNR, seed {args.seed}", "espsdr:bits": 8},
+                       "core:description": f"synthetic Wi-Fi OFDM frames with contents ({'MAC frames at every legacy rate' if args.rates else '6 Mbit/s MAC frames, HT-SIG, VHT-SIG-A'}), {len(kinds)} bursts, {args.snr:g} dB in-band SNR, seed {args.seed}", "espsdr:bits": 8},
             "captures": captures, "annotations": []}
     out = Path(args.out); out.parent.mkdir(parents=True, exist_ok=True); base = out.name
     with tarfile.open(str(out) + ".sigmf", "w") as tar:

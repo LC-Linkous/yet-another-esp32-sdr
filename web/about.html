@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.49.0">
+<link rel="stylesheet" href="css/style.css?v=1.53.0">
 </head>
 <body>
 <div class="wrap">
@@ -135,7 +135,9 @@
   <ul>
     <li><strong>SDR receiver, stock ESP-SDR:</strong> the pinned commit, built without any change.</li>
     <li><strong>SDR receiver, ya-esp32-sdr build:</strong> the same commit with a few added commands. Every one starts with <code>XW_</code>, and the tool uses one only when the board lists it,
-      so a stock board works as before and another client is not disturbed.</li>
+      so a stock board works as before and another client is not disturbed. It is built from a copy of ESP-SDR's source kept in this project's repository, where
+      <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/firmware/sdr-xw/UPSTREAM.md">UPSTREAM.md</a> says what was copied and
+      <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/firmware/sdr-xw/CHANGES.md">CHANGES.md</a> lists every change. ESP-SDR is ESPARGOS's work; this build is a modified version, not theirs.</li>
     <li><strong>Signal source:</strong> transmits short, known test packets on a schedule, to give the decoders something certain to find.</li>
     <li><strong>Test tone:</strong> a steady carrier at a chosen frequency, for measuring a receiver. Not built for the C6.</li>
     <li><strong>Sniffer:</strong> the chip's own radio as a reference receiver, to compare with what the SDR receiver decodes.</li>

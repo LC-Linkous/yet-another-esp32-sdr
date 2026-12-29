@@ -12,6 +12,7 @@
 import { $ } from '../plot/dom.js';
 import { compile, conditionFor, combine, FIELDS, COLUMN_FIELDS } from './pktfilter.js';
 import { Matcher, Coverage, PairStats, placeInTime } from './correlate.js';
+import { packetKind } from './sessionreport.js';
 import { Cal } from '../plot/cal.js';
 import { toJson, toPcap } from '../decode/export.js';
 import { ADV_CHANNELS } from '../decode/ble.js';
@@ -21,13 +22,15 @@ import { WIFI5_CHANNELS } from '../decode/ieee80211g.js';
 
 // Channel plan each decoder hops across in auto mode. A decoder with no entry
 // (or whose signal fills the whole span) is left on whatever the user tuned.
-const HOP_CHANNELS = { 'ble-adv': ADV_CHANNELS, 'ieee802154': Z154_CHANNELS, 'wifi-dsss': WIFI_CHANNELS, 'wifi-ofdm': WIFI_CHANNELS };
+const NRF_HOP = Array.from({ length: 40 }, (_, k) => ({ ch: 2 + 2 * k, mhz: 2402 + 2 * k }));      // nRF24 links sit on any whole megahertz: auto tune walks the band
+const HOP_CHANNELS = { 'nrf24': NRF_HOP, 'ble-adv': ADV_CHANNELS, 'ieee802154': Z154_CHANNELS, 'wifi-dsss': WIFI_CHANNELS, 'wifi-ofdm': WIFI_CHANNELS };
 // OFDM exists in both Wi-Fi bands, so its plan follows the band the radio is in:
 // tuned at 5 GHz it steps the 5 GHz channels, otherwise 1 / 6 / 11.
 export const hopPlan = (decoder, mhz) => decoder === 'wifi-ofdm' && mhz >= 4900 ? WIFI5_CHANNELS : HOP_CHANNELS[decoder];
 
 // Said on screen while a decoder is on: what it can and cannot read.
 const DECODER_NOTE = {
+  'nrf24': 'Nordic Enhanced ShockBurst at 1 and 2 Mbit/s (older wireless mice and keyboards, radio control, hobby links). These packets have no fixed marker to look for, so the decoder goes by energy: a burst is shown only when its preamble alternates, its length field matches how long the burst lasted, and its two-byte CRC is right. Above 8 MS/s only the three busiest whole megahertz of the span are searched. Not read: the older fixed-length format, 250 kbit/s, and links set to a one-byte CRC.',
   'wifi-ofdm': 'Reads the legacy header that every OFDM frame sends on each 20 MHz channel it uses: rate, length and airtime. Where that header says 6 Mbit/s it reads on: a plain frame that fits in the capture is read whole (beacons with their network name), and an 802.11n or 802.11ac frame has its signal field read (MCS, streams, width). Payloads at other rates are not read. A 40 or 80 MHz frame repeats that header on each of its channels; when the span covers more than one of them, matching copies in a capture are shown as one frame with its width. With a 20 MS/s span (what Optimize rate picks) you see one channel, in the longest window.',
 };
 
@@ -59,6 +62,7 @@ const HOP_DWELL_MS = 3000; // dwell per channel in auto mode — wall-clock, so 
 const DECODER_RATE = {
   'ble-adv': { unit: 4e6, edge: 1e6 },
   'ieee802154': { unit: 4e6, edge: 1.2e6 },
+  'nrf24': { unit: 8e6, edge: 1.2e6 },          // 8 MS/s: enough for its 2 Mbit/s rate too
   'wifi-dsss': { min: 16e6, edge: 5.5e6 },
   'wifi-ofdm': { unit: 20e6, edge: 8.5e6 },   // 20 MHz channel → a clean 20 MS/s baseband (20/40/80)
 };
@@ -113,13 +117,14 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   function submit(frame) { state.busy = true; post(worker, frame); }
   // which board took the capture, and when on the computer's clock (app.js works that out from the board's own clock)
   const frameOf = cap => ({ seq: cap.seq, iq: cap.iq, rateHz: cap.rate, centerHz: cap.frequency * 1e6, t: cap.t ?? Date.now() / 1000,
-    meta: { board: cap.board ?? null, tc: cap.tc ?? cap.t ?? Date.now() / 1000, tcUnc: cap.tcUnc ?? null, durMs: cap.iq.length / 2 / cap.rate * 1000 } });
+    meta: { board: cap.board ?? null, tc: cap.tc ?? cap.t ?? Date.now() / 1000, tcUnc: cap.tcUnc ?? null, durMs: cap.iq.length / 2 / cap.rate * 1000, boardStartUs: cap.boardUs != null ? cap.boardUs - cap.iq.length / 2 / cap.rate * 1e6 : null } });
 
   // ---- several boards ----
   // The selected board's captures go through push() below and keep everything they always had (burst memory, hold,
   // record-on-decode, auto tune). Every other board has a decoder of its own here: its packets join the same list,
   // marked with its letter, but its captures are not kept, so those packets have no burst to show.
   // A packet two boards both decoded is one transmission: it stays one row, and the second board is added to it.
+  const kinds = {};
   const sides = new Map(), matcher = new Matcher(), coverage = new Coverage(), pairs = new PairStats();
   // The second step of the common clock: each board's offset from the first, from the packets they share. Worked out
   // again at most once a second. Matching goes on using the boards' own clocks, so a wrong offset can never stop
@@ -175,6 +180,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
       return;
     }
     coverage.fresh(p); coverageNote(); align(p);
+    { const k = packetKind(p); kinds[k] = (kinds[k] || 0) + 1; }          // what the session decoded, by kind: for the diagnostics
     addPacket(p);
   }
   // how far apart two boards put the same packet: by their own clocks, and once the clocks are lined up on shared packets
@@ -547,5 +553,5 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   /** The newest packet that passes the table filter and whose burst is still in memory, or null. */
   const latestMatching = () => latestWhere(p => matches(cellsFor(p), p));
 
-  return { push, pushOther, dropBoard, coverage: () => coverage.summary(), pairs: () => ({ rows: pairs.summary(), offsets: pairs.offsets() }), clearPairs: () => { pairs.clear(); aligned = new Map(); }, multi: () => state.multi, refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, where: ok => state.packets.filter(ok), filterText: () => flt.mode === 'text' ? flt.source : '', hold, count: () => state.packets.length, t0: () => state.t0 };
+  return { push, pushOther, dropBoard, kinds: () => ({ ...kinds }), coverage: () => coverage.summary(), pairs: () => ({ rows: pairs.summary(), offsets: pairs.offsets() }), clearPairs: () => { pairs.clear(); aligned = new Map(); }, multi: () => state.multi, refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, where: ok => state.packets.filter(ok), filterText: () => flt.mode === 'text' ? flt.source : '', hold, count: () => state.packets.length, t0: () => state.t0 };
 }

@@ -166,26 +166,35 @@ const ALL_BLE_CHANNELS = [...ADV_CHANNELS, ...DATA_CHANNELS];
 export function decodeBle(frame, ctx, { maxPackets = 8, secondary = false } = {}) {
   const { iq, rateHz, centerHz, t } = frame;
   const packets = []; let detections = 0, crcFails = 0;
-  // 37, 38 and 39 first; then any of the other channels inside the span, where extended advertising continues (1M only)
-  for (const { ch, mhz } of secondary ? ALL_BLE_CHANNELS : ADV_CHANNELS) {
-    const off = mhz * 1e6 - centerHz;
-    if (Math.abs(off) > rateHz / 2 - 1e6) continue;        // channel not (wholly) inside the span
-    if (rateHz % OUT_RATE !== 0) continue;                  // 4 MS/s must divide the rate
-    const { i, q } = ctx ? ctx.channel(off, OUT_RATE) : channelize(iq, rateHz, off, OUT_RATE);
-    const d = fmDemod(i, q);
-    const found = scanChannel(d, ch);
-    detections += found.detections; crcFails += found.crcFails;
-    const noise = found.packets.length ? noiseFloorPow(i, q) : 0;
-    for (const p of found.packets) {
-      p.t = t; p.channel = ch; p.mhz = mhz;
-      // packet spans AA (32 symbols) + PDU + CRC (p.bits symbols) from p.s0
-      Object.assign(p, measure(i, q, p.s0 ?? 0, 32 + (p.bits || 0), noise));
-      // The mean frequency over the packet, against where this board thinks the channel is. It holds the board's
-      // tuning error and the sender's, plus a part that depends on the packet's own bits; two boards that decode
-      // the same packet share the last two, so the difference between them is the difference in their tuning.
-      { const a = Math.max(1, p.s0 ?? 0), b = Math.min(d.length, a + (32 + (p.bits || 0)) * SPS); if (b - a >= 64) { let sum = 0; for (let k = a; k < b; k++) sum += d[k]; p.meanKHz = +(sum / (b - a) * OUT_RATE / (2 * Math.PI) / 1000).toFixed(2); } }
-      packets.push(p);
-      if (packets.length >= maxPackets) return { packets, detections, crcFails };
+  // 37, 38 and 39 first; then, when asked, the other channels inside the span, where extended advertising continues:
+  // at 1 Msym/s, and again at 2 Msym/s (the 2M PHY: the same packet format at twice the speed, so the same search
+  // on a channel filtered twice as wide and sampled twice as fast).
+  const passes = [{ phy: '1M', out: OUT_RATE, cutoff: 0.65e6, channels: secondary ? ALL_BLE_CHANNELS : ADV_CHANNELS }];
+  if (secondary) passes.push({ phy: '2M', out: 2 * OUT_RATE, cutoff: 1.3e6, channels: DATA_CHANNELS });
+  for (const pass of passes) {
+    if (rateHz % pass.out !== 0) continue;                  // the working rate must divide the capture's
+    for (const { ch, mhz } of pass.channels) {
+      const off = mhz * 1e6 - centerHz;
+      if (Math.abs(off) > rateHz / 2 - pass.out / 4) continue;        // channel not (wholly) inside the span
+      const { i, q } = ctx ? ctx.channel(off, pass.out, pass.cutoff) : channelize(iq, rateHz, off, pass.out, pass.cutoff);
+      const d = fmDemod(i, q);
+      const found = scanChannel(d, ch);
+      if (pass.phy === '1M') { detections += found.detections; crcFails += found.crcFails; }      // the 2M look at the same air is not counted twice: only what it reads is
+      const noise = found.packets.length ? noiseFloorPow(i, q) : 0;
+      for (const p of found.packets) {
+        if (pass.phy !== '1M' && !p.crcOk) continue;        // at the wrong speed nearly everything fails: only a packet that checks is one
+        p.t = t; p.channel = ch; p.mhz = mhz; if (pass.phy !== '1M') { p.phy = pass.phy; detections++; }
+        // packet spans AA (32 symbols) + PDU + CRC (p.bits symbols) from p.s0
+        Object.assign(p, measure(i, q, p.s0 ?? 0, 32 + (p.bits || 0), noise));
+        // The mean frequency over the packet, against where this board thinks the channel is. It holds the board's
+        // tuning error and the sender's, plus a part that depends on the packet's own bits; two boards that decode
+        // the same packet share the last two, so the difference between them is the difference in their tuning.
+        { const a = Math.max(1, p.s0 ?? 0), b = Math.min(d.length, a + (32 + (p.bits || 0)) * SPS); if (b - a >= 64) { let sum = 0; for (let k = a; k < b; k++) sum += d[k]; p.meanKHz = +(sum / (b - a) * pass.out / (2 * Math.PI) / 1000).toFixed(2); } }
+        p.s0 = Math.round((p.s0 ?? 0) * OUT_RATE / pass.out);       // where it began, in 4 MS/s samples whatever the pass
+        if (p.phy && p.fields) p.fields.phy = p.phy;
+        packets.push(p);
+        if (packets.length >= maxPackets) return { packets, detections, crcFails };
+      }
     }
   }
   return { packets, detections, crcFails };

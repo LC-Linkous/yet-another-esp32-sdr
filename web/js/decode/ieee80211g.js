@@ -283,14 +283,46 @@ export function parseVhtSigA(symbols) {
   return { width: [20, 40, 80, 160][field(bits, 0, 2)], stbc: !!bits[3], group, multiUser, streams: multiUser ? null : field(bits, 10, 3) + 1, mcs: multiUser ? null : mcs, modulation: multiUser ? null : VHT_MOD[mcs] ?? null,
     shortGi: !!bits[24], ldpc: !!bits[26], beamformed: multiUser ? null : !!bits[32] };
 }
+// Every legacy rate (17.3.5): bits per subcarrier, and the coding rate reached by leaving out some of the rate-1/2 bits.
+const MODES = { 6: [1, 1, 2], 9: [1, 3, 4], 12: [2, 1, 2], 18: [2, 3, 4], 24: [4, 1, 2], 36: [4, 3, 4], 48: [6, 2, 3], 54: [6, 3, 4] };
+const KMOD = { 1: 1, 2: Math.SQRT2, 4: Math.sqrt(10), 6: Math.sqrt(42) };          // what an equalised point is multiplied by to land on the odd integers
+const deinterleavers = {};
+/** For each coded bit k of a symbol, where it sits among the symbol's interleaved bits. */
+function deinterleaver(nbpsc) {
+  if (deinterleavers[nbpsc]) return deinterleavers[nbpsc];
+  const n = 48 * nbpsc, sdiv = Math.max(nbpsc >> 1, 1), map = new Uint16Array(n);
+  for (let k = 0; k < n; k++) { const i = (n / 16) * (k % 16) + Math.floor(k / 16); map[k] = sdiv * Math.floor(i / sdiv) + (i + n - Math.floor(16 * i / n)) % sdiv; }
+  return (deinterleavers[nbpsc] = map);
+}
+/** One axis of one subcarrier as soft bits, most significant first (+ means 1). x is on the odd-integer grid: ±1 for 1 bit, ±1 ±3 for 2, up to ±7 for 3. */
+function axisBits(x, bits, out, at) {
+  out[at] = x;
+  if (bits >= 2) out[at + 1] = (bits === 2 ? 2 : 4) - Math.abs(x);
+  if (bits === 3) out[at + 2] = 2 - Math.abs(Math.abs(x) - 4);
+}
+/** A data symbol's coded bits as soft values, in the order the coder made them. */
+function symbolSoft(sym, nbpsc) {
+  const n = 48 * nbpsc, il = new Float64Array(n), half = Math.max(nbpsc >> 1, 1), k = KMOD[nbpsc];
+  for (let c = 0; c < 48; c++) { axisBits(sym.eq[2 * c] * k, half, il, c * nbpsc); if (nbpsc > 1) axisBits(sym.eq[2 * c + 1] * k, half, il, c * nbpsc + half); }
+  const map = deinterleaver(nbpsc), out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = il[map[i]];
+  return out;
+}
 /**
- * The payload of a legacy 6 Mbit/s frame (17.3.5): every data symbol's coded bits, decoded together, unscrambled,
- * and checked against the frame's own check sum. symbols: all of the frame's data symbols, in order.
+ * The payload of a legacy frame at any of the eight rates: every data symbol's coded bits, the left-out ones put back
+ * as "not known", decoded together, unscrambled, and checked against the frame's own check sum.
+ * symbols: all of the frame's data symbols, in order.
  * Returns { bytes (the MAC frame without its check sum), fcs, fcsOk } or null when the capture does not hold the whole frame.
  */
-export function decodePayload6(symbols, length) {
-  const nbits = 16 + 8 * length + 6, nsym = Math.ceil(nbits / 24); if (symbols.length < nsym || length < 4) return null;
-  const soft = new Float64Array(nsym * 48); for (let n = 0; n < nsym; n++) soft.set(softBits(symbols[n], 0), n * 48);
+export function decodePayload(symbols, length, rate = 6) {
+  const mode = MODES[rate]; if (!mode || length < 4) return null;
+  const [nbpsc, num, den] = mode, ndbps = 48 * nbpsc * num / den, nbits = 16 + 8 * length + 6, nsym = Math.ceil(nbits / ndbps); if (symbols.length < nsym) return null;
+  const total = nsym * ndbps, soft = new Float64Array(total * 2), keep = den === 2 ? [1, 1] : den === 3 ? [1, 1, 1, 0] : [1, 1, 1, 0, 0, 1];
+  let w = 0, sym = null, at = 0, n = 0;
+  for (let k = 0; k < total * 2; k++) {
+    if (!keep[k % keep.length]) continue;                       // this one was never sent: it stays 0, which tells the decoder nothing either way
+    if (!sym || at >= sym.length) { sym = symbolSoft(symbols[n++], nbpsc); at = 0; }
+    soft[k] = sym[at++]; w++;
+  }
   // up to and including the tail, which brings the coder back to zero; the padding after it is not needed
   const sc = viterbi(soft.subarray(0, nbits * 2), nbits);
   // the scrambler adds a sequence in which each bit is the sum of the ones 7 and 4 before it. SERVICE starts with seven
@@ -299,6 +331,15 @@ export function decodePayload6(symbols, length) {
   const bytes = new Uint8Array(length); for (let i = 0; i < length * 8; i++) bytes[i >> 3] |= (sc[16 + i] ^ seq[16 + i]) << (i & 7);
   const fcs = (bytes[length - 4] | (bytes[length - 3] << 8) | (bytes[length - 2] << 16) | (bytes[length - 1] << 24)) >>> 0;
   return { bytes: bytes.subarray(0, length - 4), fcs, fcsOk: fcs32(bytes, length - 4) === fcs };
+}
+export const decodePayload6 = (symbols, length) => decodePayload(symbols, length, 6);
+
+/** A frame whose payload decoded and checked: its type, addresses, network name and bytes go onto the packet. */
+function readWhole(pk, pay, r, air) {
+  const m = parseMac(pay.bytes);
+  pk.type = `OFDM ${r.rate}M ${m.subName || 'frame'}`; pk.addr = m.addr2 && m.addr1 ? `${m.addr2} → ${m.addr1}` : (m.addr1 || '—');
+  pk.raw = [...pay.bytes].map(b => b.toString(16).padStart(2, '0')).join(''); pk.fcs = pay.fcs; pk.upper = m.upper || null;
+  pk.fields = { proto: m.upper ? m.upper.proto : '802.11a/g', ssid: m.ssid, contents: 'read', summary: (m.upper ? m.upper.summary + ' · ' : m.ssid != null ? (m.ssid === '' ? 'SSID <hidden> · ' : `SSID “${m.ssid}” · `) : '') + `${r.rate} Mbit/s · ${r.length} B · ${air} µs air` };
 }
 
 // ---- data symbols, per subcarrier ----
@@ -469,18 +510,20 @@ export function decodeWifiOfdm(frame, ctx, _opts = {}) {
       };
       // A 6 Mbit/s header is either a plain frame whose contents can be read, or the wrapper of a newer format whose own
       // signal field follows. Either is shown only when its own check (the frame's check sum, the field's CRC) is right.
-      if (r.rate === 6) {
+      if (r.rate !== 6) {
+        // a plain frame at a faster rate: read whole when the capture holds all of it
+        const from = Math.max(0, a), need = Math.ceil((22 + 8 * r.length) / (48 * MODES[r.rate][0] * MODES[r.rate][1] / MODES[r.rate][2]));
+        if (need <= MAX_PAYLOAD_SYMBOLS && !run.toEnd) {
+          const upto = Math.min(i.length, s0 + 420 + (need + 2) * 80), sub = ofdmSubcarriers(i.subarray(from, upto), q.subarray(from, upto), { maxSymbols: need }), pay = sub && decodePayload(sub.symbols, r.length, r.rate);
+          if (pay?.fcsOk) readWhole(pk, pay, r, air);
+        }
+      } else {
         const from = Math.max(0, a), need = Math.ceil((22 + 8 * r.length) / 24), upto = Math.min(i.length, s0 + 420 + (Math.min(need, MAX_PAYLOAD_SYMBOLS) + 2) * 80);
         const sub = ofdmSubcarriers(i.subarray(from, upto), q.subarray(from, upto), { maxSymbols: Math.min(need, MAX_PAYLOAD_SYMBOLS) });
         const fmt = sub?.format?.name || '';
         if (sub && fmt.startsWith('legacy')) {
           const pay = decodePayload6(sub.symbols, r.length);
-          if (pay?.fcsOk) {
-            const m = parseMac(pay.bytes);
-            pk.type = `OFDM 6M ${m.subName || 'frame'}`; pk.addr = m.addr2 && m.addr1 ? `${m.addr2} → ${m.addr1}` : (m.addr1 || '—');
-            pk.raw = [...pay.bytes].map(b => b.toString(16).padStart(2, '0')).join(''); pk.fcs = pay.fcs; pk.upper = m.upper || null;
-            pk.fields = { proto: m.upper ? m.upper.proto : '802.11a/g', ssid: m.ssid, contents: 'read', summary: (m.upper ? m.upper.summary + ' · ' : m.ssid != null ? (m.ssid === '' ? 'SSID <hidden> · ' : `SSID “${m.ssid}” · `) : '') + `6 Mbit/s · ${r.length} B · ${air} µs air` };
-          }
+          if (pay?.fcsOk) readWhole(pk, pay, r, air);
         } else if (sub && fmt.startsWith('802.11n')) {
           const ht = parseHtSig(sub.symbols);
           if (ht) { pk.type = `OFDM HT MCS ${ht.mcs}`; pk.len = ht.length; pk.fields = { proto: '802.11n', ht, summary: `802.11n · MCS ${ht.mcs} (${ht.modulation}${ht.streams ? `, ${ht.streams} stream${ht.streams === 1 ? '' : 's'}` : ''}) · ${ht.width} MHz · ${ht.length} B${ht.shortGi ? ' · short GI' : ''}${ht.aggregation ? ' · aggregated' : ''}${ht.ldpc ? ' · LDPC' : ''}${ht.stbc ? ' · STBC' : ''} · ${air} µs air` + onAir }; }

@@ -5,16 +5,19 @@ name: Build firmware
 #
 # sdr-stock: ESPARGOS/esp-sdr at the pinned commit, UNCHANGED, built with
 # upstream's own tools/build_firmware.py and the ESP-IDF commit upstream pins
-# for each target. Nothing from upstream is stored in this repository.
+# for each target. This image is built from ESPARGOS's repository, not from the copy in firmware/sdr-xw.
 #
 # sigsrc: this project's own signal source (firmware/sigsrc/), built with the
 # same ESP-IDF commits. Its jobs are separate: if it fails to build, the stock
 # image is still published.
 #
-# sdr-xw: the same upstream commit with the patches in firmware/sdr-xw/patches
-# applied (capture details). sniffer: this project's own reference receiver
-# (firmware/sniffer/). Each image has its own build and publish jobs, so one
-# failing does not hold back the others.
+# sdr-xw: this project's build of the receiver, built from the copy of ESP-SDR
+# kept in firmware/sdr-xw (the same upstream commit with the changes listed in
+# firmware/sdr-xw/CHANGES.md). Nothing is applied to it at build time. Before
+# it is published, upstream is checked out from ESPARGOS's repository and the
+# copy must differ from it only in the files CHANGES.md lists. sniffer, sigsrc, tone:
+# this project's own firmware. Each image has its own build and publish jobs,
+# so one failing does not hold back the others.
 #
 # Runs by hand (Actions tab -> Build firmware -> Run workflow) and when the
 # index, a firmware source or this file changes. Nineteen builds (five images,
@@ -81,7 +84,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           for image in sdr-stock sdr-xw sigsrc sniffer tone; do
             profiles=$(jq -c --arg id "$image" '.images[] | select(.id==$id) | .profiles' firmware/index.json)
-            matrix=$(echo "$catalogue" | jq -c --argjson want "$profiles" '{include: [.include[] | select(.id as $i | $want | index($i))]}')
+            from="$catalogue"
+            if [ "$image" = sdr-xw ]; then from=$(python3 firmware/sdr-xw/tools/build_firmware.py --matrix); fi   # the copy's own catalogue
+            matrix=$(echo "$from" | jq -c --argjson want "$profiles" '{include: [.include[] | select(.id as $i | $want | index($i))]}')
             test "$(echo "$matrix" | jq '.include | length')" = "$(echo "$profiles" | jq 'length')"
             echo "matrix_$(echo "$image" | tr - _)=$matrix" >> "$GITHUB_OUTPUT"
             echo "$image: $profiles" >> "$GITHUB_STEP_SUMMARY"
@@ -329,7 +334,29 @@ jobs:
           # the public download address can keep serving the replaced file for a while: wait for the new one first
           node tools/release_wait.mjs "$TAG" firmware-sigsrc.tar.gz || true
 
-  # ---- sdr-xw: ESP-SDR at the pin with this repository's patches ----
+  # ---- sdr-xw: the copy of ESP-SDR in firmware/sdr-xw ----
+  # Is the copy what it says it is? Compared with upstream at the recorded commit, fetched from ESPARGOS's
+  # repository: every file identical except those CHANGES.md lists. Nothing is published otherwise.
+  xwsource:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out upstream at the commit the copy was taken from
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+      - name: The copy differs from upstream only in the files the change log lists
+        run: node tools/xw_source.mjs --verify upstream
+      - name: This project's test of the additions, and ESP-SDR's own tests, on the copy
+        run: sh firmware/test/run.sh
+
   sdrxw:
     needs: plan
     runs-on: ubuntu-24.04
@@ -338,25 +365,12 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix_sdr_xw) }}
     steps:
-      - name: Check out this repository (for the patches)
+      - name: Check out this repository (the source is in firmware/sdr-xw)
         uses: actions/checkout@v4
         with:
           path: self
-      - name: Check out upstream at the pinned commit
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ needs.plan.outputs.repo }}
-          ref: ${{ needs.plan.outputs.commit }}
-          path: upstream
-          submodules: recursive
-      - name: Apply this project's patches
-        run: |
-          for p in self/firmware/sdr-xw/patches/*.patch; do echo "applying $p"; git -C upstream apply --verbose "$GITHUB_WORKSPACE/$p"; done
-          git -C upstream status --short
-      - name: Test the patched capture and command code on this machine
-        run: |
-          cc -std=gnu17 -Wall -Wextra -Werror -g -fsanitize=address,undefined -I self/firmware/test/fake_sdr -I upstream/main/common self/firmware/test/sdrxw_host.c upstream/main/common/xw_health.c -o "$RUNNER_TEMP/sdrxw_host"
-          "$RUNNER_TEMP/sdrxw_host"
+      - name: Fetch esp-dsp at the commit ESP-SDR pins (the one part of the source not stored here)
+        run: python3 self/firmware/fetch_esp_dsp.py
       - name: Check out the ESP-IDF commit upstream pins for this target
         uses: actions/checkout@v4
         with:
@@ -377,16 +391,16 @@ jobs:
         env:
           IDF_TARGET_NAME: ${{ matrix.target }}
         run: esp-idf/install.sh "$IDF_TARGET_NAME"
-      - name: Build and export (upstream's own build script, patched source)
+      - name: Build and export (ESP-SDR's own build script, on the copy)
         shell: bash
         env:
           PROFILE: ${{ matrix.id }}
-          COMMIT: ${{ needs.plan.outputs.commit }}
         run: |
           source esp-idf/export.sh
-          cd upstream
-          # upstream's version stamp sees the patched tree and records "<commit>-dirty", which is what the checks expect
-          python tools/build_firmware.py --profile "$PROFILE" --version "$COMMIT-xw" --output "$GITHUB_WORKSPACE/artifacts"
+          cd self/firmware/sdr-xw
+          # ESP-SDR's version stamp reads the commit of the repository it is built in: here, this repository's.
+          # It adds "-dirty" for uncommitted changes, which the publish check refuses.
+          python tools/build_firmware.py --profile "$PROFILE" --version "$GITHUB_SHA" --output "$GITHUB_WORKSPACE/artifacts"
       - name: Upload the build
         uses: actions/upload-artifact@v4
         with:
@@ -400,12 +414,12 @@ jobs:
         with:
           name: sdrxw-diagnostics-${{ matrix.id }}
           path: |
-            upstream/build-${{ matrix.id }}/log/
-            upstream/build-${{ matrix.id }}/sdkconfig
+            self/firmware/sdr-xw/build-${{ matrix.id }}/log/
+            self/firmware/sdr-xw/build-${{ matrix.id }}/sdkconfig
           retention-days: 7
 
   publish-sdrxw:
-    needs: [plan, sdrxw]
+    needs: [plan, xwsource, sdrxw]
     runs-on: ubuntu-24.04
     permissions:
       contents: write      # create the release
@@ -415,12 +429,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check out upstream (for its collect tool)
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ needs.plan.outputs.repo }}
-          ref: ${{ needs.plan.outputs.commit }}
-          path: upstream
       - uses: actions/download-artifact@v4
         with:
           pattern: sdrxw-*
@@ -432,9 +440,9 @@ jobs:
           MATRIX: ${{ needs.plan.outputs.matrix_sdr_xw }}
         run: |
           rm -rf downloaded/sdrxw-diagnostics-*
-          python3 upstream/tools/collect_firmware.py --input downloaded --output out/sdr-xw
+          python3 firmware/sdr-xw/tools/collect_firmware.py --input downloaded --output out/sdr-xw
           idf=$(echo "$MATRIX" | jq -r '.include[] | "--idf \(.id)=\(.idf_ref)"' | tr '\n' ' ')
-          node tools/firmware_check.mjs --image sdr-xw --dir out/sdr-xw --run-url "$RUN_URL" $idf
+          node tools/firmware_check.mjs --image sdr-xw --dir out/sdr-xw --run-url "$RUN_URL" --revision "$GITHUB_SHA" $idf
           tar -czf firmware-sdr-xw.tar.gz -C out sdr-xw
           sha256sum firmware-sdr-xw.tar.gz | tee firmware-sdr-xw.tar.gz.sha256
           cat out/sdr-xw/build.json >> "$GITHUB_STEP_SUMMARY"
@@ -445,7 +453,7 @@ jobs:
           REPO: ${{ needs.plan.outputs.repo }}
           COMMIT: ${{ needs.plan.outputs.commit }}
         run: |
-          notes="ESP-SDR from https://github.com/$REPO/tree/$COMMIT with the patches in firmware/sdr-xw/patches of this repository at $GITHUB_SHA applied (capture details: gain used and board time, off unless asked for), for the chips firmware/index.json lists for this image. Licence: GPL-3.0-or-later. build.json inside the archive names the ESP-IDF commit of each build; that, the upstream commit, the patches and this repository's firmware workflow are the complete corresponding source."
+          notes="This project's build of ESP-SDR: the source in firmware/sdr-xw of this repository at $GITHUB_SHA, which is https://github.com/$REPO/tree/$COMMIT with the changes listed in firmware/sdr-xw/CHANGES.md (capture details, board health and label, waiting for a signal, captures at a chosen time or on a pin; each off unless asked for). Built for the chips firmware/index.json lists for this image. Licence: GPL-3.0-or-later, as ESP-SDR's. ESP-SDR is by ESPARGOS and its contributors; this is a modified version, not their build. build.json inside the archive names the ESP-IDF commit of each build; that, firmware/sdr-xw at the commit above, the esp-dsp commit named in firmware/sdr-xw/upstream-files.json and this repository's firmware workflow are the complete corresponding source."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" firmware-sdr-xw.tar.gz firmware-sdr-xw.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"

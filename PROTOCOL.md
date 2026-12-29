@@ -58,7 +58,7 @@ off and marks those values approximate. The board turns this off again
 at every `INFO`, so another client always starts with the stock protocol; the
 page turns it back on when a capture arrives without it.
 
-**`XW_HEALTH`** and **`XW_LABEL`** (the same build, from the second patch).
+**`XW_HEALTH`** and **`XW_LABEL`** (the same build, change 2 in `firmware/sdr-xw/CHANGES.md`).
 `XW_HEALTH?` answers one line,
 `XW_HEALTH {"v":1,"reset":"power-on","reset_code":1,"uptime_ms":…,"temp_c":41.5,"heap_free":…,"heap_min":…,"captures_sent":…,"send_failures":…,"label":"…"}`:
 why the chip last restarted (in words, and as ESP-IDF's number), time since
@@ -73,7 +73,7 @@ stores 1 to 24 of `A-Z a-z 0-9 . _ -` (first a letter or digit) in the
 board's flash and `XW_LABEL -` removes it. The page reads the label when it
 connects. Neither command changes the receiver or any other reply.
 
-**`XW_GATE`** (the same build, third patch): the board captures again and
+**`XW_GATE`** (the same build, change 3): the board captures again and
 again without sending and sends the first capture that holds a signal.
 `XW_GATE <samples> <rate> <16|20> <timeout_ms> MAG <level> <count> [RISE]`
 or `… FLAG 0 <count> [RISE]`. Every fourth sample is looked at; a capture

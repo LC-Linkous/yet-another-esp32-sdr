@@ -29,15 +29,15 @@ assert.equal(parseExtended(Uint8Array.from([20, 0x01, 1, 2])), null); assert.equ
 assert.equal(parseExtended(Uint8Array.from([0, 3, 9, 65, 66])).data.length, 4, 'no header at all is allowed');
 
 // ---- on the air: a made-up capture at 16 MS/s holding one packet on one channel ----
-function onAir(pdu, channel, centreMHz, { rate = 16e6, snrDb = 20, at = 3000, seed = 1 } = {}) {
+function onAir(pdu, channel, centreMHz, { rate = 16e6, snrDb = 20, at = 3000, seed = 1, phy = 1 } = {}) {
   const c = crc24(pdu), body = []; for (const b of pdu) for (let i = 0; i < 8; i++) body.push((b >> i) & 1); for (let k = 23; k >= 0; k--) body.push((c >> k) & 1);
   whitenBits(body, channel);
-  const bits = []; for (const b of [0xaa, 0xd6, 0xbe, 0x89, 0x8e]) for (let i = 0; i < 8; i++) bits.push((b >> i) & 1); bits.push(...body);
-  const sps = rate / 1e6, n = 16380, r = rng(seed), iq = new Float32Array(n * 2), nrz = new Float32Array(bits.length * sps + 8 * sps); bits.forEach((b, k) => nrz.fill(b ? 1 : -1, k * sps, (k + 1) * sps));
+  const bits = []; for (const b of [...(phy === 2 ? [0xaa] : []), 0xaa, 0xd6, 0xbe, 0x89, 0x8e]) for (let i = 0; i < 8; i++) bits.push((b >> i) & 1); bits.push(...body);
+  const sps = rate / 1e6 / phy, n = 16380, r = rng(seed), iq = new Float32Array(n * 2), nrz = new Float32Array(bits.length * sps + 8 * sps); bits.forEach((b, k) => nrz.fill(b ? 1 : -1, k * sps, (k + 1) * sps));
   const ker = [], sig = 0.375 * sps; for (let k = -2 * sps; k <= 2 * sps; k++) ker.push(Math.exp(-k * k / (2 * sig * sig))); const ks = ker.reduce((a, b) => a + b, 0);
   const off = (channelMHz(channel) - centreMHz) * 1e6, noise = 0.3 * 10 ** (-snrDb / 20) / Math.SQRT2 * Math.sqrt(rate / 1e6); let ph = 0;
   for (let k = 0; k < n; k++) { iq[2 * k] = noise * r.g(); iq[2 * k + 1] = noise * r.g(); }
-  for (let k = 0; k < bits.length * sps; k++) { let f = 0; for (let j = 0; j < ker.length; j++) { const x = k + j - 2 * sps; if (x >= 0 && x < nrz.length) f += nrz[x] * ker[j]; } ph += 2 * Math.PI * (f / ks * 250e3 + off) / rate; iq[2 * (at + k)] += 0.3 * Math.cos(ph); iq[2 * (at + k) + 1] += 0.3 * Math.sin(ph); }
+  for (let k = 0; k < bits.length * sps; k++) { let f = 0; for (let j = 0; j < ker.length; j++) { const x = k + j - 2 * sps; if (x >= 0 && x < nrz.length) f += nrz[x] * ker[j]; } ph += 2 * Math.PI * (f / ks * 250e3 * phy + off) / rate; iq[2 * (at + k)] += 0.3 * Math.cos(ph); iq[2 * (at + k) + 1] += 0.3 * Math.sin(ph); }
   return { iq, rateHz: rate, centerHz: centreMHz * 1e6, t: 5 };
 }
 const pduOf = (type, payload, txAdd = 1) => Uint8Array.from([type | (txAdd << 6), payload.length, ...payload]);
@@ -62,6 +62,16 @@ r = decodeBle(onAir(pduOf(3, [1, 2, 3, 4, 5, 6, ...adva]), 30, 2466, { seed: 5 }
 // a channel outside the span is not looked for; whitened for another channel, a packet does not pass
 assert.equal(decodeBle(onAir(pduOf(7, [0]), 21, 2402), undefined, EXT).packets.length, 0);
 { const f = onAir(pduOf(7, [6, 0x18, 0x34, 0x52, 21, 40, 0x00]), 20, 2448); f.centerHz = 2450e6; const x = decodeBle(f, undefined, EXT); assert.equal(x.packets.filter(q => q.crcOk).length, 0, 'sent as channel 20 but heard where 21 is: the check sum fails'); }
+// the 2M PHY: the same packet at twice the speed, read on the other channels when asked
+r = decodeBle(onAir(AUX, 21, 2450, { seed: 7, phy: 2 }), undefined, EXT); assert.equal(r.packets.length, 1, `2M: found ${r.packets.length}`); p = r.packets[0];
+assert.equal(p.phy, '2M'); assert.equal(p.type, 'AUX_ADV_IND'); assert.equal(p.channel, 21); assert.equal(p.addr, 'C6:BA:4D:F7:89:50'); assert.equal(p.fields.name, 'Shed'); assert.equal(p.fields.phy, '2M'); assert.equal(p.crcOk, true);
+assert.ok(Math.abs(p.s0 / 4e6 - (3000 / 16e6 + 16e-6 / 2)) < 30e-6, `where it began: ${p.s0}`); assert.ok(Math.abs(p.meanKHz) < 40, `mean frequency ${p.meanKHz}`);
+assert.equal(decodeBle(onAir(AUX, 21, 2450, { seed: 7, phy: 2 })).packets.length, 0, 'not looked for unless asked');
+// a 1M packet is not also reported as a 2M one, nor the other way about
+r = decodeBle(onAir(AUX, 21, 2450, { seed: 3 }), undefined, EXT); assert.deepEqual(r.packets.map(x => x.phy), [undefined]);
+// at 4 MS/s there is no room for 2 Msym/s: nothing is claimed
+assert.equal(decodeBle(onAir(AUX, 21, 2448, { seed: 8, phy: 2, rate: 4e6, at: 800 }), undefined, EXT).packets.filter(x => x.crcOk).length, 0);
+{ const { packetKind } = await import('../web/js/ui/sessionreport.js'); assert.equal(packetKind({ ...p, _decoder: 'ble-adv' }), 'BLE 2M: AUX_ADV_IND'); }
 // ordinary advertising still reads as it did
 r = decodeBle(onAir(pduOf(0, [...adva, 2, 1, 6, ...[nameAd.length, ...nameAd]]), 38, 2428, { seed: 6 })); assert.equal(r.packets[0].type, 'ADV_IND'); assert.equal(r.packets[0].fields.name, 'Shed'); assert.equal(r.packets[0].fields.summary, undefined); assert.equal(r.packets[0].fields.ext, undefined);
 console.log('bleext: ok');

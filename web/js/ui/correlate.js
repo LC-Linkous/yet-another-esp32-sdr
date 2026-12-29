@@ -34,6 +34,7 @@ export function placeInTime(p, meta, decoder) {
   p.board = meta?.board ?? null;
   if (!meta || !Number.isFinite(meta.tc)) { p.tc = p.t ?? null; p.tcUnc = null; return p; }
   const at = decoder === 'ble-adv' && Number.isFinite(p.s0) ? p.s0 / 4e6 : null;
+  if (Number.isFinite(meta.boardStartUs)) p.boardUs = Math.round(meta.boardStartUs + (at ?? 0) * 1e6);       // on the board's own clock, where the firmware reports it
   p.tc = +(meta.tc + (at ?? 0)).toFixed(6);
   p.tcUnc = +((meta.tcUnc ?? 0) + (at == null ? meta.durMs ?? 0 : 0.01)).toFixed(3);
   return p;

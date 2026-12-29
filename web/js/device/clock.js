@@ -74,6 +74,12 @@ export class BoardClock {
     if (this.line) return this.line.my + (boardUs / 1000 - this.line.mx) * this.line.slope;       // the line through all the quick exchanges
     const a = this.local; return a.hostMs + (boardUs - a.boardUs) / 1000;
   }
+  /** The other way: where a time on the computer's clock falls on the board's, µs. For asking a board to capture at a set moment. */
+  toBoardUs(hostMs) {
+    if (!this.anchor) return null;
+    if (this.line) return (this.line.mx + (hostMs - this.line.my) / this.line.slope) * 1000;
+    return this.local.boardUs + (hostMs - this.local.hostMs) * 1000;
+  }
   /** Half the round trip of the exchange it rests on, plus the drift that may have built up between there and the time asked about. */
   uncertaintyMs(atBoardUs) {
     if (!this.anchor) return null;

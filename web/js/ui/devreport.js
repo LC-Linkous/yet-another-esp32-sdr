@@ -99,7 +99,7 @@ export function driftPerMinute(points) {
   const m = median(s); return m == null ? null : +(m * 60).toFixed(2);
 }
 
-const NOMINAL = { 'ble-adv': { name: 'Bluetooth LE advertising (1M)', devKHz: 250, devRange: [185, 315], symbolRate: 1e6, fsk: true }, 'ieee802154': { name: 'IEEE 802.15.4 (Zigbee, Thread)', symbolRate: 2e6, fsk: false }, 'wifi-dsss': { name: 'Wi-Fi 802.11b', symbolRate: 11e6, fsk: false }, 'wifi-ofdm': { name: 'Wi-Fi OFDM', symbolRate: 20e6, fsk: false } };
+const NOMINAL = { 'nrf24': { name: 'nRF24 Enhanced ShockBurst', devKHz: 160, devRange: [110, 210], symbolRate: 1e6, fsk: true }, 'ble-adv': { name: 'Bluetooth LE advertising (1M)', devKHz: 250, devRange: [185, 315], symbolRate: 1e6, fsk: true }, 'ieee802154': { name: 'IEEE 802.15.4 (Zigbee, Thread)', symbolRate: 2e6, fsk: false }, 'wifi-dsss': { name: 'Wi-Fi 802.11b', symbolRate: 11e6, fsk: false }, 'wifi-ofdm': { name: 'Wi-Fi OFDM', symbolRate: 20e6, fsk: false } };
 export const nominalFor = decoder => NOMINAL[decoder] || { name: decoder || 'unknown', symbolRate: 1e6, fsk: false };
 
 /**

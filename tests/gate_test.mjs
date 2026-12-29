@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Gated capture (XW_GATE): choosing the test, the command, the replies, and the device class against a
-// board that answers the way firmware/sdr-xw/patches/0003-xw-gate.patch does.
+// board that answers the way the receiver in firmware/sdr-xw does.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EspSdr, crc32 } from '../web/js/device/espsdr.js';

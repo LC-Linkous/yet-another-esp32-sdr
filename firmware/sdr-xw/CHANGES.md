@@ -1,0 +1,222 @@
+# Changes made to ESP-SDR in this copy
+
+The change log of this directory. It starts from ESPARGOS/esp-sdr at commit
+`3ab3b65bb62f2d9427ee33c2c3b627427e729294` (see [UPSTREAM.md](UPSTREAM.md)) and
+lists every change the yet-another-esp32-sdr project has made since, newest
+first. This file is the record: the directory itself is the source that is
+built, and nothing is applied to it at build time. Each entry names the files
+it touched, and a check requires that those are exactly the files that differ
+from ESP-SDR's.
+
+**Rule: a change to any file here gets an entry here, in the same commit.**
+
+## At a glance
+
+| # | Date | What | Files | Run on |
+|---|---|---|---|---|
+| 6 | 2026-12-29 | Notices: every changed file says it was changed | 13 | no behaviour to run |
+| 5 | 2026-12-29 | ESP-SDR's own tests pass again; capability words moved to the end of `CAPS` | 6 | a PC |
+| 4 | 2026-12, late | `XW_WHEN`: capture at a time or on a pin, clocks tied by a wire | 8 | a PC only |
+| 3 | 2026-12-27 | `XW_GATE`: wait on the board for a signal | 6 | ESP32-C3, C5, C6, S3 (28 December) |
+| 2 | 2026-12-27 | `XW_HEALTH?` and `XW_LABEL` | 9 | ESP32-C3, C5, C6, S3 (28 December) |
+| 1 | 2026-12-08, revised 12-22 | `XW_META`: capture details | 6 | ESP32-C3, C5, S3 (22 December), C6 (28 December) |
+
+"Run on" is what `hardware-log/README.md` at the top of the repository
+records; the reports themselves are there. Changes 4 to 6 have not been
+built with ESP-IDF yet: the first build of this directory by the workflow is
+their first.
+
+What all of them have in common:
+
+- **Names start with `XW_`**, so they cannot collide with a later ESP-SDR
+  name.
+- **Off unless asked for.** After power-up and after every `INFO` the
+  protocol is ESP-SDR's, apart from five extra words at the end of the
+  `CAPS` reply.
+- **Advertised by three receivers**: ESP32-C3, ESP32-S3 and the C5 family
+  (C5, C6, C61). The command code is shared, so the ESP32, C2, H2 and S2
+  receivers compile it too, but they do not list the words and have not been
+  built with it.
+- **No capture code is altered.** The additions sit where the shared code
+  hands samples over and where it reads commands.
+
+The commands themselves are documented in
+[docs/protocol.md](docs/protocol.md), section "ya-esp32-sdr additions".
+
+## 6. Notices (2026-12-29)
+
+- Each of the nine source and documentation files changed below now begins
+  with a line saying it was modified from ESP-SDR, by whom and when, and
+  pointing here.
+- `README.md` begins with a note that this is a modified copy, where the
+  original is, and that the README's links to ESPARGOS's viewer and installer
+  lead to their unmodified firmware. The rest of the README is theirs,
+  unchanged.
+- The three added files say they are not part of ESP-SDR, who holds the
+  copyright (LC Linkous, 2026) and that they carry ESP-SDR's licence.
+
+Files: `README.md`, `docs/protocol.md`, `main/CMakeLists.txt`,
+`main/common/burst_capture.h`, `main/common/burst_commands.h`,
+`main/common/burst_gpio.c`, `main/common/burst_gpio.h`,
+`main/common/xw_health.c`, `main/common/xw_health.h`,
+`main/common/xw_when.h`, `main/families/c5_c6_c61/receiver.c`,
+`main/targets/esp32c3/receiver.c`, `main/targets/esp32s3/receiver.c`.
+
+## 5. ESP-SDR's own tests pass again (2026-12-29)
+
+Found when the source was brought into this repository and ESP-SDR's tests
+were run on it for the first time: 11 of the 59 failed. They had failed since
+change 1. Nothing was wrong on a board; the tests compile the shared command
+and capture code on a PC, without ESP-IDF, and the additions needed ESP-IDF.
+
+- The additions in `burst_commands.h` are compiled only when ESP-IDF is
+  building (`ESP_PLATFORM`, which ESP-IDF defines for every build). On a PC
+  the file is as ESP-SDR wrote it.
+- `burst_capture.h` reads the clock through one macro, `xw_now_us()`, which
+  is `esp_timer_get_time()` on a chip and zero on a PC.
+- **The five capability words moved from the start of the `CAPS` reply to
+  its end**, in all three receivers. One ESP-SDR test reads the reply into a
+  128-byte buffer and looks for ESP-SDR's own words; with five words in front
+  they no longer fitted. A client that reads `CAPS` as a list of words, as
+  this project's page does, sees no difference.
+- `docs/protocol.md` says "at the end of".
+
+For a chip, the compiled code differs from change 4 only in the `CAPS`
+strings. Not yet built with ESP-IDF or run on a board.
+
+Files: `docs/protocol.md`, `main/common/burst_capture.h`,
+`main/common/burst_commands.h`, `main/families/c5_c6_c61/receiver.c`,
+`main/targets/esp32c3/receiver.c`, `main/targets/esp32s3/receiver.c`.
+
+## 4. `XW_WHEN`: choosing when a capture is taken (late December 2026)
+
+About 150 lines of code, most of them in one new file.
+
+- `XW_AT <us> <n> <rate> <16|20>`: one capture, started when the board's
+  clock reaches a time. For several boards capturing at the same moment, and
+  for aiming a capture at a device that sends at a steady interval.
+- `XW_TRIG <pin> <R|F> <timeout_ms> <n> <rate> <16|20>`: one capture, started
+  by an edge on a pin; the reply ends with the board's clock at the edge.
+- `XW_EDGE <pin> <R|F> <timeout_ms>` and `XW_PULSE <pin> <width_us>`: the
+  board's clock at an edge it sees, and at a pulse it sends. With a wire
+  between two boards these tie their clocks to a few microseconds.
+- One capability word, `XW_WHEN`.
+- A pin is used only while ESP-SDR's `GPIO` commands have it free, and is
+  given back as it was. One function, `burst_gpio_free()`, is added to
+  `burst_gpio.c` for that.
+- The edge's time is taken in the pin's interrupt. The commands wait, then
+  call the receiver's own `capture()`.
+
+Checked on a PC by `firmware/test/sdrxw_host.c` with a made-up pin and a
+clock that runs. Not yet built with ESP-IDF or run on a board.
+
+Files: `docs/protocol.md`, `main/common/burst_commands.h`,
+`main/common/burst_gpio.c`, `main/common/burst_gpio.h`,
+`main/common/xw_when.h` (new), `main/families/c5_c6_c61/receiver.c`,
+`main/targets/esp32c3/receiver.c`, `main/targets/esp32s3/receiver.c`.
+
+## 3. `XW_GATE`: wait on the board for a signal (2026-12-27)
+
+About 90 lines of code.
+
+- `XW_GATE …`: capture again and again without sending, look at each capture
+  on the board, and send the first that holds a signal. The test is either
+  the size of the samples against a level (`MAG`, for a fixed gain) or the
+  chip's own flag on samples taken while a signal arrives (`FLAG`, bit 27,
+  for automatic gain). `RISE` asks that the signal starts inside the capture.
+  It ends on a hit, on its time limit, or on any byte from the host.
+- The look is in `burst_send_capture()`, where every receiver hands over its
+  samples: a capture that does not pass is simply not sent.
+- One capability word, `XW_GATE`.
+
+Why: the radio is idle for the 43 ms it takes to send each capture, so it
+listens 2 to 8 % of the time. Looping on the board should raise that to
+somewhere between 13 % (C3) and 53 % (C5 at 4 MS/s). Those are bounds worked
+out from measurements of the stock firmware, not measurements of this.
+
+On boards (28 December 2026): the command answers on all four chips built.
+How much listening time it gains has not been measured yet.
+
+Files: `docs/protocol.md`, `main/common/burst_capture.h`,
+`main/common/burst_commands.h`, `main/families/c5_c6_c61/receiver.c`,
+`main/targets/esp32c3/receiver.c`, `main/targets/esp32s3/receiver.c`.
+
+## 2. `XW_HEALTH?` and `XW_LABEL` (2026-12-27)
+
+About 190 lines, most of them in one new file.
+
+- `XW_HEALTH?`: one line of JSON about the board itself: why it last
+  restarted, uptime, chip temperature, free memory, and how many captures
+  went out whole or failed on the way. The temperature sensor is started the
+  first time this is asked and read only when it is asked.
+- `XW_LABEL?`, `XW_LABEL <label>`, `XW_LABEL -`: a name of up to 24
+  characters kept in the board's NVS (namespace `xw`), to tell two boards of
+  a kind apart. Erasing the whole flash removes it.
+- Two capability words, and ESP-IDF's temperature sensor driver added to the
+  build's dependencies.
+
+It uses Espressif's public API only (`esp_reset_reason`, the temperature
+sensor driver, `heap_caps`, NVS).
+
+On boards (28 December 2026): both commands answer on all four chips built,
+in 1 to 4 ms. Temperatures were read on the C3, C6 and S3, and the S3's
+reading fell when the chip was cooled.
+
+Files: `docs/protocol.md`, `main/CMakeLists.txt`,
+`main/common/burst_capture.h`, `main/common/burst_commands.h`,
+`main/common/xw_health.c` (new), `main/common/xw_health.h` (new),
+`main/families/c5_c6_c61/receiver.c`, `main/targets/esp32c3/receiver.c`,
+`main/targets/esp32s3/receiver.c`.
+
+## 1. `XW_META`: capture details (2026-12-08, revised 2026-12-22)
+
+About 60 lines.
+
+- `XW_META ON` / `OFF` / `?` and `XW_TIME?`.
+- While on, the header line of every capture gains
+  `XW2 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes> <flagged>`:
+  the board's clock when the capture finished; the receiver gain index (bits
+  20..26 of each captured word, which the 8- and 10-bit formats drop) of the
+  first sample, the lowest, the highest, and how many times it changed; and
+  how many samples had bit 27 set. The samples are untouched.
+- `INFO` turns it off.
+- One capability word, `XW_META`, and a section in `docs/protocol.md`.
+
+Revised on 22 December after its first run on three chips: the gain index is
+taken from bits 20..26, and bit 27 is counted separately.
+
+Files: `docs/protocol.md`, `main/common/burst_capture.h`,
+`main/common/burst_commands.h`, `main/families/c5_c6_c61/receiver.c`,
+`main/targets/esp32c3/receiver.c`, `main/targets/esp32s3/receiver.c`.
+
+## What the additions do not do
+
+- The gain index is an index into the chip's gain table, not dB.
+- `done_us` and every other time is the board's own clock. Two boards'
+  clocks are related through the computer (`XW_TIME?`, good to a few
+  milliseconds over USB) or through a wire (`XW_EDGE` and `XW_PULSE`).
+- `FLAG` rests on an observation, not on documentation: bit 27 was set only
+  while a signal arrived, on the three chips first measured. A later
+  recording from an ESP32-S3 at 80 MS/s with automatic gain had flagged
+  samples in almost every capture, so the flag is not silent on quiet air
+  there. Where a chip sets it otherwise, `FLAG` passes too much or too
+  little, and `MAG` with manual gain is the fallback.
+- A strong signal that never stops passes the gate every time, and the gate
+  then gains nothing.
+- The ESP32-S3 has little free memory with this build: about 32 kB, steady.
+
+## Adding an entry
+
+1. Edit the source here. A file changed for the first time gets the notice
+   line at its top.
+2. Add the entry at the top of this file, with its `Files:` line, and a row
+   to the table.
+3. If a file was changed or added for the first time, add it to `changed` or
+   `added` in `upstream-files.json`.
+4. `node tools/xw_source.mjs` checks the directory against the record.
+   `sh firmware/test/run.sh` runs this project's test of the additions and
+   ESP-SDR's own tests.
+
+To see any change as a difference, compare a file here with the same file in
+ESP-SDR at the commit above, or read this repository's history from 29
+December 2026 on.

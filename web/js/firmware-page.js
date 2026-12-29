@@ -46,7 +46,7 @@ async function card(image) {
     ['For', chipNames(image.profiles)],
     ['Licence', image.licence],
     ['Source', src.length ? src : null],
-    ['Changes from that source', image.source?.commit ? (image.source.modified ? 'a small patch, linked above; listed in the provenance file' : 'none: built as it is') : null],
+    ['Changes from that source', image.source?.commit ? (image.source.modified ? 'listed change by change in CHANGES.md beside the source, linked above' : 'none: built as it is') : null],
     ['Built', first ? `${first.build_timestamp || first.build_date || 'date not recorded'}` : null],
   ]));
   const state = el('p', 'fwstate'); root.append(state);

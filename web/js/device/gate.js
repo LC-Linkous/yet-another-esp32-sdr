@@ -4,7 +4,7 @@
  * again and again without sending and sends the first capture that holds a
  * signal, so the slow part, the USB transfer, is spent only on captures worth
  * having. This file is the page's side of choosing the test; the firmware's
- * side is firmware/sdr-xw/patches/0003-xw-gate.patch.
+ * side is firmware/sdr-xw (change 3 in its CHANGES.md).
  *
  *  - Automatic gain: the test is the chip's own "a signal is arriving" flag
  *    (bit 27 of a sample), because the gain follows the signal and the level
@@ -63,7 +63,7 @@ export function gateFor(mode, s, cal) {
   return { gate: { test: 'MAG', level: levelFrom(cal.ceilings), count: MAG_COUNT, rise, timeoutMs: GATE_TIMEOUT_MS } };
 }
 
-/** The command line for a gate (see docs/protocol.md inside the patch). */
+/** The command line for a gate (see firmware/sdr-xw/docs/protocol.md). */
 export function gateCommand(n, divider, bits, g) {
   if (!['MAG', 'FLAG'].includes(g.test)) throw new Error('Unknown gate test.');
   const level = g.test === 'FLAG' ? 0 : Math.round(g.level), count = Math.round(g.count), ms = Math.round(g.timeoutMs);

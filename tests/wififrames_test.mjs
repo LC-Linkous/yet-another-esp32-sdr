@@ -46,4 +46,14 @@ for (const [text, want] of [['type == ofdm', true], ['type ~ beacon', true], ['i
 { const old = parseRecording([{ name: 'f.sigmf', bytes: new Uint8Array(readFileSync(new URL('../fixtures/wifiofdm_12db.sigmf', import.meta.url).pathname)) }]).bursts; let n = 0;
   old.forEach((b, k) => { for (const p of decodeFrame({ iq: b.iq, rateHz: b.rate, centerHz: b.centerHz, t: k }, 'wifi-ofdm').packets) { n++; assert.match(p.type, /^OFDM \d+M$/, `burst ${k}: ${p.type}`); assert.equal(p.raw, null); assert.equal(p.fields.ht ?? p.fields.vht ?? p.fields.contents, undefined); } });
   assert.ok(n >= 50); }
+// ---- every legacy rate, on a second fixture from the same independent synthesiser (26 dB: 64-QAM needs it) ----
+{ const b2 = new URL('../fixtures/wifiofdm_rates_26db', import.meta.url), rec = parseRecording([{ name: 'f.sigmf', bytes: new Uint8Array(readFileSync(b2.pathname + '.sigmf')) }]).bursts, exp = JSON.parse(readFileSync(b2.pathname + '.expected.json')).packets;
+  const read = {}, total = {}; let bad = 0;
+  rec.forEach((b, k) => { const e = exp[k], p = decodeFrame({ iq: b.iq, rateHz: b.rate, centerHz: b.centerHz, t: k }, 'wifi-ofdm').packets.find(x => x.channel === e.channel); total[e.rate] = (total[e.rate] || 0) + 1;
+    if (!p || p.fields.contents !== 'read') return; read[e.rate] = (read[e.rate] || 0) + 1;
+    if (p.raw !== e.raw || p.fcs !== e.fcs || p.type !== `OFDM ${e.rate}M ${e.sub}` || p.rateMbps !== e.rate || !p.addr.startsWith(e.addr2) || (e.ssid != null && p.fields.ssid !== e.ssid)) { bad++; console.log('rate', e.rate, k, p.type, p.addr, 'wanted', e.sub, e.addr2); } });
+  console.log('read whole, by rate: ' + Object.keys(total).map(r => `${r}M ${read[r] || 0}/${total[r]}`).join(' · '));
+  assert.equal(bad, 0, 'whatever is shown is right'); for (const r of Object.keys(total)) assert.equal(read[r], total[r], `every ${r} Mbit/s frame is read at 26 dB`); }
+// the decoder's own pieces
+{ const { decodePayload } = await import('../web/js/decode/ieee80211g.js'); assert.equal(decodePayload([], 100, 54), null, 'not all of the frame is there'); assert.equal(decodePayload([], 100, 7), null); assert.equal(decodePayload([], 2, 6), null); }
 console.log('wififrames: ok');

@@ -4,11 +4,16 @@ Licences of the firmware in this directory
 This directory does not share the repository's top-level licence line by
 line. Each firmware image has its own:
 
-sdr-stock and sdr-xw (images built from ESP-SDR), and the patches in sdr-xw/
+sdr-xw/ (a copy of ESP-SDR's source with this project's changes) and the
+two images built from ESP-SDR (sdr-stock, sdr-xw)
     GNU General Public License, version 3 or (at your option) any later
     version (GPL-3.0-or-later). ESP-SDR is Copyright its authors (see
-    https://github.com/ESPARGOS/esp-sdr) and is published under that
-    licence; an image built from it, changed or not, keeps it.
+    https://github.com/ESPARGOS/esp-sdr and sdr-xw/README.md) and is
+    published under that licence; a copy of it and an image built from it,
+    changed or not, keep it. sdr-xw/LICENSE is ESP-SDR's own licence file.
+    This project's changes inside sdr-xw/ are Copyright (C) 2026 LC Linkous
+    and carry the same licence. sdr-xw/UPSTREAM.md says what was copied and
+    from where; sdr-xw/CHANGES.md lists every change.
 
 Images written from scratch for this project (sigsrc/, sniffer/, tone/)
     GNU General Public License, version 3 only (GPL-3.0-only),
@@ -18,7 +23,9 @@ The text of version 3 of the licence is in ../LICENSE. PROVENANCE.md in
 this directory records, per image, where every part came from.
 
 Binaries: the built images are distributed from this project's GitHub
-releases and its website. The complete corresponding source of each is the
-upstream commit and the ESP-IDF commit named in that image's build.json
-(shipped next to the binaries) together with this repository at the commit
-that built it.
+releases and its website. The complete corresponding source of each is named
+in that image's build.json, shipped next to the binaries: for sdr-stock the
+upstream commit; for sdr-xw the directory sdr-xw/ of this repository at the
+commit that built it, with the esp-dsp commit named in
+sdr-xw/upstream-files.json; for both, the ESP-IDF commit of each build and
+this repository's build workflow at the commit that built it.

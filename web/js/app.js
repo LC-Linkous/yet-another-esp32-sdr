@@ -31,9 +31,10 @@ import { SurveyView } from './plot/surveyview.js';
 import { XYView } from './plot/xyview.js';
 import { Transmitter } from './device/transmitter.js';
 import * as Bench from './ui/bench.js';
-import { buildSessionReport, summaryText } from './ui/sessionreport.js';
+import { buildSessionReport, summaryText, exercised as exercisedList } from './ui/sessionreport.js';
 import { shape as packetShape, nominalFor, buildDeviceReport, reportRows, reportHtml } from './ui/devreport.js';
 import { surveyRate } from './ui/survey.js';
+import { Together, WireLink, Aim } from './device/when.js';
 import { RANGES as SURVEY_RANGES, planSurvey, chipRange, Stitch, emitters, quietestText, OccupancyLog, USABLE as SURVEY_USABLE } from './ui/survey.js';
 import { levelReading, ppm as pairPpm } from './ui/correlate.js';
 import { PRESETS as BOARD_PRESETS, plan as boardPlan } from './ui/boardpresets.js';
@@ -400,8 +401,10 @@ function applyLimits(info) {
   savedSettings?.restore(['rate', 'bw']);   // the options just rebuilt may include what was remembered
   // Sending only captures with a signal needs XW_GATE (the ya-esp32-sdr receiver build); elsewhere the control stays on "every capture".
   fillBands(); boardChipReset();
-  const gate = $('#gate'), canGate = !!session.radio?.hasGate;
-  gate.disabled = !canGate; if (!canGate) gate.value = 'all';
+  const gate = $('#gate'), canGate = !!session.radio?.hasGate, canWhen = !!session.radio?.hasWhen;
+  for (const o of gate.options) o.disabled = /^pin-/.test(o.value) ? !canWhen : o.value !== 'all' && !canGate;     // each way of starting a capture needs its own firmware feature
+  gate.disabled = !canGate && !canWhen; if (gate.selectedOptions[0]?.disabled) gate.value = 'all';
+  $('#trigPinRow').hidden = !/^pin-/.test(gate.value);
   resetGate(); showGate(canGate || session.simulated || session.replay ? '' : 'This firmware sends every capture. The ya-esp32-sdr build of the receiver can wait for a signal.');
   updateTakeover();
   const bw = $('#bw'), keepBw = bw.value, lim = info.bandwidth;
@@ -454,17 +457,33 @@ async function loop(board) {
     try {
       const mine = board === rack.selected;
       if (!mine && !board.settings) { await new Promise(r => setTimeout(r, 50)); continue; }   // between being selected and being told what to run with
-      const s = mine ? settings() : { ...board.settings }, sweep = board.sweep, want = mine && radio.hasGate && !sweep && !board.probe ? gateFor($('#gate').value, s, gateCal) : {};
+      const s = mine ? settings() : { ...board.settings }, sweep = board.sweep, want = mine && radio.hasGate && !sweep && !board.probe && !/^pin-/.test($('#gate').value) ? gateFor($('#gate').value, s, gateCal) : {};
       if (sweep) { s.frequency = sweep.centres[sweep.i]; s.rate = sweep.rate; }      // a survey is running: this board is on one of its steps
       const probe = board.probe; if (probe) { Object.assign(s, probe.over); delete s.gate; }   // a measurement wants these captures (see takeCaptures)
       if (want.gate) s.gate = want.gate; else if (want.probe) s.gate = want.probe;
+      // XW_WHEN: this capture at a chosen moment. One reason at a time: aimed at the followed device, together with the other boards, or on a pin's edge.
+      let sentAt = null;
+      if (radio.hasWhen && !sweep && !probe && !s.gate) {
+        const due = mine && aim.on ? aimNext(board, s) : null;
+        if (due != null) { sentAt = s.at = due; aim.recent.push({ at: due, window: 16380 / s.rate * 1e6 + 3000 }); if (aim.recent.length > 8) aim.recent.shift(); }
+        else if (together.on && board.clock.ready) { const slot = together.next(board.id, hostNow()), us = boardTimeFor(board, slot.hostMs); if (us != null) sentAt = s.at = Math.round(us - together.startLagUs(board.id)); }
+        else if (mine && /^pin-/.test($('#gate').value)) s.trigger = { pin: Number($('#trigPin').value), edge: $('#gate').value === 'pin-fall' ? 'fall' : 'rise', timeoutMs: 2000 };
+      }
       const cap = await radio.capture(s);
       if (!board.running) break;                // Disconnect landed while the capture was in flight
       cap.board = board.id; board.link.note(cap, Date.now() / 1000);
+      if (cap.when) {                           // a wait that ended without a capture: said for the selected board, then asked again
+        if (mine && cap.when.cmd === 'trig' && performance.now() - board.gateShown > 900) { board.gateShown = performance.now(); showGate(cap.when.result === 'nopin' ? `Pin ${s.trigger.pin} could not be used on this board.` : `Waiting for pin ${s.trigger.pin} to ${s.trigger.edge === 'fall' ? 'fall' : 'rise'}: nothing in the last 2 s.`); }
+        continue;
+      }
       if (cap.iq) {
+        if (sentAt != null && cap.boardUs != null) { const lag = together.learn(board.id, sentAt, cap.boardUs, cap.captureUs); board.timed = { n: (board.timed?.n || 0) + 1, late: (board.timed?.late || 0) + (lag == null ? 1 : 0) }; }
+        if (cap.edgeUs != null && mine) showGate(`Captured ${((cap.boardUs - cap.captureUs - cap.edgeUs) / 1000).toFixed(2)} ms after pin ${s.trigger.pin}'s edge.`);
         // when it was taken, on this computer's clock: from the board's own clock where the firmware gives it, else from when it got here
         const when = captureTime(board.clock, { boardUs: cap.boardUs, samples: cap.iq.length / 2, rate: cap.rate }, hostNow());
         cap.tc = when.startMs / 1000; cap.tcUnc = when.uncMs; board.timedBy = when.by;
+        // tied to another board by a wire: this capture's time is that board's clock's, to a few microseconds
+        const viaWire = wireTime(board, cap); if (viaWire) { cap.tc = viaWire.startMs / 1000; cap.tcUnc = viaWire.uncMs; board.timedBy = 'wire'; }
         board.last = { bins: cap.spectrum, center: cap.frequency, rate: cap.rate, t: cap.tc };
       }
       if (sweep && cap.iq && board.sweep === sweep) surveyNote(board, sweep, cap);
@@ -592,6 +611,7 @@ const mhz = f => (f == null ? '—' : `${Math.round(f * 10) / 10} MHz`);
 // How a board's captures are placed in time, for its tooltip in the rack.
 function clockNote(b) {
   const c = b.clock.summary();
+  if (b.timedBy === 'wire') { const w = b.wireLink?.summary(); return `Timing: the pulsing board's clock, carried over a wire${w ? ` (${w.pulses} pulses, fits to ${w.residualUs ?? '?'} µs)` : ''}.`; }
   if (b.timedBy === 'board' && c) return `Timing: the board's own clock, read ${c.points} time${c.points === 1 ? '' : 's'}, known to about ±${(c.bestRoundTripMs / 2).toFixed(1)} ms${c.ratePpm == null ? '' : `; its crystal runs ${Math.abs(c.ratePpm).toFixed(0)} ppm ${c.ratePpm < 0 ? 'fast' : 'slow'} against this computer`}.`;
   return b.timedBy ? `Timing: when each capture reached the page (±${ARRIVAL_UNCERTAINTY_MS} ms)${b.kind === 'board' ? '; this firmware does not report board time' : ''}.` : '';
 }
@@ -622,9 +642,73 @@ function drawRack() {
   }
 }
 setInterval(() => { if (rack.size > 1 && !document.hidden) drawRack(); }, 500);
+// ---- choosing when captures are taken (device/when.js; XW_WHEN of the receiver build) ----
+// together: every board that can captures at the same moments. aim: the selected board's captures are placed where the
+// followed device is next due. wire: boards whose clocks are tied to one board's by pulses on a wire.
+const together = new Together(); together.on = false;
+const aim = { on: false, model: null, board: null, recent: [] };
+const wire = { ref: null, refPin: 4, pin: 4, timer: null, busy: false, last: null };
+/** A moment on the computer's clock as this board's time, by the best tie there is: the wire, the packets shared with the first board, or its own clock readings. */
+function boardTimeFor(board, hostMs) {
+  const ref = wire.ref && rack.get(wire.ref);
+  if (ref && ref !== board && board.wireLink?.ready && ref.clock.ready) return board.wireLink.fromRef(ref.clock.toBoardUs(hostMs));
+  const off = packets.pairs().offsets.get(board.id);                    // this board's clock reads later than the first board's by this much
+  return board.clock.toBoardUs(hostMs + (off ? off.ms : 0));
+}
+function wireTime(board, cap) {
+  const ref = wire.ref && rack.get(wire.ref); if (!ref || ref === board || !board.wireLink?.ready || !ref.clock.ready || cap.boardUs == null) return null;
+  const endMs = ref.clock.toHostMs(board.wireLink.toRef(cap.boardUs)), durMs = cap.iq.length / 2 / cap.rate * 1000, s = board.wireLink.summary();
+  return { startMs: endMs - durMs, uncMs: Math.max(0.005, (s.residualUs ?? 20) / 1000 * 3) };        // between wired boards; against the wall clock it is still the reference board's
+}
+/** Where the followed device is next due, as a board time for the selected board's next capture; null when there is nothing to aim at. */
+function aimNext(board, s) {
+  if (!aim.model || !follower.active || aim.board !== board.id) return null;
+  const nowUs = board.clock.toBoardUs(hostNow()); if (nowUs == null) return null;
+  const n = aim.model.next(nowUs, 16380 / s.rate * 1e6, 8000 + together.startLagUs(board.id)); if (!n) return null;
+  aim.model.tried++; return Math.round(n.atUs - together.startLagUs(board.id));
+}
+// the followed device's interval, looked at again every few seconds while aiming is on
+setInterval(() => {
+  const can = !!rack.selected?.radio.hasWhen && follower.active;
+  $('#aimOn').disabled = !can; if (!can && aim.on) { aim.on = false; $('#aimOn').checked = false; }
+  if (!aim.on) { if (!$('#aimState').hidden) $('#aimState').textContent = can ? '' : 'Needs a followed device and the ya-esp32-sdr receiver build on the selected board.'; return; }
+  const sel = rack.selected, main = buildDeviceReport({ points: track.points.filter(p => p.packet?.board === sel.id), decoder: $('#decDecoder').value }).timing;
+  if (main.intervalMs == null) { aim.model = null; $('#aimState').textContent = 'Aiming needs the device\'s sending interval, which is not known yet. It is worked out from the packets caught so far; leave the board on one channel.'; return; }
+  if (!aim.model || aim.board !== sel.id || Math.abs(aim.model.intervalUs / 1000 - main.intervalMs) > 0.05) { const old = aim.model; aim.model = new Aim(main.intervalMs); aim.board = sel.id; if (old && old.last != null && aim.board === sel.id) { aim.model.last = old.last; aim.model.tried = old.tried; aim.model.caught = old.caught; } }
+  $('#aimState').textContent = `Aiming at every ${main.intervalMs} ms (jitter ${main.jitterMs} ms). ${aim.model.tried} captures aimed, ${aim.model.caught} caught the device${aim.model.tried > 20 ? ` (${Math.round(100 * aim.model.caught / aim.model.tried)} %)` : ''}.`;
+}, 2000);
+$('#gate').addEventListener('change', () => { $('#trigPinRow').hidden = !/^pin-/.test($('#gate').value); });
+$('#aimOn').addEventListener('change', () => { aim.on = $('#aimOn').checked; aim.model = null; log(`[aim] ${aim.on ? 'captures are placed where the followed device is next due' : 'off'}`); });
+$('#rackTogether').addEventListener('change', () => { together.on = $('#rackTogether').checked; together.origin = null; log(`[boards] capture together: ${together.on ? `on, every ${together.everyMs} ms, for boards with the ya-esp32-sdr receiver build` : 'off'}`); });
+// pulses on a wire: every listening board is told to wait for an edge, then the reference board sends one pulse
+async function wirePulse() {
+  const ref = rack.get(wire.ref); if (!ref || wire.busy) return null;
+  const others = rack.boards.filter(b => b !== ref && b.connected && !b.paused && b.radio.hasWhen); if (!ref.radio.hasWhen || !others.length) return null;
+  wire.busy = true;
+  try {
+    let armed = 0; const waits = others.map(b => b.radio.edgeTime(wire.pin, 'rise', 800, () => armed++).catch(e => ({ error: e.message })));
+    for (let i = 0; i < 100 && armed < others.length; i++) await new Promise(r => setTimeout(r, 5));       // each is armed once its capture in flight is done
+    await new Promise(r => setTimeout(r, 4));
+    const sent = await ref.radio.pulse(wire.refPin, 200), got = await Promise.all(waits);
+    const seen = others.map((b, i) => { const v = got[i]; if (typeof v === 'number') { (b.wireLink ||= new WireLink()).add(sent, v); return `${b.id} ✓`; } return `${b.id} ${v?.error ? 'refused: ' + v.error : 'saw nothing'}`; });
+    wire.last = { at: Date.now(), text: `pulse from ${ref.id}: ${seen.join(', ')}` }; return wire.last;
+  } catch (e) { wire.last = { at: Date.now(), text: 'pulse failed: ' + e.message }; return wire.last; }
+  finally { wire.busy = false; }
+}
+function setWire(on) {
+  clearInterval(wire.timer); wire.timer = null;
+  packets.clearPairs();                       // the comparisons so far were timed another way
+  if (!on) { wire.ref = null; for (const b of rack.boards) delete b.wireLink; log('[wire] off: boards are timed by their own clocks again'); return; }
+  wire.ref = $('#wireRef').value; wire.refPin = Number($('#wireRefPin').value); wire.pin = Number($('#wirePin').value);
+  log(`[wire] pulses from ${wire.ref} pin ${wire.refPin} to pin ${wire.pin} of the other boards, one every 2 s`);
+  wirePulse().then(r => { if (r) log('[wire] ' + r.text); }); wire.timer = setInterval(() => wirePulse(), 2000);
+}
+$('#wireOn').addEventListener('change', () => setWire($('#wireOn').checked));
+
 // ---- the session report: everything the page is doing, in one file with no device address (ui/sessionreport.js) ----
 setInterval(() => { const now = Date.now() / 1000; for (const b of rack.boards) if (b.connected) b.history.note(now, b.paused ? 0 : b.stats.perSecond); }, 1000);
-async function sessionReport() {
+const used = { measurements: new Set(), deviceReports: 0 };          // things done this session that leave no other trace, for the report's list
+async function sessionReport(extra = {}) {
   const now = Date.now() / 1000, sel = rack.selected;
   const boards = await Promise.all(rack.boards.map(async b => {
     const r = b.radio, s = (b === sel ? settings() : b.settings) ?? {};
@@ -636,7 +720,7 @@ async function sessionReport() {
       gainRange: [r.gainMin ?? null, r.gainMax ?? null, r.gainStep ?? null],
       settings: { frequency: s.frequency, rate: s.rate, bits: s.bits, fft: s.fft, gainMode: s.gainMode, gain: s.gain, bandwidth: s.bandwidth, window: s.window, iqCorrect: s.iqCorrect },
       paused: b.paused, surveying: !!b.sweep, capturesPerSecond: b.stats.perSecond == null ? null : +b.stats.perSecond.toFixed(1), peakDb: b.stats.peakDb == null ? null : +b.stats.peakDb.toFixed(1),
-      rateHistory: { ...b.history.summary(), everySeconds: b.history.everyS, samples: b.history.rows.map(x => x.v) }, link: b.link.summary(now), timing: b.timedBy, clock: b.clock.summary(), health };
+      rateHistory: { ...b.history.summary(), everySeconds: b.history.everyS, samples: b.history.rows.map(x => x.v) }, link: b.link.summary(now), timing: b.timedBy, clock: b.clock.summary(), health, when: !!r.hasWhen, wire: b.wireLink?.summary() ?? null, timedCaptures: b.timed ?? null };
   }));
   const st = survey.stitch;
   return buildSessionReport({
@@ -648,6 +732,8 @@ async function sessionReport() {
     survey: st && st.captures ? { lo: st.lo, hi: st.hi, captures: st.captures, boards: [...st.by.keys()].sort(), covered: +st.covered().toFixed(3), floorDb: st.floor(), running: survey.running, quietest: quietestText(st.channelTable()), standsOut: emitters(st), channels: st.channelTable() } : null,
     measurement: bench.last ? { ...bench.last, reference: bench.reference ? { made: bench.reference.made } : null } : null,
     census: (() => { const c = census.summary(); return { addresses: c.addresses, devices: c.devices, here: c.here, arrived: c.arrived, left: c.left }; })(),
+    note: $('#dgNote').value.trim(), decoded: packets.kinds(), measurements: [...used.measurements], deviceReports: used.deviceReports, sourcePackets: Bench.catchTable(packets.where(() => true)).reduce((n, r) => n + r.seen, 0), collection: extra.collection ?? null,
+    timing: { together: together.on ? together.summary() : null, wire: wire.ref ? { ref: wire.ref, refPin: wire.refPin, pin: wire.pin, last: wire.last?.text ?? null } : null, aim: aim.on && aim.model ? { intervalMs: aim.model.intervalUs / 1000, tried: aim.model.tried, caught: aim.model.caught } : null, start: $('#gate').value },
     log: logLines(),
   });
 }
@@ -670,7 +756,7 @@ function makeDeviceReport() {
     receiver: sel ? { id: sel.id, device: sel.device, label: sel.label, gainMode: s.gainMode, gain: s.gain, rateHz: s.rate, tunedMHz: s.frequency, firmware: sel.kind === 'board' ? `protocol ${r.protocol ?? '?'}${r.build?.revision ? `, ${String(r.build.revision).slice(0, 12)}` : ''}` : sel.kind } : null });
   $('#drTable').replaceChildren(...reportRows(deviceReport).map(([k, v]) => { const tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td'); th.textContent = k; td.innerHTML = v; tr.append(th, td); return tr; }));   // the values are built by devreport.js, which escapes everything that came off the air
   $('#drNotes').replaceChildren(...deviceReport.notes.map(n => { const li = document.createElement('li'); li.textContent = n; return li; }));
-  $('#drOut').hidden = false; $('#drOpen').disabled = $('#drSave').disabled = false;
+  $('#drOut').hidden = false; $('#drOpen').disabled = $('#drSave').disabled = false; used.deviceReports++;
   $('#drState').textContent = `From ${deviceReport.observed.packets} packets. ${deviceReport.addresses === 'real' ? 'Real address: keep this report private.' : 'The device is named by a stand-in: safe to show.'}`;
 }
 $('#drMake').addEventListener('click', makeDeviceReport);
@@ -678,6 +764,60 @@ $('#drReal').addEventListener('change', () => { if (deviceReport) makeDeviceRepo
 const drName = ext => `ya-esp32-sdr-device-${deviceReport.addresses === 'real' ? 'real-' : ''}${deviceReport.made.replace(/[:T]/g, '-').slice(0, 19)}.${ext}`;
 $('#drSave').addEventListener('click', () => { if (deviceReport) download(new Blob([JSON.stringify(deviceReport, null, 1)], { type: 'application/json' }), drName('json')); });
 $('#drOpen').addEventListener('click', () => { if (deviceReport) download(new Blob([reportHtml(deviceReport)], { type: 'text/html' }), drName('html')); });
+
+// ---- the Diagnostics tab: every board as it runs, what the session has put to use, and a timed collection ----
+const dgs = { drawn: 0, health: new Map(), healthAt: 0, collecting: null };
+async function pollHealth() {
+  dgs.healthAt = performance.now();
+  for (const b of rack.boards) if (b.connected && !b.paused && b.radio.hasHealth) { const h = await Promise.race([b.radio.boardHealth().catch(() => null), new Promise(res => setTimeout(() => res(null), 1500))]); if (h) dgs.health.set(b.id, h); }
+}
+function drawDiag(force = false) {
+  if ($('#dockDiag').hidden || (!force && performance.now() - dgs.drawn < 950)) return; dgs.drawn = performance.now();
+  if (performance.now() - dgs.healthAt > 15000) pollHealth();
+  const now = Date.now() / 1000, n1 = v => (v == null ? '—' : (+v).toFixed(1)), cell = (tr, text, title) => { const td = document.createElement('td'); td.textContent = text; if (title) td.title = title; tr.appendChild(td); return td; };
+  $('#dgBoards').replaceChildren(...rack.boards.map(b => {
+    const tr = document.createElement('tr'), r = b.radio, k = b.link.summary(now), h = b.history.summary(), ck = b.clock.summary(), hl = dgs.health.get(b.id), w = b.wireLink?.summary();
+    cell(tr, b.id + (b === rack.selected ? ' *' : '')).style.color = boardColour(b.id);
+    cell(tr, `${b.device ?? '—'}${b.label ? ` “${b.label}”` : ''}${b.kind === 'board' ? ` · protocol ${r.protocol ?? '?'}${r.build?.revision ? ` · ${String(r.build.revision).slice(0, 9)}` : ''}` : ` · ${b.kind}`}`);
+    cell(tr, b.paused ? 'paused' : `${n1(b.stats.perSecond)} (${n1(h.min)} to ${n1(h.max)}${h.dips ? `, ${h.dips} dips` : ''})`);
+    cell(tr, `${n1(k.waitMs)} · ${n1(k.readMs)} · ${n1(k.worstWaitMs)} ms`);
+    const bad = cell(tr, `${k.retriedCaptures} · ${k.errors}`, k.lastError ? `Last error ${k.lastErrorSecondsAgo} s ago: ${k.lastError}` : ''); if (k.errors || k.retriedCaptures) bad.style.color = cssVar('--yellow');
+    cell(tr, b.timedBy === 'wire' ? `over the wire${w ? `, fits to ${w.residualUs ?? '?'} µs` : ''}` : b.timedBy === 'board' && ck ? `board clock ±${(ck.bestRoundTripMs / 2).toFixed(1)} ms${ck.ratePpm != null ? `, crystal ${signed(-ck.ratePpm)} ppm` : `, ${ck.points} readings`}` : b.timedBy ? 'arrival time' : '—', clockNote(b));
+    cell(tr, hl ? `${hl.temp_c ?? '?'} °C · ${hl.heap_free != null ? Math.round(hl.heap_free / 1024) + ' kB' : '?'} · ${Math.round((hl.uptime_ms ?? 0) / 1000)} s` : r.hasHealth ? '…' : 'not reported', hl ? `Last reset: ${hl.reset ?? '?'}. Lowest free memory: ${hl.heap_min ?? '?'}. Captures the board sent: ${hl.captures_sent ?? '?'}, failed to send: ${hl.send_failures ?? '?'}.` : '');
+    cell(tr, b.kind !== 'board' ? '—' : [r.xwMeta && 'capture details', r.hasHealth && 'health', r.hasGate && 'wait for a signal', r.hasWhen && 'timed capture'].filter(Boolean).join(', ') || 'stock');
+    return tr;
+  }));
+  if (!rack.size) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 8; td.textContent = 'No board connected.'; tr.append(td); $('#dgBoards').replaceChildren(tr); }
+  // what has been put to use: the same list the report carries, from what can be told without asking the boards anything
+  const list = sessionExercised();
+  $('#dgUsed').replaceChildren(...list.map(e => { const s = document.createElement('span'); s.textContent = e.label; s.className = e.done ? 'done' : ''; s.title = e.done ? e.detail || 'Seen in this session' : 'Not seen in this session yet'; return s; }));
+  const kinds = Object.entries(packets.kinds()).sort((a, b) => b[1] - a[1]);
+  $('#dgDecoded').textContent = kinds.length ? kinds.map(([k, v]) => `${k} ×${v}`).join(' · ') : 'Nothing yet.';
+  if (dgs.collecting) { const left = Math.max(0, Math.ceil(dgs.collecting.until - now)); $('#srStatus').textContent = `Collecting: ${left} s to go. Leave the test running.`; }
+}
+/** The put-to-use list from what the page knows now (the report's own list also has the boards' health replies). */
+function sessionExercised() {
+  const st = survey.stitch;
+  return exercisedList({ boards: rack.boards.map(b => ({ id: b.id, kind: b.kind, device: b.device, timing: b.timedBy, when: !!b.radio.hasWhen, clock: b.clock.summary(), health: dgs.health.get(b.id) ?? null, wire: b.wireLink?.summary() ?? null, timedCaptures: b.timed ?? null })),
+    decoded: packets.kinds(), comparison: { pairs: packets.pairs().rows.map(r => ({ shared: r.n })) }, survey: st && st.captures ? { lo: st.lo, hi: st.hi, captures: st.captures } : null, measurements: [...used.measurements], deviceReports: used.deviceReports,
+    sourcePackets: 0, timing: { aim: aim.model && aim.model.tried ? { tried: aim.model.tried, caught: aim.model.caught } : null } });
+}
+setInterval(() => { if (!document.hidden) drawDiag(); }, 1000);
+$('#dgCollect').addEventListener('click', () => {
+  if (dgs.collecting) { clearTimeout(dgs.collecting.timer); dgs.collecting = null; $('#dgCollect').textContent = 'Collect'; $('#dgCollect').setAttribute('aria-pressed', 'false'); $('#srStatus').textContent = 'Collection stopped; nothing was saved.'; return; }
+  if (!rack.size) { $('#srStatus').textContent = 'Connect a board first.'; return; }
+  const secs = Number($('#dgSeconds').value), t0 = Date.now() / 1000, before = packets.kinds(), shared0 = packets.coverage().shared;
+  for (const b of rack.boards) b.link.startWindow(t0);
+  log(`[diagnostics] collecting for ${secs} s`);
+  dgs.collecting = { until: t0 + secs, timer: setTimeout(async () => {
+    const t1 = Date.now() / 1000, after = packets.kinds(), decoded = {}; for (const [k, v] of Object.entries(after)) if (v - (before[k] || 0) > 0) decoded[k] = v - (before[k] || 0);
+    const collection = { seconds: +(t1 - t0).toFixed(1), boards: Object.fromEntries(rack.boards.map(b => [b.id, b.link.windowSummary(t1)]).filter(([, v]) => v)), decoded, shared: packets.coverage().shared - shared0 };
+    dgs.collecting = null; $('#dgCollect').textContent = 'Collect'; $('#dgCollect').setAttribute('aria-pressed', 'false');
+    try { const r = await sessionReport({ collection }), name = `ya-esp32-sdr-collection-${secs}s-${r.made.replace(/[:T]/g, '-').slice(0, 19)}.json`; download(new Blob([JSON.stringify(r, null, 1)], { type: 'application/json' }), name); $('#srText').value = summaryText(r); $('#srText').hidden = false; $('#srStatus').textContent = `${name} saved. Its summary is in the box below.`; log(`[diagnostics] ${name}`); }
+    catch (e) { $('#srStatus').textContent = 'Could not make the report: ' + e.message; }
+  }, secs * 1000) };
+  $('#dgCollect').textContent = 'Stop collecting'; $('#dgCollect').setAttribute('aria-pressed', 'true'); drawDiag(true);
+});
 
 // ---- measurements with a transmitting board (ui/bench.js, device/transmitter.js) ----
 /** Have a board take n captures with some settings overridden (frequency, rate, gain); resolves with their spectra. */
@@ -768,7 +908,7 @@ async function runBench(kind) {
         : `tone at ${p.levelDb} dBFS, ${p.snrDb} dB over the floor, ${p.offsetKHz >= 0 ? '+' : ''}${p.offsetKHz} kHz from ${F} MHz (${(p.offsetKHz / F * 1000).toFixed(1)} ppm between this board's crystal and the tone board's)`
         + (b !== first && first.points[0]?.found ? `; ${(p.levelDb - first.points[0].levelDb >= 0 ? '+' : '')}${(p.levelDb - first.points[0].levelDb).toFixed(1)} dB against ${Object.keys(r.boards)[0]}` : '') + '.'; }
   }
-  r.made = new Date().toISOString(); r.stopped = run.abort; bench.last = r; bench.running = null;
+  r.made = new Date().toISOString(); r.stopped = run.abort; bench.last = r; bench.running = null; used.measurements.add(kind);
   showBench(r, true);
   $('#benchReadout').textContent = `${what[0].toUpperCase() + what.slice(1)}${run.abort ? ', stopped early' : ''}: tone at ${kind === 'sweep' ? '2402 to 2480' : F} MHz with ${A} dB attenuation. The tone is off again. Levels are each board's own dBFS at a fixed gain.` + (kind === 'sweep' && bench.reference ? ' Shown against the kept reference.' : '');
   log(`[measure] ${what} done`); drawTransmitters();
@@ -1075,15 +1215,16 @@ $('#wsTrace').addEventListener('click', () => setWorkspace('trace'));
 
 // ---- the packet dock: Packets and Devices tabs, collapsible ----
 function setDockTab(tab) {
-  if (!['packets', 'devices', 'census', 'compare'].includes(tab) || (tab === 'compare' && $('#dockTabCompare').hidden)) tab = 'packets';
-  for (const [name, tabId, paneId] of [['packets', '#dockTabPackets', '#dockPackets'], ['devices', '#dockTabDevices', '#dockDevices'], ['census', '#dockTabCensus', '#dockCensus'], ['compare', '#dockTabCompare', '#dockCompare']]) {
+  if (!['packets', 'devices', 'census', 'compare', 'diag'].includes(tab) || (tab === 'compare' && $('#dockTabCompare').hidden)) tab = 'packets';
+  for (const [name, tabId, paneId] of [['packets', '#dockTabPackets', '#dockPackets'], ['devices', '#dockTabDevices', '#dockDevices'], ['census', '#dockTabCensus', '#dockCensus'], ['compare', '#dockTabCompare', '#dockCompare'], ['diag', '#dockTabDiag', '#dockDiag']]) {
     $(tabId).setAttribute('aria-selected', String(name === tab)); $(tabId).tabIndex = name === tab ? 0 : -1; $(paneId).hidden = name !== tab;
   }
   remember('ya-esp32-sdr.docktab', tab);
-  tracePanel.renderDevices(); drawCensus(); drawCompare(true);
+  tracePanel.renderDevices(); drawCensus(); drawCompare(true); drawDiag(true);
 }
 $('#dockTabCensus').addEventListener('click', () => setDockTab('census'));
 $('#dockTabCompare').addEventListener('click', () => setDockTab('compare'));
+$('#dockTabDiag').addEventListener('click', () => setDockTab('diag'));
 
 // ---- several boards compared on the packets they share (ui/correlate.js) ----
 const signed = (v, digits = 1) => (v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(digits));
@@ -1111,8 +1252,11 @@ function drawCompare(force = false) {
   $('#cmpBoards').replaceChildren(...c.boards.map(b => {
     const tr = document.createElement('tr');
     cell(tr, b.id).style.color = boardColour(b.id); cell(tr, `${b.device ?? '—'}${b.label ? ` “${b.label}”` : ''}`); cell(tr, b.tunedMHz ? `${b.tunedMHz} MHz` : '—'); cell(tr, String(b.decoded)); cell(tr, String(b.onlyHere));
-    cell(tr, b.timing === 'board' ? `board clock, ±${b.clock ? (b.clock.bestRoundTripMs / 2).toFixed(1) : '?'} ms` : b.timing ? `arrival, ±${ARRIVAL_UNCERTAINTY_MS} ms` : '—', clockNote(rack.get(b.id)));
+    cell(tr, b.timing === 'wire' ? 'the pulsing board\'s clock, over the wire' : b.timing === 'board' ? `board clock, ±${b.clock ? (b.clock.bestRoundTripMs / 2).toFixed(1) : '?'} ms` : b.timing ? `arrival, ±${ARRIVAL_UNCERTAINTY_MS} ms` : '—', clockNote(rack.get(b.id)));
     cell(tr, b.offsetMs == null ? 'not enough shared packets yet' : b.id === c.reference ? 'the reference' : `${signed(b.offsetMs, 2)} ms, steady to ±${b.offsetSpreadMs.toFixed(2)} ms${b.offsetVia.length > 1 ? ` (through ${b.offsetVia.slice(1).join(', ')})` : ''}`);
+    const bd = rack.get(b.id), w = bd?.wireLink?.summary();
+    cell(tr, wire.ref === b.id ? 'sends the pulses' : w ? `${signed(w.offsetUs / 1000, 3)} ms${w.residualUs != null ? `, fits to ${w.residualUs} µs` : ''}${w.ppm != null ? `, ${signed(w.ppm)} ppm` : ''} (${w.pulses} pulses)` : wire.ref ? 'no pulse seen' : '—');
+    cell(tr, bd?.timed ? `${bd.timed.n}, starts ${Math.round(together.startLagUs(b.id))} µs after${bd.timed.late ? `, ${bd.timed.late} late` : ''}` : bd?.radio.hasWhen ? 'none yet' : 'firmware cannot');
     return tr;
   }));
   $('#cmpPairs').replaceChildren(...c.pairs.map(p => {
@@ -1122,6 +1266,11 @@ function drawCompare(force = false) {
     cell(tr, p.frequencyKHz.mid == null ? '—' : `${pm(p.frequencyKHz, 'kHz')}${p.frequencyPpm == null ? '' : ` (${signed(p.frequencyPpm)} ppm)`}`); cell(tr, p.reading).style.whiteSpace = 'normal';
     return tr;
   }));
+  // the wire controls: boards that can pulse, and what the last pulse did
+  const can = rack.boards.filter(b => b.connected && b.radio.hasWhen), ids = can.map(b => b.id).join(',');
+  if ($('#wireRef').dataset.ids !== ids) { const keep = $('#wireRef').value; $('#wireRef').replaceChildren(...can.map(b => new Option(`${b.id} · ${b.device}`, b.id))); $('#wireRef').dataset.ids = ids; if (can.some(b => b.id === keep)) $('#wireRef').value = keep; }
+  $('#wireOn').disabled = can.length < 2; if (wire.ref && !rack.get(wire.ref)) { $('#wireOn').checked = false; setWire(false); }
+  $('#wireState').textContent = can.length < 2 ? 'Needs two boards with the ya-esp32-sdr receiver build.' : wire.last ? wire.last.text : '';
   $('#cmpState').textContent = c.pairs.length ? `${c.shared} packets decoded by more than one board, of ${c.unique}.` : rack.size > 1 ? 'No packet has been decoded by two boards yet. Put two boards on one channel with a decoder on.' : 'One board connected.';
   $('#cmpReport').disabled = !c.pairs.length;
 }
@@ -1285,7 +1434,7 @@ function activityText() {
   if (session.paused) parts.push('Paused: the connection is open and nothing is being captured');
   else if (held) parts.push('Holding one capture: the spectrum, time domain and I/Q are frozen on it, the rest is live');
   else {
-    const mode = $('#gate').value, gating = !!session.radio.hasGate && mode !== 'all';
+    const mode = $('#gate').value, gating = !!session.radio.hasGate && mode !== 'all' && !/^pin-/.test(mode);
     parts.push(session.replay ? 'Replaying a recording' : session.simulated ? 'Simulated board' : gating && (s.gainMode !== 'HARDWARE' ? (session.board?.gateCal ?? { ceilings: [], bests: [] }).ceilings.length < GATE_CALIBRATION : (session.board?.gateCal ?? { ceilings: [], bests: [] }).bests.length < FLAG_PROBES) ? `Measuring the quiet air on ${s.frequency} MHz before waiting for a signal`
       : gating ? `Waiting on the board for ${mode === 'rise' ? 'a signal that starts' : 'a signal'} on ${s.frequency} MHz` : `Capturing on ${s.frequency} MHz at ${s.rate / 1e6} MS/s`);
   }
@@ -1319,11 +1468,16 @@ function measurePacket(p) {
   if (frame) {
     const o = p.decoder === 'wifi-ofdm' ? ofdmPoints(frame, p) : null;
     if (o) { ofdm = true; offsetKHz = o.sub.cfoHz != null ? o.sub.cfoHz / 1000 : null; errDb = o.sub.evmDb; trail = thin(o.iq); }
+    else if (p.phy && p.phy !== '1M') { /* the sample views and measurements are for 1 Msym/s; a faster packet has its level only */ }
     else { const r = packetSamples(frame, p); if (r) { ({ offsetKHz, errDb } = measure(r, p.crcOk === true)); trail = thin(r.iq); const nom = nominalFor(p.decoder); more = packetShape(r, { fsk: nom.fsk, symbolRate: nom.symbolRate }); } }   // deviation and power ramp, for the device report
   }
   return { t: p.t, level: p.rssiDbfs ?? null, offsetKHz, errDb, ...more, packet: p, trail, ofdm };
 }
-function trackPacket(p) { watch(track.add(measurePacket(p)), false); drawTrack(); }
+function trackPacket(p) {
+  // aiming: every packet of the followed device moves the mark, and one that fell inside an aimed capture counts as caught
+  if (aim.model && p.boardUs != null && p.board === aim.board) { aim.model.note(p.boardUs); const k = aim.recent.findIndex(w => p.boardUs >= w.at && p.boardUs <= w.at + w.window); if (k >= 0) { aim.model.caught++; aim.recent.splice(k, 1); } }       // the decoder answers after the next capture has been asked for, so the last few aimed captures are remembered
+  watch(track.add(measurePacket(p)), false); drawTrack();
+}
 
 // ---- possible causes (ui/hints.js): what else was going on when a flag was raised ----
 // The receiver's own settings are the first suspect, so the last change made by hand is remembered.

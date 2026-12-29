@@ -2,6 +2,104 @@
 
 ## [Unreleased] — task-first layout
 
+### The receiver's source is in the repository
+
+- **`firmware/sdr-xw/` now holds ESP-SDR's source**, at the pinned commit
+  `3ab3b65`, with this project's changes applied. Until now only patches
+  were stored and the build fetched ESPARGOS's repository and patched it.
+  The image is built from the directory, so it can be built locally with
+  nothing to fetch but ESP-IDF and one library, and a firmware change is an
+  ordinary edit.
+- **Credit and records, in the directory.** `UPSTREAM.md`: what was copied,
+  from where, whose work it is, how the copy is checked. `CHANGES.md`: the
+  change log, one entry per change with the files it touched and where it
+  has run. ESP-SDR's `LICENSE`, README and every notice are kept; each
+  changed file says at its top that it was changed, and when. The directory
+  stays GPL-3.0-or-later; the rest of the repository stays GPL-3.0-only.
+- **Three checks that the copy is what it says.** `upstream-files.json`
+  holds a SHA-256 of all 172 upstream files: 162 must match, 10 are listed
+  as changed, 3 as added, and nothing else may be there
+  (`tools/xw_source.mjs`, `tests/sdrxw_source_test.mjs`). The firmware workflow
+  fetches ESP-SDR from ESPARGOS and requires those hashes to be its files'
+  hashes before it publishes. ESP-SDR's own tests run on the copy.
+- **No patch files.** The six that were kept in `firmware/sdr-xw/patches/`
+  are removed: nothing is applied to the source at build time, and
+  `CHANGES.md` is the record of what was changed.
+- **Found by running ESP-SDR's own tests for the first time: 11 of 59 had
+  failed since the first change.** Nothing was wrong on a board: the tests
+  compile the shared code on a PC without ESP-IDF, and the additions needed
+  it. Fixed (the additions are compiled only in an ESP-IDF build); all 59
+  pass.
+- **The five `XW_` capability words moved to the end of the `CAPS` reply**,
+  for the same reason: one upstream test reads the start of the reply into
+  a short buffer. The page reads `CAPS` as a set of words and is unaffected.
+- **The board's revision is now this repository's commit**, not ESP-SDR's
+  commit followed by `-dirty`. The publish check requires it to be the
+  commit being built, with no uncommitted changes. The page accepts the
+  older builds until they are replaced.
+- Espressif's esp-dsp, which ESP-SDR links as a submodule, is not stored:
+  `python firmware/fetch_esp_dsp.py` fetches the pinned commit.
+- The stock image is unchanged: still built from ESPARGOS's repository.
+- Not yet built with ESP-IDF. The first run of the workflow is the test.
+
+### More decoders
+
+- **Wi-Fi OFDM frames are read whole at every legacy rate**, 6 to 54
+  Mbit/s (BPSK to 64-QAM, all three coding rates), when a capture holds
+  the frame and its check sum is right. A second fixture from the
+  independent Python synthesiser has two frames at each rate; all 16 read.
+- **BLE 2M PHY**: with *Extended (other channels)* ticked, the other
+  channels are searched at 2 Msym/s as well.
+- **nRF24 Enhanced ShockBurst**, a new decoder, at 1 and 2 Mbit/s. Found
+  by energy, preamble, a length that matches the burst, and the two-byte
+  CRC. In 200000 random bursts and 30 captures of another signal it showed
+  nothing.
+- Not done, with the reason for each: the BLE coded PHY (its packets are
+  several milliseconds long, so few fit a capture, and it is rare on
+  the air); ANT+ (its on-air format is not published and I could not
+  verify it); Bluetooth Classic (hops 1600 times a second over 79
+  channels, a project of its own); LTE cell search (a different kind of
+  receiver: correlation against synchronisation signals 5 ms apart).
+
+### Diagnostics tab
+
+- **A Diagnostics tab in the dock.** A live row per board: captures a
+  second and its range, wait/read/worst wait, retried captures and errors,
+  how it is timed, its crystal, and temperature, free memory and uptime
+  from the board. The session report and its summary moved here from
+  Settings.
+- **Put to use in this session**: a ticked list of what the page has seen
+  happen (boards, shared packets, timed captures, the wire, each kind of
+  packet, survey, measurement, device report), so what is still untried
+  on hardware is plain. It goes into the report.
+- **Collect**: counts over a set time and saves a report with per-board
+  captures, kB/s, worst wait, retries and errors for exactly that time.
+- **What is being tested**: a line of your own in the report.
+- The automatic check now reads every script as a module. Before, a name
+  declared twice in a script with imports passed the check and the page
+  did not start.
+
+### Choosing when captures are taken (stage 6)
+
+- **Firmware patch 0004** for the receiver build adds `XW_WHEN`: capture
+  at a set time on the board's clock (`XW_AT`), capture on a pin's edge
+  (`XW_TRIG`), and the board's clock at an edge it sees or a pulse it sends
+  (`XW_EDGE`, `XW_PULSE`). Checked on a PC with a made-up pin and a running
+  clock; not yet on a board.
+- **Capture together**: boards take their captures at the same moments.
+  With three fake boards the share of packets heard by more than one went
+  from about a third to nearly all.
+- **Tie clocks with a wire**: pulses from one board, timed by the others.
+  Fake boards' clocks were tied to under a microsecond, crystal
+  differences read to a tenth of a ppm.
+- **Start a capture on a pin's edge**, for an external trigger.
+- **Aim captures at the followed device**: captures are placed where the
+  device is next due. On a fake device with a steady interval, 7 of 13
+  aimed captures caught it against about 1 in 14 by chance.
+- Every packet from the receiver build now carries its time on the board's
+  own clock (`boardUs`).
+- The session report and its summary gain a timed-captures section.
+
 ### Decoders: Wi-Fi contents at 6 Mbit/s, 802.11n and 802.11ac signal fields, Bluetooth extended advertising
 
 - **Wi-Fi OFDM frames at 6 Mbit/s are read whole** when one capture holds

@@ -18,7 +18,7 @@
  */
 export const REPORT_FORMAT = 1;
 
-const ADDRESS = /\b(?:[0-9A-Fa-f]{2}:){7}[0-9A-Fa-f]{2}\b|\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g;      // the longer form first
+const ADDRESS = /\bnrf-[0-9A-Fa-f]{6,10}\b|\b(?:[0-9A-Fa-f]{2}:){7}[0-9A-Fa-f]{2}\b|\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g;      // nRF24 addresses as the page writes them, then the longer MAC form before the shorter
 /** Returns scrub(text): every MAC-style address (6 or 8 bytes) becomes device-1, device-2, … in order of first appearance. */
 export function scrubber() {
   const seen = new Map();
@@ -32,16 +32,20 @@ export const hideNames = (text, keep = []) => String(text).replace(/“[^”]{1,
 const avg = (a, v, k = 0.1) => (a == null ? v : a + k * (v - a));
 /** What a board's captures say about its link. Fed one capture at a time. */
 export class LinkStats {
-  constructor() { this.captures = 0; this.retries = 0; this.retried = 0; this.errors = 0; this.lastError = null; this.lastErrorAt = null; this.waitMs = null; this.readMs = null; this.dspMs = null; this.worstWaitMs = 0; this.bytes = 0; this.since = null; }
+  constructor() { this.win = null; this.captures = 0; this.retries = 0; this.retried = 0; this.errors = 0; this.lastError = null; this.lastErrorAt = null; this.waitMs = null; this.readMs = null; this.dspMs = null; this.worstWaitMs = 0; this.bytes = 0; this.since = null; }
   /** cap: { timing: { waitMs, readMs, dspMs }, retries, iq } as the receiver returns it; t in seconds. */
   note(cap, t) {
     if (this.since == null) this.since = t;
     this.captures++; if (cap.retries) { this.retries += cap.retries; this.retried++; }
     const g = cap.timing || {};
-    if (Number.isFinite(g.waitMs)) { this.waitMs = avg(this.waitMs, g.waitMs); if (g.waitMs > this.worstWaitMs) this.worstWaitMs = g.waitMs; }
+    if (Number.isFinite(g.waitMs)) { this.waitMs = avg(this.waitMs, g.waitMs); if (g.waitMs > this.worstWaitMs) this.worstWaitMs = g.waitMs; if (this.win && g.waitMs > this.win.worst) this.win.worst = g.waitMs; }
     if (Number.isFinite(g.readMs)) this.readMs = avg(this.readMs, g.readMs); if (Number.isFinite(g.dspMs)) this.dspMs = avg(this.dspMs, g.dspMs);
     if (cap.iq) this.bytes += cap.iq.length * (cap.bits === 10 ? 1.25 : 1);
   }
+  /** Start counting afresh for a timed collection, beside the running totals. */
+  startWindow(t) { this.win = { t, captures: this.captures, retried: this.retried, errors: this.errors, bytes: this.bytes, worst: 0 }; }
+  /** What happened since startWindow: { seconds, captures, perSecond, retriedCaptures, errors, worstWaitMs, kilobytesPerSecond }. */
+  windowSummary(t) { const w = this.win; if (!w) return null; const secs = Math.max(0.001, t - w.t), n = this.captures - w.captures; return { seconds: +secs.toFixed(1), captures: n, perSecond: +(n / secs).toFixed(1), retriedCaptures: this.retried - w.retried, errors: this.errors - w.errors, worstWaitMs: +w.worst.toFixed(2), kilobytesPerSecond: +((this.bytes - w.bytes) / 1000 / secs).toFixed(0) }; }
   fail(message, t) { this.errors++; this.lastError = String(message).slice(0, 160); this.lastErrorAt = t; }
   summary(now) {
     const r = v => (v == null ? null : +v.toFixed(2)), secs = this.since == null ? 0 : Math.max(0, now - this.since);
@@ -57,6 +61,51 @@ export class History {
   summary() { const v = this.rows.map(r => r.v).filter(x => x != null); if (!v.length) return { samples: 0, min: null, max: null, middle: null, last: null, dips: 0 }; const s = [...v].sort((a, b) => a - b), mid = s[s.length >> 1]; return { samples: v.length, min: s[0], max: s[s.length - 1], middle: mid, last: v[v.length - 1], dips: v.filter(x => x < mid / 2).length }; }
 }
 
+/** What kind of packet this is, for counting what a session has decoded: the decoder and the packet's type, never who sent it. */
+export function packetKind(p) {
+  const d = p._decoder || p.decoder || '?', f = p.fields || {};
+  if (d === 'wifi-ofdm') return 'Wi-Fi OFDM: ' + (f.contents === 'read' ? 'frame read whole' : f.ht ? '802.11n signal field' : f.vht ? '802.11ac signal field' : /^OFDM (HE|EHT)/.test(p.type || '') ? '802.11ax/be identified' : 'header only');
+  if (d === 'ble-adv') return (p.phy && p.phy !== '1M' ? `BLE ${p.phy}: ` : 'BLE: ') + (p.crcOk === false ? 'did not check' : p.type || '?');
+  if (d === 'ieee802154') return '802.15.4: ' + (p.crcOk === false ? 'did not check' : String(p.type || '?').split(' ')[0]);
+  if (d === 'wifi-dsss') return 'Wi-Fi 802.11b: ' + (p.crcOk === false ? 'did not check' : String(p.type || '?').split(' ')[0]);
+  return `${d}: ${p.crcOk === false ? 'did not check' : String(p.type || '?').split(' ').slice(0, 2).join(' ')}`;
+}
+
+/**
+ * What this session has put to use, as a list of { id, label, done, detail }: the hardware checks still open are the
+ * ones not done. Worked out from the same parts the report is made of.
+ */
+export function exercised(parts) {
+  const boards = parts.boards || [], real = boards.filter(b => b.kind === 'board'), d = parts.decoded || {}, n = re => Object.entries(d).filter(([k]) => re.test(k)).reduce((s, [, v]) => s + v, 0);
+  const pairs = parts.comparison?.pairs || [], shared = pairs.reduce((s, p) => Math.max(s, p.shared), 0), m = parts.measurements || [];
+  const item = (id, label, done, detail = '') => ({ id, label, done: !!done, detail: detail ? String(detail) : '' });
+  return [
+    item('board', 'A real board connected', real.length, real.map(b => `${b.id} ${b.device ?? ''}`).join(', ')),
+    item('xw', 'The ya-esp32-sdr receiver build', real.some(b => b.timing === 'board' || b.timing === 'wire' || b.when), real.filter(b => b.timing === 'board' || b.timing === 'wire').map(b => b.id).join(', ')),
+    item('two', 'Two real boards at once', real.length >= 2, real.length >= 2 ? `${real.length} boards` : ''),
+    item('health', 'A board\'s own health report', real.some(b => b.health), real.filter(b => b.health).map(b => `${b.id} ${b.health.temp_c ?? '?'} °C`).join(', ')),
+    item('crystal', 'A crystal rate worked out', real.some(b => b.clock?.ratePpm != null), real.filter(b => b.clock?.ratePpm != null).map(b => `${b.id} ${-b.clock.ratePpm} ppm`).join(', ')),
+    item('shared', 'Packets shared between boards (8 or more)', shared >= 8, shared ? `${shared} on the best pair` : ''),
+    item('together', 'Captures at a set moment', boards.some(b => b.timedCaptures?.n), boards.filter(b => b.timedCaptures?.n).map(b => `${b.id} ${b.timedCaptures.n}`).join(', ')),
+    item('wire', 'Clocks tied with a wire', boards.some(b => b.wire), boards.filter(b => b.wire).map(b => `${b.id} fits to ${b.wire.residualUs ?? '?'} µs`).join(', ')),
+    item('aim', 'Captures aimed at a device', parts.timing?.aim?.tried, parts.timing?.aim ? `${parts.timing.aim.caught} of ${parts.timing.aim.tried} caught it` : ''),
+    item('ble', 'BLE advertising decoded', n(/^BLE: (ADV_|SCAN_)/), n(/^BLE: (ADV_|SCAN_)/)),
+    item('bleext', 'BLE extended advertising: a pointer seen', n(/^BLE: ADV_EXT_IND/), n(/^BLE: ADV_EXT_IND/)),
+    item('bleaux', 'BLE extended advertising: read on another channel', n(/^BLE: AUX_/), n(/^BLE: AUX_/)),
+    item('ble2m', 'BLE on the 2M or coded PHY', n(/^BLE (2M|coded)/), n(/^BLE (2M|coded)/)),
+    item('z154', '802.15.4 decoded', n(/^802\.15\.4: (?!did not)/), n(/^802\.15\.4: (?!did not)/)),
+    item('dsss', 'Wi-Fi 802.11b decoded', n(/^Wi-Fi 802\.11b: (?!did not)/), n(/^Wi-Fi 802\.11b: (?!did not)/)),
+    item('ofdm', 'Wi-Fi OFDM headers', n(/^Wi-Fi OFDM/), n(/^Wi-Fi OFDM/)),
+    item('ofdmread', 'A Wi-Fi OFDM frame read whole', n(/frame read whole/), n(/frame read whole/)),
+    item('ht', 'An 802.11n or 802.11ac signal field read', n(/signal field/), n(/signal field/)),
+    item('nrf', 'An nRF24-style packet', n(/^nrf24/i), n(/^nrf24/i)),
+    item('survey', 'A survey', parts.survey?.captures, parts.survey ? `${parts.survey.lo} to ${parts.survey.hi} MHz, ${parts.survey.captures} captures` : ''),
+    item('tone', 'A measurement with the tone board', m.length, m.join(', ')),
+    item('source', 'Signal source packets caught', parts.sourcePackets, parts.sourcePackets || ''),
+    item('devreport', 'A device report made', parts.deviceReports, parts.deviceReports || ''),
+  ];
+}
+
 /**
  * @param parts { build, url, browser, boards: [...], decoder, coverage, comparison, survey, measurement, transmitters, census, log: [lines], windows }
  *   Each part is plain data gathered by the page; anything absent is left out. The log is scrubbed here.
@@ -69,7 +118,8 @@ export function buildSessionReport(parts) {
     made: new Date().toISOString(), build: parts.build ?? null, url: parts.url ?? null, browser: parts.browser ?? null, windows: parts.windows ?? null,
     boards: parts.boards || [], transmitters: parts.transmitters || [],
     decoder: parts.decoder ?? null, coverage: parts.coverage ?? null, comparison: parts.comparison ?? null,
-    survey: parts.survey ?? null, measurement: parts.measurement ?? null, census: parts.census ?? null,
+    survey: parts.survey ?? null, measurement: parts.measurement ?? null, census: parts.census ?? null, timing: parts.timing ?? null,
+    testing: parts.note ? hideNames(scrub(String(parts.note).slice(0, 500)), labels) : null, decoded: parts.decoded ?? null, exercised: exercised(parts), collection: parts.collection ?? null,
     log, logAddressesReplaced: scrub.count(),
   };
 }
@@ -84,7 +134,13 @@ export function summaryText(r) {
     L.push(`  ${b.id}${b.selected ? '*' : ' '} ${b.device ?? '?'}${b.label ? ` "${b.label}"` : ''} · ${b.kind}${b.firmware ? ` · ${b.firmware}` : ''}${b.paused ? ' · PAUSED' : ''}${b.surveying ? ' · surveying' : ''}`);
     L.push(`      ${s.frequency ?? '?'} MHz · ${s.rate ? s.rate / 1e6 : '?'} MS/s · ${s.bits ?? '?'} bit · gain ${s.gainMode === 'MANUAL' ? 'index ' + s.gain : 'automatic'} · ${n1(b.capturesPerSecond)} captures/s (last 15 min: ${n1(h.min)} to ${n1(h.max)}${h.dips ? `, ${h.dips} dips` : ''})`);
     L.push(`      link: wait ${n1(k.waitMs)} ms, read ${n1(k.readMs)} ms, worst wait ${n1(k.worstWaitMs)} ms · ${k.kilobytesPerSecond ?? '—'} kB/s · ${k.retriedCaptures ?? 0} captures retried · ${k.errors ?? 0} errors${k.lastError ? ` (last: ${k.lastError})` : ''}`);
-    L.push(`      timing: ${b.timing === 'board' ? `board clock, ±${n1(b.clock?.bestRoundTripMs / 2)} ms${b.clock?.ratePpm != null ? `, crystal ${sg(-b.clock.ratePpm)} ppm against this computer` : ''}` : b.timing === 'arrival' ? 'arrival time (firmware gives no board time)' : 'no captures yet'}${b.health ? ` · ${b.health.temp_c ?? '?'} °C, heap ${b.health.heap_free ?? '?'}, up ${Math.round((b.health.uptime_ms ?? 0) / 1000)} s, last reset: ${b.health.reset ?? '?'}` : ''}`);
+    L.push(`      timing: ${b.timing === 'board' ? `board clock, ±${n1(b.clock?.bestRoundTripMs / 2)} ms${b.clock?.ratePpm != null ? `, crystal ${sg(-b.clock.ratePpm)} ppm against this computer` : ''}` : b.timing === 'wire' ? 'the pulsing board\'s clock, over a wire' : b.timing === 'arrival' ? 'arrival time (firmware gives no board time)' : 'no captures yet'}${b.health ? ` · ${b.health.temp_c ?? '?'} °C, heap ${b.health.heap_free ?? '?'}, up ${Math.round((b.health.uptime_ms ?? 0) / 1000)} s, last reset: ${b.health.reset ?? '?'}` : ''}`);
+  }
+  if (r.timing && (r.timing.together || r.timing.wire || r.timing.aim)) {
+    L.push('', 'TIMED CAPTURES');
+    if (r.timing.together) L.push(`  together every ${r.timing.together.everyMs} ms: ${r.boards.map(b => `${b.id} ${b.timedCaptures ? `${b.timedCaptures.n} (${b.timedCaptures.late} late), starts ${r.timing.together.startLagUs?.[b.id] ?? '?'} µs after` : 'none'}`).join(' · ')}`);
+    if (r.timing.wire) L.push(`  wire from ${r.timing.wire.ref}: ${r.boards.filter(b => b.wire).map(b => `${b.id} ${(b.wire.offsetUs / 1000).toFixed(3)} ms, fits to ${b.wire.residualUs ?? '?'} µs${b.wire.ppm != null ? `, ${b.wire.ppm} ppm` : ''}, ${b.wire.pulses} pulses`).join(' · ') || 'no pulse seen yet'}`);
+    if (r.timing.aim) L.push(`  aimed at the followed device every ${r.timing.aim.intervalMs} ms: ${r.timing.aim.caught} of ${r.timing.aim.tried} captures caught it`);
   }
   if (r.transmitters.length) { L.push('', 'TRANSMITTERS'); for (const t of r.transmitters) L.push(`  ${t.id} ${t.title}${t.sending ? ' · sending' : ''}`); }
   if (r.decoder) L.push('', `DECODER ${r.decoder.name}${r.decoder.auto ? ' · auto tune' : ''}${r.decoder.optimizeRate ? ' · optimize rate' : ''}`, `  ${r.decoder.counters || 'no counters'}`);
@@ -93,6 +149,10 @@ export function summaryText(r) {
   if (r.survey) { L.push('', `SURVEY ${r.survey.lo} to ${r.survey.hi} MHz · ${r.survey.captures} captures from ${(r.survey.boards || []).join(', ')} · ${pc(r.survey.covered)} covered · floor ${n1(r.survey.floorDb)} dBFS${r.survey.running ? ' · running' : ''}`); if (r.survey.quietest) L.push(`  ${r.survey.quietest}`); for (const e of (r.survey.standsOut || []).slice(0, 8)) L.push(`  ${e.lo.toFixed(1)}–${e.hi.toFixed(1)} MHz, ${e.peakDb} dBFS, ${e.steady ? 'steady' : 'comes and goes'}: looks like ${e.looksLike}`); }
   if (r.measurement) { L.push('', `MEASUREMENT ${r.measurement.kind} · tone ${r.measurement.toneMHz} MHz, ${r.measurement.attenDb} dB attenuation · ${r.measurement.made}`); for (const [id, b] of Object.entries(r.measurement.boards || {})) L.push(`  ${id}: ${b.note}`); }
   if (r.census) L.push('', `CENSUS ${r.census.devices} devices from ${r.census.addresses} addresses, ${r.census.here} here now`);
+  if (r.testing) L.splice(2, 0, `testing: ${r.testing}`);
+  if (r.collection) { L.push('', `COLLECTION over ${r.collection.seconds} s`); for (const [id, c] of Object.entries(r.collection.boards || {})) L.push(`  ${id}: ${c.captures} captures (${c.perSecond}/s) · ${c.kilobytesPerSecond} kB/s · worst wait ${c.worstWaitMs} ms · ${c.retriedCaptures} retried · ${c.errors} errors`); const dk = Object.entries(r.collection.decoded || {}); if (dk.length) L.push('  decoded: ' + dk.map(([k, v]) => `${k} ×${v}`).join(' · ')); }
+  if (r.decoded && Object.keys(r.decoded).length) L.push('', 'DECODED THIS SESSION', '  ' + Object.entries(r.decoded).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ×${v}`).join(' · '));
+  if (r.exercised) { const done = r.exercised.filter(e => e.done), open = r.exercised.filter(e => !e.done); L.push('', `PUT TO USE (${done.length} of ${r.exercised.length})`, '  done: ' + (done.map(e => e.label + (e.detail ? ` [${e.detail}]` : '')).join(' · ') || 'nothing yet'), '  not yet: ' + (open.map(e => e.label).join(' · ') || 'nothing')); }
   const warn = r.log.filter(l => /⚠|✖/.test(l)).slice(-8); if (warn.length) { L.push('', 'LAST WARNINGS IN THE LOG'); for (const w of warn) L.push('  ' + w.slice(0, 200)); }
   return L.filter(l => l != null).join('\n') + '\n';
 }

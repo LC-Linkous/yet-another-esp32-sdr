@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// PC test of firmware/sdr-xw/patches: ESP-SDR's shared capture and command
-// code (burst_capture.h, burst_commands.h), with the patch applied, compiled
-// here with a made-up receiver around it. It includes ESP-SDR headers, so it
-// carries ESP-SDR's licence, and it can only be built where upstream is
-// checked out and patched: the sdrxw job of .github/workflows/firmware.yml, or
+// PC test of this project's additions to ESP-SDR: the shared capture and
+// command code in firmware/sdr-xw/main/common (burst_capture.h,
+// burst_commands.h, xw_health.c, xw_when.h), compiled here with a made-up
+// receiver around it. It includes ESP-SDR headers, so it carries ESP-SDR's
+// licence. Run by firmware/test/run.sh and by the firmware workflow:
 //
-//   git -C <esp-sdr at the pin> apply <this repo>/firmware/sdr-xw/patches/*.patch
-//   cc -std=gnu17 -Wall -Wextra -Werror -I firmware/test/fake_sdr -I <esp-sdr>/main/common firmware/test/sdrxw_host.c <esp-sdr>/main/common/xw_health.c -o /tmp/sdrxw_host && /tmp/sdrxw_host
+//   cc -std=gnu17 -Wall -Wextra -Werror -I firmware/test/fake_sdr -I firmware/sdr-xw/main/common firmware/test/sdrxw_host.c firmware/sdr-xw/main/common/xw_health.c -o /tmp/sdrxw_host && /tmp/sdrxw_host
 //
 // Add -DXW_TEST_NO_TSENS to both files for a chip without a temperature sensor.
+#ifndef ESP_PLATFORM
+#define ESP_PLATFORM 1 // the additions are compiled only for an ESP-IDF build; this stands in for one
+#endif
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -28,12 +30,15 @@ static bool send_fails_now(void);
 static bool send_bytes(const void *d, size_t n) { if (send_fails_now()) return false; memcpy(out + out_len, d, n); out_len += n; out[out_len] = 0; return true; }
 static void reply(const char *s) { memcpy(out + out_len, s, strlen(s)); out_len += strlen(s); out[out_len] = 0; }
 static int64_t now_us = 123456789012LL;
-int64_t esp_timer_get_time(void) { return now_us; }
+// XW_WHEN waits on the clock, so here the clock can be made to run: each reading moves it on by tick_us, and the
+// made-up pin (further down) gets its turn, as the hardware would between two instructions.
+static int64_t tick_us; static void pin_world(void);
+int64_t esp_timer_get_time(void) { now_us += tick_us; pin_world(); return now_us; }
 uint32_t esp_rom_crc32_le(uint32_t crc, const uint8_t *p, uint32_t n) { crc = ~crc; while (n--) { crc ^= *p++; for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xedb88320u & -(crc & 1)); } return ~crc; }
 typedef enum { BURST_SERIAL_USB, BURST_SERIAL_UART } burst_serial_port_t;
 static burst_serial_port_t burst_serial_port(void) { return BURST_SERIAL_USB; }
 static unsigned burst_serial_baud(void) { return 0; }
-static int rests; static void vTaskDelay(int t) { (void)t; rests++; }
+static int rests; static void vTaskDelay(int t) { rests++; if (tick_us) now_us += 10000 * t; }     // a tick is 10 ms, once the clock is running
 // XW_GATE: the host can stop a running gate with a byte; here, after a set number of looks
 static int stop_after = -1, stop_asked;
 static bool burst_serial_stop_requested(void) { stop_asked++; return stop_after >= 0 && stop_asked > stop_after; }
@@ -64,6 +69,28 @@ static unsigned frequency_mhz = 2442; static bool rx_ready;
 static bool frequency_valid(unsigned mhz) { return mhz >= 2400 && mhz <= 2500; }
 static void prepare_rx(void) { rx_ready = true; }
 #include "burst_capture.h"
+// ---- the pins around XW_WHEN: one made-up pin world. A wire can be made to rise or fall at a set time, and what
+// the firmware does to its own pins (direction, pulls, level, interrupt) is written down. ----
+#include "driver/gpio.h"
+static struct { gpio_mode_t mode; gpio_pullup_t up; gpio_pulldown_t down; gpio_int_type_t intr; int level; } pins[32];
+static gpio_isr_t pin_isr[32]; static int isr_installs, isr_service_fails, in_isr;
+static int64_t wire_edge_at = -1; static unsigned wire_pin; static bool wire_rises = true;       // the outside world: an edge on wire_pin at this time
+static int64_t drove_high_at = -1, drove_low_at = -1; static int configs;
+static bool free_pins[32] = { [4] = true, [5] = true, [6] = true };
+bool burst_gpio_free(unsigned pin) { return pin < 32 && free_pins[pin]; }
+esp_err_t gpio_config(const gpio_config_t *c) { configs++; for (unsigned p = 0; p < 32; p++) if (c->pin_bit_mask >> p & 1) { pins[p].mode = c->mode; pins[p].up = c->pull_up_en; pins[p].down = c->pull_down_en; pins[p].intr = c->intr_type; } return ESP_OK; }
+esp_err_t gpio_set_level(gpio_num_t pin, uint32_t level) { if (pins[pin].mode == GPIO_MODE_OUTPUT) { if (level && !pins[pin].level) drove_high_at = now_us; if (!level && pins[pin].level) drove_low_at = now_us; } pins[pin].level = (int)level; return ESP_OK; }
+esp_err_t gpio_install_isr_service(int flags) { (void)flags; if (isr_service_fails) return ESP_FAIL; return isr_installs++ ? ESP_ERR_INVALID_STATE : ESP_OK; }
+esp_err_t gpio_isr_handler_add(gpio_num_t pin, gpio_isr_t fn, void *arg) { (void)arg; pin_isr[pin] = fn; return ESP_OK; }
+esp_err_t gpio_isr_handler_remove(gpio_num_t pin) { pin_isr[pin] = NULL; return ESP_OK; }
+static void pin_world(void) {
+    if (in_isr || wire_edge_at < 0 || now_us < wire_edge_at) return;
+    // the edge happens now; the interrupt runs only if the pin is listening for that kind of edge
+    int64_t late = now_us; now_us = wire_edge_at + 3 - tick_us;                                  // the interrupt's reading of the clock comes out 3 µs after the edge
+    wire_edge_at = -1;
+    if (pin_isr[wire_pin] && pins[wire_pin].mode == GPIO_MODE_INPUT && pins[wire_pin].intr == (wire_rises ? GPIO_INTR_POSEDGE : GPIO_INTR_NEGEDGE)) { in_isr = 1; pin_isr[wire_pin](NULL); in_isr = 0; }
+    now_us = late;
+}
 // A capture whose samples carry a known gain index in bits 20..26: 43, dipping to 41 for a while, then 44,
 // with bit 27 set on 50 samples of the dip, as real boards do while a signal arrives.
 // For XW_GATE the scene can be changed: quiet (small samples, no flag) for a number of captures, then a burst of large, flagged samples from `burst_from` on.
@@ -71,7 +98,8 @@ static int scene_quiet_for = -1, scene_seen; static unsigned burst_from = 4000, 
 static void fill_scene(unsigned n) { bool quiet = scene_seen++ < scene_quiet_for; for (unsigned j = 0; j < n; j++) { bool loud = !quiet && j >= burst_from; int i = loud ? (j & 1 ? (int)burst_amp : -(int)burst_amp) : (int)(j % 7) - 3, q = loud ? -40 : 2 - (int)(j % 5);
     words[j] = (43u << 20) | (loud ? 1u << 27 : 0) | (((unsigned)q & 1023u) << 10) | ((unsigned)i & 1023u) | 0x30000000u; } }
 static void fill(unsigned n) { if (scene_quiet_for >= 0) { fill_scene(n); return; } for (unsigned j = 0; j < n; j++) { unsigned g = j < 100 ? 43 : j < 300 ? 41 : 44; if (j >= 150 && j < 200) g |= 128; words[j] = (g << 20) | ((j & 1023) << 10) | ((1023 - j) & 1023) | 0x30000000u; } }
-static bool capture(unsigned n, unsigned rate, unsigned format) { (void)rate; if (capture_fails) { reply("ERR capture_timeout\n"); return false; } fill(n); now_us += scene_quiet_for >= 0 ? 2000 : 50000; return burst_send_capture(n, format, 205); }
+static int64_t capture_began = -1;
+static bool capture(unsigned n, unsigned rate, unsigned format) { (void)rate; capture_began = now_us; if (capture_fails) { reply("ERR capture_timeout\n"); return false; } fill(n); now_us += scene_quiet_for >= 0 ? 2000 : 50000; return burst_send_capture(n, format, 205); }
 #define BURST_ID "C5SDR"
 #define BURST_MAX_RATE 6
 #include "burst_commands.h"
@@ -241,6 +269,62 @@ int main(void)
         scene_quiet_for = -1;
         CHECK(!strcmp(cmd("INFO", NULL), "C5SDR 6 burst 16380")); h = cmd("CAP16 16380 0", &bytes); CHECK(!strstr(h, "XW") && bytes == 16380 * 2);
     }
+
+
+    // ---- XW_WHEN: a capture at a set time ----
+    { long long done; size_t pay; tick_us = 7; stop_after = -1; stop_asked = 0; scene_quiet_for = -1; capture_fails = false; send_fails = false; xw_gate.active = false;
+      CHECK(!strcmp(cmd("XW_META ON", NULL), "OK"));
+      int64_t t0 = now_us, when = t0 + 180000; char line[96]; rests = 0;
+      snprintf(line, sizeof line, "XW_AT %lld 16380 0 16", (long long)when); h = cmd(line, &pay);
+      CHECK(sscanf(h, "DATA %u %8s %u XW2 %lld", &n, crc, &us, &done) == 4 && n == 16380 && pay == 32760);
+      CHECK(capture_began >= when && capture_began - when <= 2 * tick_us);          // began at the time, within two readings of the clock
+      CHECK(rests >= 10 && rests <= 30);                                           // slept through most of the wait, and spun only at the end
+      // a time already past: at once
+      snprintf(line, sizeof line, "XW_AT %lld 4096 0 20", (long long)(now_us - 5000)); int64_t asked = now_us; h = cmd(line, &pay);
+      CHECK(!strncmp(h, "DATA 4096 ", 10) && pay == 10240 && capture_began - asked < 100);
+      // too far ahead, and malformed
+      snprintf(line, sizeof line, "XW_AT %lld 16380 0 16", (long long)(now_us + 10000001 + 100)); CHECK(!strcmp(cmd(line, NULL), "ERR xw_at_args"));
+      CHECK(!strcmp(cmd("XW_AT 5 16380 0 12", NULL), "ERR xw_at_args")); CHECK(!strcmp(cmd("XW_AT 5 100 0 16", NULL), "ERR xw_at_args")); CHECK(!strcmp(cmd("XW_AT 5 16380 9 16", NULL), "ERR xw_at_args")); CHECK(!strcmp(cmd("XW_AT soon 16380 0 16", NULL), "ERR xw_at_args")); CHECK(!strcmp(cmd("XW_AT 5 16380 0 16 x", NULL), "ERR xw_at_args"));
+      // a byte from the host ends the wait, and nothing is captured
+      stop_after = 2; stop_asked = 0; capture_began = -1; snprintf(line, sizeof line, "XW_AT %lld 16380 0 16", (long long)(now_us + 2000000)); CHECK(!strcmp(cmd(line, NULL), "XW_AT STOPPED")); CHECK(capture_began == -1); stop_after = -1; }
+
+    // ---- XW_WHEN: the clock at an edge, and a pulse ----
+    { long long at; char line[96]; tick_us = 7; stop_after = -1;
+      // a rising edge 40 ms from now on pin 5: the time is the interrupt's, 3 µs after the edge, however long the loop took to notice
+      wire_pin = 5; wire_rises = true; wire_edge_at = now_us + 40000; int64_t edge = wire_edge_at;
+      CHECK(sscanf(cmd("XW_EDGE 5 R 1000", NULL), "XW_EDGE %lld", &at) == 1 && at == edge + 3);
+      CHECK(pins[5].mode == GPIO_MODE_DISABLE && pin_isr[5] == NULL);                // given back
+      // while it waited the pin was an input pulled away from the edge: checked by looking mid-wait through a second edge that is the wrong way
+      wire_rises = false; wire_edge_at = now_us + 10000; CHECK(!strcmp(cmd("XW_EDGE 5 R 50", NULL), "XW_EDGE TIMEOUT"));        // a falling edge does not count as a rising one
+      wire_rises = false; wire_edge_at = now_us + 10000; edge = wire_edge_at; CHECK(sscanf(cmd("XW_EDGE 5 F 50", NULL), "XW_EDGE %lld", &at) == 1 && at == edge + 3);
+      // an edge on another pin is not this pin's
+      wire_pin = 6; wire_rises = true; wire_edge_at = now_us + 10000; CHECK(!strcmp(cmd("XW_EDGE 5 R 50", NULL), "XW_EDGE TIMEOUT")); wire_edge_at = -1;
+      // no edge: the time limit, to within the loop's own step; a byte from the host: stopped
+      int64_t began = now_us; CHECK(!strcmp(cmd("XW_EDGE 4 R 300", NULL), "XW_EDGE TIMEOUT")); CHECK(now_us - began >= 300000 && now_us - began < 311000);
+      stop_after = 0; stop_asked = 0; began = now_us; CHECK(!strcmp(cmd("XW_EDGE 4 R 60000", NULL), "XW_EDGE STOPPED")); CHECK(now_us - began < 600000); stop_after = -1;
+      // pins that are not free, and malformed lines
+      CHECK(!strcmp(cmd("XW_EDGE 7 R 100", NULL), "ERR xw_edge_args")); CHECK(!strcmp(cmd("XW_EDGE 40 R 100", NULL), "ERR xw_edge_args")); CHECK(!strcmp(cmd("XW_EDGE 5 X 100", NULL), "ERR xw_edge_args")); CHECK(!strcmp(cmd("XW_EDGE 5 R 0", NULL), "ERR xw_edge_args")); CHECK(!strcmp(cmd("XW_EDGE 5 R 60001", NULL), "ERR xw_edge_args")); CHECK(!strcmp(cmd("XW_EDGE 5 R 100 x", NULL), "ERR xw_edge_args"));
+      // a pulse: low first, high for the width, and the time reported is just before it went high
+      drove_high_at = drove_low_at = -1; CHECK(sscanf(cmd("XW_PULSE 4 500", NULL), "XW_PULSE %lld", &at) == 1);
+      CHECK(drove_high_at >= at && drove_high_at - at <= tick_us); CHECK(drove_low_at - drove_high_at >= 500 && drove_low_at - drove_high_at < 500 + 3 * tick_us); CHECK(pins[4].mode == GPIO_MODE_DISABLE && pins[4].level == 0);
+      CHECK(!strcmp(cmd("XW_PULSE 4 9", NULL), "ERR xw_pulse_args")); CHECK(!strcmp(cmd("XW_PULSE 4 100001", NULL), "ERR xw_pulse_args")); CHECK(!strcmp(cmd("XW_PULSE 9 500", NULL), "ERR xw_pulse_args")); CHECK(!strcmp(cmd("XW_PULSE 4", NULL), "ERR xw_pulse_args"));
+      (void)line; }
+
+    // ---- XW_WHEN: a capture started by an edge ----
+    { long long at, done; size_t pay; tick_us = 7; stop_after = -1; capture_began = -1;
+      wire_pin = 6; wire_rises = true; wire_edge_at = now_us + 25000; int64_t edge = wire_edge_at;
+      h = cmd("XW_TRIG 6 R 2000 16380 0 16", &pay);
+      CHECK(sscanf(h, "DATA %u %8s %u XW2 %lld", &n, crc, &us, &done) == 4 && n == 16380);
+      CHECK(capture_began >= edge && capture_began - edge <= 4 * tick_us + 3);       // the capture began right after the edge: nothing was sent in between
+      // after the capture's 32760 bytes comes the line with the edge's time
+      const char *after = memchr(out, '\n', out_len) + 1 + 32760; CHECK(sscanf(after, "XW_TRIG EDGE %lld", &at) == 1 && at == edge + 3 && pay == 32760 + strlen(after));
+      CHECK(pins[6].mode == GPIO_MODE_DISABLE);
+      // no edge: no capture
+      capture_began = -1; CHECK(!strcmp(cmd("XW_TRIG 6 F 100 16380 0 16", NULL), "XW_TRIG TIMEOUT")); CHECK(capture_began == -1);
+      // the capture fails: its error, and still the edge's time
+      wire_edge_at = now_us + 5000; capture_fails = true; h = cmd("XW_TRIG 6 R 100 16380 0 16", NULL); CHECK(!strcmp(h, "ERR capture_timeout")); CHECK(strstr(out, "\nXW_TRIG EDGE ")); capture_fails = false;
+      CHECK(!strcmp(cmd("XW_TRIG 7 R 100 16380 0 16", NULL), "ERR xw_trig_args")); CHECK(!strcmp(cmd("XW_TRIG 6 R 100 16380 0 12", NULL), "ERR xw_trig_args")); CHECK(!strcmp(cmd("XW_TRIG 6 R 100 16380 9 16", NULL), "ERR xw_trig_args")); CHECK(!strcmp(cmd("XW_TRIG 6 R 100 100 0 16", NULL), "ERR xw_trig_args")); CHECK(!strcmp(cmd("XW_TRIG 6 R 100", NULL), "ERR xw_trig_args"));
+      tick_us = 0; CHECK(!strcmp(cmd("XW_META OFF", NULL), "OK")); }
 
     printf("sdr-xw host test ok: %d checks\n", checks);
     return 0;

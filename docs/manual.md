@@ -121,6 +121,46 @@ That is the first of three steps: enough to tell that two boards heard the
 same packet. The second step uses those shared packets as the reference
 (below). The third, a wire between boards, is not built.
 
+#### Choosing when captures are taken
+
+These need the ya-esp32-sdr receiver build with `XW_WHEN` (change 4 in
+`firmware/sdr-xw/CHANGES.md`). A board without it is left to capture as before.
+
+- **Capture together** (in the board list). Every board that can takes
+  its captures at the same moments, 80 ms apart. A packet in one board's
+  capture is then in the others' too, so nearly every packet is shared and
+  the Compare boards tables fill quickly; with *One spectrum* the boards'
+  traces are of the same instant. How well the moments line up is how well
+  the clocks are tied: about a millisecond from the boards' own clocks,
+  better once shared packets have lined them up, a few microseconds with
+  the wire below. At 4 or 8 MS/s a capture is 2 to 4 ms long, so a
+  millisecond is enough; at 16 MS/s and above use the wire.
+- **Tie clocks with a wire** (Compare boards tab). Connect one free pin of
+  one board to one free pin of each other board, and all grounds. Choose
+  the board that sends the pulses and the pin numbers, and tick the box.
+  That board sends a pulse every 2 s and each other board notes its own
+  clock at the edge. The table shows each board's offset, how well the
+  pulses fit (µs) and the two crystals' difference (ppm). Captures of wired
+  boards are then timed on the pulsing board's clock. These are 3.3 V
+  pins: use boards' free pins only (Advanced, GPIO, state Z), and put
+  about 1 kΩ in the wire.
+- **Start a capture on a pin** (*Send* control: *when a pin rises* / *falls*,
+  and a pin number). Each capture of the selected board starts on that
+  edge: for an external trigger. The status line says how long after the
+  edge the capture began.
+- **Aim captures at this device** (Track view, with a device followed).
+  The page works out when the device sends next from its sending interval
+  and has the board capture at that moment. A device heard once in twenty
+  intervals by chance is then heard most times. It needs a steady interval
+  (the device report's *Sending interval*) and the board on one channel.
+  For Bluetooth the random 0 to 10 ms delay limits it: expect roughly a
+  third of aimed captures to catch the device at 4 MS/s.
+- The Compare boards table has a *timed captures* column: how many each
+  board took at a set moment, and how long after the moment its receiver
+  starts (learned per board and taken off the next request).
+- Not built: starting a capture on one board from a packet seen on
+  another, and wire timing for boards on stock firmware.
+
 #### Comparing boards on the packets they share
 
 With several boards, the dock gains a **Compare boards** tab. Put the boards
@@ -380,11 +420,12 @@ dock under the views lists what was decoded: *Packets* one row each,
 
 **What the Wi-Fi OFDM decoder reads past the first header.** Every OFDM
 frame starts with a header saying its rate and length. Where that header
-says 6 Mbit/s, the decoder now reads on:
+is a plain frame's (any of the eight rates from 6 to 54 Mbit/s) or the
+6 Mbit/s wrapper of a newer format, the decoder reads on:
 
 | What follows | What the page shows | Shown only when |
 |---|---|---|
-| A plain 6 Mbit/s frame (beacons, probe responses, management and some data frames) | The frame itself: its type, sender and receiver, the network name of a beacon, and its bytes. Type reads `OFDM 6M Beacon`. | the frame's own check sum is right |
+| A plain frame at 6, 9, 12, 18, 24, 36, 48 or 54 Mbit/s | The frame itself: its type, sender and receiver, the network name of a beacon, and its bytes. Type reads `OFDM 6M Beacon`, `OFDM 54M Data`. | the frame's own check sum is right |
 | An 802.11n frame | Its signal field: MCS, modulation, streams, 20 or 40 MHz, length, short guard interval, aggregation. Type reads `OFDM HT MCS 7`. | the field's CRC is right |
 | An 802.11ac frame | Its signal field: MCS, modulation, streams, 20/40/80/160 MHz, short guard interval, beamformed. Type reads `OFDM VHT MCS 9`. | the field's CRC is right |
 | An 802.11ax or 802.11be frame | Which of the two it is. Its fields are not read. | |
@@ -396,7 +437,8 @@ says 6 Mbit/s, the decoder now reads on:
   its header only, as before.
 - This works on 2.4 GHz and, with an ESP32-C5, on 5 GHz.
 - Senders of frames read this way appear in *Devices* and the census.
-- Nothing is read from payloads at other rates.
+- The faster the rate, the stronger the signal has to be: 54 Mbit/s wants
+  about 25 dB. Payloads of 802.11n and newer frames are not read.
 
 **Bluetooth extended advertising.** Bluetooth 5 devices can send a short
 pointer on channel 37, 38 or 39 and the advertisement itself on one of the
@@ -411,8 +453,30 @@ other 37 channels.
   holds more channels (seven at 16 MS/s).
 - It is off by default because each channel looked at costs decoding
   time, and a decoder slower than the captures arrive drops captures.
-- Only the 1M PHY is decoded. An advertisement continuing on 2M or coded is
-  named by its pointer and not read.
+- With the box ticked, the other channels are searched at both 1 Msym/s
+  and 2 Msym/s (the 2M PHY), which needs a sample rate of 8 MS/s or a
+  multiple of it. A packet read at 2 Msym/s says so (`phy: 2M`). The I/Q
+  views and the device report's sample measurements are for 1 Msym/s only.
+- The coded (long range) PHY is named by its pointer and not read.
+
+**nRF24 (Enhanced ShockBurst).** Older wireless mice and keyboards, radio
+control and many hobby links use Nordic's format at 1 or 2 Mbit/s on any
+whole megahertz from 2400 to 2525.
+
+- These packets have no fixed marker: the address is the marker, and it is
+  not known beforehand. The decoder goes by energy. A burst is shown only
+  when its preamble alternates, its length field makes the packet exactly
+  as long as the burst lasted, and its two-byte CRC is right.
+- Each row gives the address (written `nrf-E73C5A1142`), the channel, the
+  payload length and bytes, the packet number and whether an
+  acknowledgement was asked for. An empty packet is an acknowledgement.
+- Up to 8 MS/s every whole megahertz in the span is searched; above that,
+  only the three busiest, so tune near the link.
+- Not read: the older fixed-length ShockBurst format, 250 kbit/s, and
+  links set to the one-byte CRC (eight bits are too few to tell a packet
+  from noise when the address is unknown).
+- Addresses are treated like any other: stand-ins in the event log and
+  session report.
 
 **What a BLE advertisement says.** For five open formats the Info column
 shows the contents instead of just the maker's name, and the opened row lists
@@ -809,10 +873,31 @@ band table from Check hardware, and the census and follow switches.
 
 ### The session report
 
-**Settings → Diagnostics → Session report (.json)** writes down everything
-the page is doing at that moment. It is the file to save after each test
-and to send with a question. **Copy summary** gives the same as a
-screenful of text.
+The **Diagnostics** tab of the dock (beside Packets, Devices and Census)
+is where to look while a test runs and where to get its data from.
+
+- **The table** has a row per board, refreshed every second: chip and
+  firmware; captures a second now and its range over the last quarter
+  hour; wait, read and worst wait per capture; retried captures and
+  errors (hover for the last error); how its captures are timed and its
+  crystal's rate; temperature, free memory and uptime from the board
+  itself (asked every 15 s while the tab is open); and what its firmware
+  can do beyond stock.
+- **Put to use in this session** ticks each thing off once the page has
+  seen it happen: a real board, two at once, shared packets, a crystal
+  rate, timed captures, the wire, each kind of packet, a survey, a
+  measurement, a device report. What is not ticked has not been tried in
+  this session. Hover a ticked one for the figure behind it.
+- **Decoded in this session** counts packets by kind.
+- **What is being tested**: a line of your own that goes into the report.
+- **Session report (.json)** writes down everything the page is doing at
+  that moment. It is the file to save after each test and to send with a
+  question. **Copy summary** gives the same as about a screenful of text.
+- **Collect** counts what happens over 30 s to 15 minutes from the moment
+  it is pressed, then saves a session report with those figures in it:
+  per board, captures, captures a second, kB/s, worst wait, retries and
+  errors over exactly that time, and what was decoded in it. Set the test
+  up, write what it is, press Collect, and leave it alone.
 
 | Part | What is in it |
 |---|---|
@@ -824,6 +909,9 @@ screenful of text.
 | Comparison | The Compare boards tables |
 | Survey | Range, coverage, floor, quietest channels, what stands out, the channel table |
 | Measurement | The last one from the Measure view |
+| Timed captures | Capture together, the wire and aiming: how many, how well they fit |
+| Put to use, decoded | The ticked list and the counts by kind |
+| Collection | The figures of a timed collection, when the report came from Collect |
 | Log | The last 200 lines, including ones the log is set not to show |
 
 - **No device address is in it.** The tables hold none. In the log, every
@@ -1013,6 +1101,25 @@ Serial/JTAG). Later runs are listed in `hardware-log/README.md`.
 Background for the parts of this project's own firmware that change what
 the page can do. The commands themselves are in `PROTOCOL.md`.
 
+### Where the receiver's source is
+
+The ya-esp32-sdr build of the receiver is ESPARGOS's ESP-SDR with this
+project's additions. Its source is in `firmware/sdr-xw/`: a copy of ESP-SDR
+at the pinned commit, changed in ten files, with three files added. It is
+their work and carries their licence.
+
+- **`UPSTREAM.md`** in that directory says what was copied, from which
+  commit, and how the copy is checked.
+- **`CHANGES.md`** is the change log: one entry per change, with the files
+  it touched and where it has run.
+- **Build it** with `python firmware/fetch_esp_dsp.py` once, then ESP-SDR's
+  own `idf.py` command inside the directory (`UPSTREAM.md` has it).
+- **The board's revision** (`VERSION?`, shown on the *Board* tab) is the
+  commit of this repository the image was built from. Builds made before 29
+  December 2026 report ESP-SDR's commit followed by `-dirty`.
+- **The stock image** is still built from ESPARGOS's repository, unchanged,
+  for comparison.
+
 ### Why the board waits for a signal itself (`XW_GATE`)
 
 A capture is one snapshot: the chip writes 16,380 samples into a memory
@@ -1084,7 +1191,7 @@ So that you know what a green run of the repository's checks means.
 | Serial client | the stock conversation, interrupts, and every `XW_` addition, against a stand-in board |
 | Page logic | the filter language, follow and its carry-over rule, the track's measurements, the flags, the causes, the census, the log, each with made-up data |
 | Recording | SigMF written and read back, bit for bit |
-| Firmware images | the real source of the signal source, sniffer and test tone, and the patched receiver code, run on a PC against stand-in headers |
+| Firmware images | the real source of the signal source, sniffer and test tone, and this project's additions to the receiver, run on a PC against stand-in headers; ESP-SDR's own tests, run on the copy in `firmware/sdr-xw/` |
 | Firmware pipeline | the index, manifests and the flasher against a stand-in ROM |
 
 What only a board can show: that the images compile and link with the real
@@ -1123,6 +1230,6 @@ ten minutes after a green deploy wants a hard reload (Ctrl+F5).
 - Colouring rules for the packet table; dragging a time span on the
   waterfall; aligning several captures of one packet type; measurement
   cursors on a time axis.
-- Payload decoding above 6 Mbit/s; BLE on the 2M and coded PHYs; following an extended advertisement's pointer to its channel by itself; ANT+, Bluetooth Classic, nRF24-style links and LTE cell search; a timed start and BLE transmit power for
+- Payloads of 802.11n and newer; BLE on the coded PHY; following an extended advertisement's pointer to its channel by itself; ANT+, Bluetooth Classic and LTE cell search; a timed start and BLE transmit power for
   the signal source.
 - A browser test in the automatic checks; a key for the cell menu.

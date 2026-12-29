@@ -25,8 +25,12 @@ export function chipNames(ids) {
  * Problems with a manifest, as text; empty when it is usable. Checked before
  * the page offers to flash from it.
  */
-/** The revision upstream's build stamps into an image: the pinned commit, marked "-dirty" when this project's patches are applied on top. */
-export const stampFor = image => image?.source?.commit ? image.source.commit + (image.source.modified ? '-dirty' : '') : null;
+/** The revision a build of an image fetched from upstream must carry: the pinned commit (upstream's build marks a changed tree "-dirty"). Null for an image built from this repository, whose revision is this repository's own commit. */
+export const stampFor = image => image?.source?.commit && !image.source.path ? image.source.commit + (image.source.modified ? '-dirty' : '') : null;
+/** True for an image built from a copy of upstream's source kept in this repository (source.commit says which
+ *  upstream commit the copy started from, source.path where the copy is). Its builds carry the commit of this
+ *  repository that built them, which only the build itself knows. */
+export const bundled = image => !!(image?.source?.commit && image.source.path);
 
 export function manifestProblems(manifest, image) {
   const out = [];
@@ -47,6 +51,10 @@ export function manifestProblems(manifest, image) {
     if (!(v.parts || []).length) out.push(`${id}: no parts`);
     const want = stampFor(image);
     if (want && v.git_revision && v.git_revision !== want) out.push(`${id}: built from ${String(v.git_revision).slice(0, 12)}, not the pinned ${want.slice(0, 7)}`);
+    // From the copy in this repository: a clean commit of this repository, which cannot be the upstream pin itself.
+    // "<pin>-dirty" is what builds made before the source was kept here carry; they stay accepted until replaced.
+    if (bundled(image) && v.git_revision && v.git_revision !== image.source.commit + '-dirty' && (!/^[0-9a-f]{40}$/.test(v.git_revision) || v.git_revision === image.source.commit))
+      out.push(`${id}: built from ${String(v.git_revision).slice(0, 12)}, not from a commit of this repository`);
   }
   return out;
 }
@@ -81,7 +89,11 @@ export function sourceLinks(image, build) {
     const at = /@([0-9a-f]{40})$/.exec(build?.built_by || '')?.[1];                 // the commit that built it, when known
     links.push({ text: `${image.source.repo}/${image.source.path}` + (at ? ` at ${at.slice(0, 7)}` : ''), href: `https://github.com/${image.source.repo}/tree/${at || 'main'}/${image.source.path}` });
   }
-  if (image.source?.patches) links.push({ text: 'with the patches in ' + image.source.patches, href: `https://github.com/LC-Linkous/yet-another-esp32-sdr/tree/${/@([0-9a-f]{40})$/.exec(build?.built_by || '')?.[1] || 'main'}/${image.source.patches}` });
+  if (bundled(image)) {
+    const at = /@([0-9a-f]{40})$/.exec(build?.built_by || '')?.[1], tree = `https://github.com/LC-Linkous/yet-another-esp32-sdr/tree/${at || 'main'}/`;
+    links.push({ text: `the copy built here, ${image.source.path}` + (at ? ` at ${at.slice(0, 7)}` : ''), href: tree + image.source.path });
+    if (image.source.changes) links.push({ text: 'what was changed', href: tree.replace('/tree/', '/blob/') + image.source.changes });
+  }
   for (const ref of new Set(Object.values(build?.idf || {}))) links.push({ text: `ESP-IDF at ${String(ref).slice(0, 7)}`, href: `https://github.com/espressif/esp-idf/tree/${ref}` });
   if (build?.run_url) links.push({ text: 'the build that made it', href: build.run_url });
   return links;

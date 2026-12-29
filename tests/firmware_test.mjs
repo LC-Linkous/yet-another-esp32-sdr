@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks, sha256, stampFor } from '../web/js/ui/firmware.js';
+import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks, sha256, stampFor, bundled } from '../web/js/ui/firmware.js';
 import { checkSet } from '../tools/firmware_check.mjs';
 import { flash, chipId, ESPTOOL_VERSION } from '../web/flasher/flasher.js';
 
@@ -34,24 +34,51 @@ assert.ok(readFileSync(new URL('../.github/workflows/upstream-watch.yml', import
   assert.ok(!index.planned.some(p => p.name === 'Signal source'));
 }
 
-// ---- the patched receiver: its patch exists, and its builds must carry the "-dirty" stamp of a patched tree ----
+// ---- this project's build of the receiver: built from the copy of ESP-SDR in firmware/sdr-xw ----
 {
   const xw = index.images.find(i => i.id === 'sdr-xw'), stock = index.images.find(i => i.id === 'sdr-stock');
-  assert.equal(xw.source.commit, stock.source.commit, 'both receiver images are built from the same pin');
+  assert.equal(xw.source.commit, stock.source.commit, 'the copy started from the commit the stock image is built from');
   assert.equal(xw.licence, 'GPL-3.0-or-later'); assert.equal(xw.source.modified, true); assert.equal(xw.derived, true);
-  const patch = readFileSync(new URL(`../${xw.source.patches}/0001-xw-meta.patch`, import.meta.url), 'utf8');
-  for (const word of ['XW_META ON', 'XW_TIME?', 'CAPS XW_META VERSION', ' XW%u %']) assert.ok(patch.includes(word), `the patch has ${word}`);
-  const patch2 = readFileSync(new URL(`../${xw.source.patches}/0002-xw-health-label.patch`, import.meta.url), 'utf8');
-  for (const word of ['XW_HEALTH?', 'XW_LABEL?', 'CAPS XW_META XW_HEALTH XW_LABEL VERSION', 'common/xw_health.c', 'esp_driver_tsens']) assert.ok(patch2.includes(word), `the second patch has ${word}`);
-  assert.equal((patch2.match(/^\+.*"CAPS XW_META XW_HEALTH XW_LABEL VERSION/gm) || []).length, 3, 'all three receivers this project builds list the new words');
-  const patch3 = readFileSync(new URL(`../${xw.source.patches}/0003-xw-gate.patch`, import.meta.url), 'utf8');
-  for (const word of ['XW_GATE HIT', 'XW_GATE %s', 'ERR xw_gate_args', 'burst_serial_stop_requested', 'XW_GATE_STRIDE 4u']) assert.ok(patch3.includes(word), `the third patch has ${word}`);
-  assert.equal((patch3.match(/^\+.*"CAPS XW_META XW_HEALTH XW_LABEL XW_GATE VERSION/gm) || []).length, 3, 'all three receivers list XW_GATE');
-  assert.equal(stampFor(xw), xw.source.commit + '-dirty'); assert.equal(stampFor(stock), stock.source.commit);
+  assert.equal(xw.source.path, 'firmware/sdr-xw'); assert.equal(xw.source.changes, 'firmware/sdr-xw/CHANGES.md'); assert.ok(bundled(xw) && !bundled(stock) && !bundled(index.images.find(i => i.id === 'sigsrc')));
+  const src = name => readFileSync(new URL(`../${xw.source.path}/${name}`, import.meta.url), 'utf8');
+  // the additions are in the source that is built
+  const commands = src('main/common/burst_commands.h'), capture = src('main/common/burst_capture.h');
+  for (const word of ['XW_META ON', 'XW_TIME?', 'XW_HEALTH?', 'XW_LABEL?', 'XW_GATE %s', 'ERR xw_gate_args', 'burst_serial_stop_requested', 'XW_AT %', 'XW_TRIG EDGE %', 'XW_EDGE %', 'XW_PULSE %', 'ERR xw_at_args', 'burst_gpio_free']) assert.ok(commands.includes(word), `the command code has ${word}`);
+  for (const word of [' XW%u %', 'XW_GATE HIT', 'XW_GATE_STRIDE 4u']) assert.ok(capture.includes(word), `the capture code has ${word}`);
+  for (const word of ['gpio_isr_handler_add', 'XW_AT_MAX_AHEAD_US']) assert.ok(src('main/common/xw_when.h').includes(word), `xw_when.h has ${word}`);
+  assert.ok(src('main/CMakeLists.txt').includes('common/xw_health.c') && src('main/CMakeLists.txt').includes('esp_driver_tsens'));
+  // all three receivers this project builds list the new words, after upstream's own (upstream's tests read the start of the list into a short buffer)
+  for (const receiver of ['main/targets/esp32c3/receiver.c', 'main/targets/esp32s3/receiver.c', 'main/families/c5_c6_c61/receiver.c']) {
+    const text = src(receiver);
+    assert.equal((text.match(/XW_META XW_HEALTH XW_LABEL XW_GATE XW_WHEN\\n"\);/g) || []).length, 1, `${receiver} lists the capability words once, at the end`);
+    assert.ok(!/"CAPS XW_/.test(text));
+  }
+  // upstream's own tests compile the shared code on a PC without ESP-IDF: the additions must stay out of their way
+  assert.ok(commands.includes('#ifdef ESP_PLATFORM') && commands.includes('#ifdef XW_COMMANDS') && capture.includes('#define xw_now_us() ((int64_t)0)'));
+  assert.ok(!xw.source.patches, 'nothing is applied at build time: the directory is the source');
+  // revision stamps: the stock image carries the pin; a build from the copy carries a clean commit of this repository
+  assert.equal(stampFor(stock), stock.source.commit); assert.equal(stampFor(xw), null);
+  const ours = 'c'.repeat(40);
   const variant = rev => ({ schema_version: 1, variants: Object.fromEntries(xw.profiles.map(p => [p, { target: p, flash_size: '2MB', git_revision: rev, parts: [{ name: '0-a.bin', offset: 0, size: 16, sha256: 'a'.repeat(64) }] }])) });
-  assert.deepEqual(manifestProblems(variant(xw.source.commit + '-dirty'), xw), []);
-  assert.ok(manifestProblems(variant(xw.source.commit), xw).length, 'an unpatched build is not accepted as the patched image');
-  assert.ok(manifestProblems(variant(xw.source.commit + '-dirty'), stock).length, 'and a patched build is not accepted as the stock one');
+  assert.deepEqual(manifestProblems(variant(ours), xw), []);
+  assert.deepEqual(manifestProblems(variant(xw.source.commit + '-dirty'), xw), [], 'a build made before the source was kept here is still accepted by the page');
+  assert.ok(manifestProblems(variant(xw.source.commit), xw).length, 'an unchanged upstream build is not accepted as this image');
+  assert.ok(manifestProblems(variant(ours + '-dirty'), xw).length, 'nor is a build of a tree with uncommitted changes');
+  assert.ok(manifestProblems(variant(ours), stock).length && manifestProblems(variant(xw.source.commit + '-dirty'), stock).length, 'and neither is accepted as the stock one');
+  // the publish check is stricter than the page: the stamp must be the commit being built
+  {
+    const dir = mkdtempSync(join(tmpdir(), 'xwset-')), data = Buffer.from('0123456789abcdef'), sum = createHash('sha256').update(data).digest('hex');
+    const set = rev => { const m = variant(rev); for (const [id, v] of Object.entries(m.variants)) { v.parts[0].sha256 = sum; mkdirSync(join(dir, id), { recursive: true }); writeFileSync(join(dir, id, '0-a.bin'), data); } writeFileSync(join(dir, 'manifest.json'), JSON.stringify(m)); };
+    set(ours); assert.deepEqual(checkSet(xw, dir, ours).problems, []);
+    assert.match(checkSet(xw, dir, 'd'.repeat(40)).problems.join(), /not the commit being built/);
+    set(ours + '-dirty'); assert.match(checkSet(xw, dir, ours).problems.join(), /not a clean commit/);
+    set(xw.source.commit + '-dirty'); assert.ok(checkSet(xw, dir, ours).problems.length, 'an old-style build cannot be published as a new one');
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const links = sourceLinks(xw, { built_by: 'LC-Linkous/yet-another-esp32-sdr@' + ours, idf: {} });
+  assert.equal(links[0].href, 'https://github.com/ESPARGOS/esp-sdr/tree/' + xw.source.commit, 'the original is linked first');
+  assert.equal(links[1].href, `https://github.com/LC-Linkous/yet-another-esp32-sdr/tree/${ours}/firmware/sdr-xw`);
+  assert.equal(links[2].href, `https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/${ours}/firmware/sdr-xw/CHANGES.md`);
   const snf = index.images.find(i => i.id === 'sniffer');
   assert.equal(snf.licence, 'GPL-3.0-only'); assert.equal(snf.source.path, 'firmware/sniffer'); assert.equal(index.planned.length, 0);
   const tone = index.images.find(i => i.id === 'tone');

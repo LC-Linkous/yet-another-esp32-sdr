@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.49.0">
+<link rel="stylesheet" href="css/style.css?v=1.53.0">
 </head>
 <body>
 <div class="wrap">
@@ -53,6 +53,7 @@
   <span class="barlabel" id="rackLabel">Boards</span>
   <div id="rackList" class="racklist" role="group" aria-labelledby="rackLabel"></div>
   <label class="inline" title="Tune every board in one step for a common job. Nothing changes until you choose one."><select id="rackPreset" aria-label="Set up the boards"><option value="">Set up boards…</option></select></label>
+  <label class="inline" title="Boards with the ya-esp32-sdr receiver build (XW_WHEN) take their captures at the same moments, so a packet one board hears is in the others' captures too. Works best at low sample rates, where a capture is several milliseconds long; tie the clocks with a wire (Compare boards) for higher rates."><input type="checkbox" id="rackTogether"> Capture together</label>
   <button id="rackShow" class="small" title="Open the Boards view: every board's spectrum at once, a row each or all on one frequency axis.">Show all</button>
   <button id="rackOff" class="small" title="Disconnect every board.">Disconnect all</button>
 </div>
@@ -130,7 +131,10 @@
       <option value="all" selected>every capture</option>
       <option value="signal">only captures with a signal</option>
       <option value="rise">only captures where a signal starts</option>
+      <option value="pin-rise" title="Needs the ya-esp32-sdr build with XW_WHEN. Each capture starts when the chosen pin goes from low to high: for an external trigger.">when a pin rises</option>
+      <option value="pin-fall" title="Each capture starts when the chosen pin goes from high to low.">when a pin falls</option>
     </select>
+    <div id="trigPinRow" hidden><label class="inline" title="A pin the board has free (see Advanced, GPIO). 3.3 V only; share a ground with whatever drives it.">pin <input type="number" id="trigPin" min="0" max="48" value="4" style="width:4.5em"></label></div>
     <div class="hint" id="gateInfo" role="status"></div>
   </div>
       </div>
@@ -165,7 +169,7 @@
     <div class="stripgroup">
       <h2>Decode</h2>
       <div class="controls row decctl">
-      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi OFDM airtime (2.4 and 5 GHz)</option></select>
+      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi OFDM airtime (2.4 and 5 GHz)</option><option value="nrf24" title="Nordic Enhanced ShockBurst at 1 and 2 Mbit/s: older wireless mice and keyboards, radio control, hobby links. Found by energy, preamble, length and CRC, on whichever whole megahertz in the span is busy.">nRF24 (Enhanced ShockBurst)</option></select>
       <label class="inline" title="Steps across the decoder's channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
       <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Untick to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
       <label class="inline" hidden title="Bluetooth 5 extended advertising sends a short pointer on 37, 38 or 39 and the advertisement itself on one of the other 37 channels. Ticked, the decoder also looks on every such channel inside the span (1M only). It costs decoding time for each channel, so leave it off unless you are after these. A wider sample rate holds more channels."><input type="checkbox" id="decBleExt"> Extended (other channels)</label>
@@ -393,6 +397,10 @@
       <span id="evlogState" class="hint" role="status"></span>
     </div>
     <div class="anomlog">
+      <label class="inline" title="Needs the ya-esp32-sdr receiver build (XW_WHEN). The page works out when the followed device sends next and has the board capture at that moment, so far more of its packets are caught. Works for a device with a steady interval; leave the board on one channel."><input type="checkbox" id="aimOn" disabled> Aim captures at this device</label>
+      <span id="aimState" class="hint" role="status"></span>
+    </div>
+    <div class="anomlog">
       <button id="drMake" class="small" title="One page on the followed device's transmitter, from every packet in the track: carrier offset and drift, deviation, modulation error, level, power ramp, sending interval and channels.">Device report</button>
       <label class="inline" title="Unticked (the default), the report names the device by a stand-in and is safe to show. Tick it for your own devices: the report then holds the real address and name and should stay private."><input type="checkbox" id="drReal"> real address and name</label>
       <button id="drOpen" class="small" disabled title="The report as a page of its own (an .html file): open it and print it, or keep it">Report as a page (.html)</button>
@@ -415,6 +423,7 @@
       <button class="small" role="tab" id="dockTabPackets" aria-selected="true" aria-controls="dockPackets">Packets</button>
       <button class="small" role="tab" id="dockTabDevices" aria-selected="false" aria-controls="dockDevices" tabindex="-1">Devices</button>
       <button class="small" role="tab" id="dockTabCensus" aria-selected="false" aria-controls="dockCensus" tabindex="-1">Census</button>
+      <button class="small" role="tab" id="dockTabDiag" aria-selected="false" aria-controls="dockDiag" tabindex="-1" title="Every board's link, clock and health as it runs; what this session has put to use; and one file with all of it to keep or send">Diagnostics</button>
       <button class="small" role="tab" id="dockTabCompare" aria-selected="false" aria-controls="dockCompare" tabindex="-1" hidden title="With several boards: how they differ on the packets they both decoded">Compare boards</button>
     </div>
     <span class="paneltools">
@@ -483,16 +492,45 @@
       <h3 class="subhead">Arrivals and departures</h3>
       <ol id="censusEvents" class="anomlist" aria-label="Arrivals and departures, newest first"></ol>
     </div>
+    <div id="dockDiag" role="tabpanel" aria-labelledby="dockTabDiag" hidden>
+      <div class="censushead">
+        <button id="srDownload" class="small" title="Everything the page is doing right now, in one file: every board's chip, firmware, settings, link, clock and health; the decoder's counters; coverage and comparisons; the survey; the last measurement; what has been put to use; and the end of the log. No device address is in it.">Session report (.json)</button>
+        <button id="srCopy" class="small" title="The same in about a screenful of plain text, for pasting into a message">Copy summary</button>
+        <label class="inline" title="Counts what happens over this long, starting now, then saves a session report with those figures in it: captures, kB/s, worst wait, retries and errors per board, and what was decoded. Set the test up first, then press Collect.">Collect for <select id="dgSeconds"><option value="30">30 s</option><option value="60" selected>1 minute</option><option value="300">5 minutes</option><option value="900">15 minutes</option></select></label>
+        <button id="dgCollect" class="small" aria-pressed="false">Collect</button>
+        <span id="srStatus" class="recstatus" role="status"></span>
+      </div>
+      <div class="censushead"><label class="inline" style="flex:1">What is being tested <input type="text" id="dgNote" maxlength="300" placeholder="e.g. three boards on the powered hub, antennas 10 cm apart" style="width:min(46em,60vw)" title="Goes into the report as written (addresses in it are replaced), so a file says later what it was for"></label></div>
+      <div class="pktwrap">
+        <table class="pkttable cmptable">
+          <thead><tr><th>board</th><th>chip and firmware</th><th title="Now, and the lowest and highest over the last quarter hour">captures/s</th><th title="Per capture: waiting for the board, reading the samples, and the longest wait seen">wait · read · worst</th><th title="Captures that had to be asked for again, and errors that ended a capture">retried · errors</th><th>clock</th><th title="From the board itself, where the firmware reports it; asked every 15 s while this tab is open">temperature · free memory · up</th><th title="What this board's firmware can do beyond stock">extras</th></tr></thead>
+          <tbody id="dgBoards"></tbody>
+        </table>
+      </div>
+      <h3 class="subhead">Put to use in this session</h3>
+      <p class="hint">Ticked once the page has seen it happen. What is not ticked has not been tried here yet. The list goes into the report.</p>
+      <div id="dgUsed" class="dgused"></div>
+      <h3 class="subhead">Decoded in this session</h3>
+      <div id="dgDecoded" class="hint">Nothing yet.</div>
+      <textarea id="srText" class="srtext" rows="14" readonly hidden aria-label="Session summary as text"></textarea>
+    </div>
     <div id="dockCompare" role="tabpanel" aria-labelledby="dockTabCompare" hidden>
       <div class="censushead">
         <span id="cmpState" class="hint" role="status"></span>
         <button id="cmpReport" class="small" disabled title="The tables below as a file. It holds counts and differences between boards, and no device address, so it is safe to keep with the project.">Download comparison (.json)</button>
         <button id="cmpClear" class="small" title="Forget the comparisons so far and start measuring again, for instance after moving a board or an antenna. The packet list is kept.">Start again</button>
       </div>
+      <div class="censushead">
+        <label class="inline" title="Connect one free pin of the reference board to one free pin of each other board, and all their grounds. The reference board then sends a short pulse every 2 s; each other board notes its own clock at the edge. Their clocks are then tied to a few microseconds instead of a millisecond. 3.3 V pins; a 1 kΩ resistor in the wire protects them."><input type="checkbox" id="wireOn"> Tie clocks with a wire:</label>
+        <label class="inline">pulses from <select id="wireRef" aria-label="The board that sends the pulses"></select></label>
+        <label class="inline">its pin <input type="number" id="wireRefPin" min="0" max="48" value="4" style="width:4em"></label>
+        <label class="inline">the others' pin <input type="number" id="wirePin" min="0" max="48" value="4" style="width:4em"></label>
+        <span id="wireState" class="hint" role="status"></span>
+      </div>
       <p class="hint">Put the boards on the same channel (<em>Set up boards… → All on the selected board's frequency</em>) with a decoder on. Each packet two boards both decode is one comparison; the tables show the middle of the last 400 and how much they vary. Levels are each board's own dBFS, so a difference includes any difference in gain setting: use the same fixed gain on both to compare antennas or placement.</p>
       <div class="pktwrap">
         <table class="pkttable cmptable">
-          <thead><tr><th>board</th><th>chip</th><th>tuned</th><th>decoded</th><th>only here</th><th title="Where this board's capture times come from">timing</th><th title="This board's clock against the first board's, from the packets they share. Applied to give each packet its aligned time (tcAligned).">clock, from shared packets</th></tr></thead>
+          <thead><tr><th>board</th><th>chip</th><th>tuned</th><th>decoded</th><th>only here</th><th title="Where this board's capture times come from">timing</th><th title="This board's clock against the first board's, from the packets they share. Applied to give each packet its aligned time (tcAligned).">clock, from shared packets</th><th title="This board's clock against the pulsing board's, from pulses on a wire">clock, over the wire</th><th title="Captures taken at a set moment (Capture together, or aimed at a device): how many, and how long after the moment asked for this board's receiver starts">timed captures</th></tr></thead>
           <tbody id="cmpBoards"></tbody>
         </table>
       </div>
@@ -581,14 +619,7 @@
     <button id="diagDownload" class="small" disabled>Download JSON</button>
     <span id="diagStatus" class="recstatus">Connect a board (or the simulator) first.</span>
   </div>
-  <h3 class="subhead selftesthead">Session report</h3>
-  <p class="hint">Everything the page is doing right now, in one file: every board (chip, firmware, settings, where its link's time goes, retries and errors, captures a second over the last quarter hour, its clock, and its own health report where the firmware has one), the decoder's counters, what the boards covered and how they compare, the survey, the last measurement, and the end of the log. It holds no device address: addresses in the log are replaced by stand-ins, so it is safe to keep with the project or send with a question.</p>
-  <div class="logrow">
-    <button id="srDownload" class="small">Session report (.json)</button>
-    <button id="srCopy" class="small" title="The same in a screenful of plain text, for pasting into a message">Copy summary</button>
-    <span id="srStatus" class="recstatus"></span>
-  </div>
-  <textarea id="srText" class="srtext" rows="14" readonly hidden aria-label="Session summary as text"></textarea>
+  <p class="hint">The session report, a live table of every board's link and clock, and a timed collection are in the <strong>Diagnostics</strong> tab of the dock under the views.</p>
   <h3 class="subhead selftesthead">Hardware self-test</h3>
   <p class="hint">Runs a fixed sequence on the connected board and writes what it saw to one JSON file: capture rate at every
     sample rate and where the time goes, a sweep of three 2.4 GHz and all 5 GHz Wi‑Fi channels, 5 GHz header decoding with the raw
@@ -655,6 +686,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.49.0"></script>
+<script type="module" src="js/app.js?v=1.53.0"></script>
 </body>
 </html>

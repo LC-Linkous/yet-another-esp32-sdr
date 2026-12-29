@@ -236,6 +236,7 @@ audio demod** (AM/FM/SSB) and **no real-time wideband monitoring** — the
 | `web/js/decode/` | `worker.js` (the Web Worker), `pipeline.js` (registry, imported directly by tests), `dsp.js` (channelizer, FM discriminator), `ble.js`, `ieee802154.js` (O-QPSK/DSSS) with `zigbee.js` + `thread.js`, `ieee80211.js` (Wi-Fi DSSS) with `espnow.js`, `ieee80211g.js` (Wi-Fi OFDM L-SIG), `export.js` (JSON/pcap). |
 | `web/js/ui/` | `recorder.js`, `packets.js` — the Recording and Decoder panels. |
 | `fixtures/` | SigMF captures with expected-packets JSON, run by CI. `ble_adv_15db`, `ieee802154_15db`, `wifi_15db` and `wifiofdm_12db` are synthetic (`tools/synth_*.py`); real recordings join as the hardware pass makes them. |
+| `firmware/` | The firmware images the project builds and where each comes from (`PROVENANCE.md`). `sdr-xw/` is a copy of ESPARGOS's ESP-SDR source with this project's additions (`UPSTREAM.md`, `CHANGES.md` inside it); `sigsrc/`, `sniffer/` and `tone/` are this project's own; `test/` runs them on a PC. |
 | `tools/` | `synth_ble.py`, `synth_802154.py`, `synth_80211b.py`, `synth_80211g.py` — independent numpy generators of the synthetic fixtures (own modulators, so they cross-check the JS decoders). `hw_baseline.py <port>` replays the frozen protocol baseline against a real board; `upstream_watch.mjs` reports when upstream ESP-SDR changes the files that baseline came from (`PROTOCOL.md`). |
 | `tests/` | Node tests run by `.github/workflows/check.yml` on every push. |
 
@@ -342,6 +343,15 @@ way.
 
 **GPL-3.0-only** — see [`LICENSE`](LICENSE) and [`LICENSES.md`](LICENSES.md).
 Copyright © 2026 LC Linkous.
+
+Two parts are **GPL-3.0-or-later** because they are ESPARGOS's work or adapted
+from it, and keep the licence they arrived with:
+
+- [`firmware/sdr-xw/`](firmware/sdr-xw/) is a copy of ESPARGOS's
+  [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) firmware source with this
+  project's additions. [`UPSTREAM.md`](firmware/sdr-xw/UPSTREAM.md) says what
+  was copied; [`CHANGES.md`](firmware/sdr-xw/CHANGES.md) lists every change.
+- The serial client, below.
 
 One core file, [`web/js/device/espsdr.js`](web/js/device/espsdr.js) (the serial
 client the whole app talks to the board through), is **GPL-3.0-or-later**: it is

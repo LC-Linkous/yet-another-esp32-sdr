@@ -13,7 +13,9 @@ const html = readFileSync(join(root, 'web', 'index.html'), 'utf8');
 const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 let bad = 0;
 for (const f of files) {
-  try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
+  // As a module, from standard input: given a file name, node checks a file that has imports far less strictly
+  // (a name declared twice passed, and the page then did not start at all).
+  try { execFileSync(process.execPath, ['--input-type=module', '--check'], { input: readFileSync(f), stdio: 'pipe' }); }
   catch (e) { console.error(`✗ ${f}: ${e.stderr}`); bad++; }
   const src = readFileSync(f, 'utf8');
   for (const m of src.matchAll(/(?:import|from)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {

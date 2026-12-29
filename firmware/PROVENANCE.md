@@ -12,23 +12,27 @@ reconstructed after the fact.
 | Commit | `3ab3b65bb62f2d9427ee33c2c3b627427e729294` (16 November 2026, "Fix capture clock stalls on C5 and C61") |
 | Licence | GPL-3.0-or-later |
 | Changes | **None.** CI checks the commit out and builds it with upstream's own `tools/build_firmware.py`, with the ESP-IDF commit upstream pins for each target in its `firmware-targets.json`. |
-| Copy in this repository | None. No upstream source file is stored here; the build fetches it. |
-| Targets built | ESP32-C3, ESP32-C5, ESP32-S3 (three of the eleven profiles upstream defines) |
+| Copy in this repository | Not used for this image: the build fetches the commit from ESPARGOS's repository. (The copy in `firmware/sdr-xw/` is the same commit with changes, and builds the other receiver image.) |
+| Targets built | ESP32-C3, ESP32-C5, ESP32-C6, ESP32-S3 (four of the eleven profiles upstream defines) |
 | Why it exists | To prove the build and flash pipeline on firmware whose behaviour is already known: every board that takes this image should still match `fixtures/protocol_baseline.json`. |
 
 The build stamps the upstream revision into the image; the board reports it
 in answer to `VERSION?`. `tools/firmware_check.mjs` refuses to publish a
 build whose stamped revision is not the pinned commit or is marked dirty.
+(For `sdr-xw`, below, the stamp is the commit of this repository that was
+built, and the same refusal applies.)
 
 ## sdr-xw: SDR receiver, ya-esp32-sdr build
 
 | | |
 |---|---|
-| Source | [ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr) at the same pinned commit as `sdr-stock`, plus `firmware/sdr-xw/patches/` |
-| Licence | GPL-3.0-or-later (ESP-SDR's). The patches are a modification of ESP-SDR and carry the same licence; Copyright (C) 2026 LC Linkous for the added lines. |
-| Changes | `0001-xw-meta.patch`: an optional report of each capture's finish time and gain indices on the `DATA` line (`XW_META`, `XW_TIME?`), off unless asked for and off again at every `INFO`; the word `XW_META` in three `CAPS` strings; a section in `docs/protocol.md`. About 60 lines in 6 files. `0002-xw-health-label.patch`: `XW_HEALTH?` (restart cause, uptime, chip temperature, memory, capture counts) and `XW_LABEL` (a name kept in NVS), in one new file plus a few lines in the shared command and capture code, two more words in the same `CAPS` strings, and the temperature sensor driver in the build's dependencies. About 190 lines in 9 files. Written against Espressif's public API. `0003-xw-gate.patch`: `XW_GATE`, which captures repeatedly on the board and sends only a capture that holds a signal; a look at the samples where the shared code hands them over, a loop in the shared command code, one more word in the same `CAPS` strings. About 90 lines of code in 6 files. |
-| Stored here | Only the patch. CI checks out upstream, applies it and builds with upstream's build script; the version record in the image reads `<pinned commit>-dirty`. |
-| Marked as changed | In the image's name and summary on the Firmware page, in the release notes, in `docs/protocol.md` inside the patch, and by the `-dirty` revision the board reports. |
+| Source | `firmware/sdr-xw/` in this repository: a copy of [ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr) at commit `3ab3b65bb62f2d9427ee33c2c3b627427e729294`, the same commit as `sdr-stock`, with this project's changes. Copied on 29 December 2026. Until then the build fetched upstream and applied patches kept here; those patch files are gone, and nothing is applied at build time. |
+| Whose work | ESP-SDR's authors'. `firmware/sdr-xw/README.md` is their README and names them; `firmware/sdr-xw/LICENSE` is their licence file. This project's part is the changes. |
+| Licence | GPL-3.0-or-later (ESP-SDR's), for the whole directory. The changes are a modification of ESP-SDR and carry the same licence; Copyright (C) 2026 LC Linkous for the added lines. |
+| Changes | Listed one by one, with the files each touched, in `firmware/sdr-xw/CHANGES.md`. In short: optional commands whose names start with `XW_` (capture details, board health and a stored label, waiting for a signal, captures at a chosen time or on a pin), five capability words at the end of three `CAPS` replies, a section in `docs/protocol.md`, and a notice at the top of each changed file. |
+| What was copied | Every file ESP-SDR tracks at the commit (172). 162 are byte for byte theirs, 10 are changed, 3 are added. `firmware/sdr-xw/upstream-files.json` holds a SHA-256 of each upstream file. Not copied: their git history, and Espressif's esp-dsp, which ESP-SDR links as a submodule and the build fetches at the pinned commit. |
+| How that is checked | Offline by `tools/xw_source.mjs` and `tests/sdrxw_source_test.mjs` against the hashes. In the firmware workflow, upstream is fetched from ESPARGOS's repository and the recorded hashes must be its files' hashes before anything is published: the unchanged files are theirs, and the ones that differ are exactly those the change log lists. ESP-SDR's own 59 tests are run on the copy. |
+| Marked as changed | At the top of every changed file and of the directory's README, in the image's name and summary on the Firmware page, in the release notes, and in `docs/protocol.md` inside the directory. The board reports the commit of **this** repository as its revision, so it cannot be taken for an ESPARGOS build. |
 
 ## sniffer
 
@@ -72,6 +76,7 @@ build whose stamped revision is not the pinned commit or is marked dirty.
 
 | Date | Image | What |
 |---|---|---|
+| 2026-12-29 | sdr-xw | **ESP-SDR's source brought into the repository** (`firmware/sdr-xw/`), at the same commit, with the four existing changes applied, so that the image is built here and every change is an ordinary, reviewable edit beside a change log. Running ESP-SDR's own tests on it for the first time showed 11 of 59 failing since the first change; fixed (change 5), and the five capability words moved to the end of `CAPS`. Notices added to every changed file (change 6). Not yet built. |
 | 2026-12-27 | tone | After a flashed board answered nothing: the console now starts before the RF test set-up (which runs in its own task and is reported by `STATUS?`), ESP-IDF's console is on the USB port so a crash prints its panic text, and settings in a new `xwcfg` partition let it start by itself at power-up and repeat (`AUTOSTART`, `REPEAT`, `SAVE`, `DEFAULTS`). Protocol 2. |
 | 2026-12-22 | sigsrc, tone, sniffer | Serial output: transmit buffer raised to 4096 bytes and lines written in pieces of 256, after a board showed that replies over 256 bytes were dropped whole. |
 | 2026-12-22 | sdr-xw | Patch revised after its first run on three chips: the gain index is taken from bits 20..26; bit 27, a flag the chips set while a signal arrives, is counted separately (`XW2` line). |

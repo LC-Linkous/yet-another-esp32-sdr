@@ -8,7 +8,8 @@ The top-level licence is the **GNU General Public License, version 3**
 | ESP-SDR serial client | `web/js/device/espsdr.js` (and the frozen copy in `web/classic/`) | **GPL-3.0-or-later** | Adapted from espsdr-demo's `radio.js`, which contains portions from [ESPARGOS/esp-web-sdr](https://github.com/ESPARGOS/esp-sdr) (GPL-3.0-or-later). It keeps the licence it arrived with. |
 | Browser flasher | `web/flasher/` (`flasher.js`, `md5.js`) | **Apache-2.0**, © 2026 Lauren Linkous | Adapted from the author's own fox-bench flasher, which is published under Apache-2.0; kept under it so the two can share fixes. See `web/flasher/NOTICE`. |
 | esptool-js 0.7.0 (Espressif), which bundles pako 2.1.0 | `web/flasher/vendor/esptool-js/` | **Apache-2.0** (pako: MIT AND Zlib) | Vendored unchanged; the page loads no code from a CDN. |
-| Firmware images | built by CI, published as releases, described in `firmware/` | per image: see `firmware/LICENSE` | The stock SDR image is ESP-SDR, **GPL-3.0-or-later**; none of its source is stored here. The patches in `firmware/sdr-xw/` modify ESP-SDR and are **GPL-3.0-or-later** too. The signal source (`firmware/sigsrc/`), the sniffer (`firmware/sniffer/`) and the test tone (`firmware/tone/`) are this project's own, **GPL-3.0-only**. No binaries are stored. |
+| ESP-SDR, modified | `firmware/sdr-xw/` (the whole directory) | **GPL-3.0-or-later** | A copy of ESPARGOS's [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) at one commit, with this project's changes to it. It is ESP-SDR's authors' work and keeps their licence, their `LICENSE` file and their notices; this project's changes inside it are offered under the same licence so that upstream can use them. `firmware/sdr-xw/UPSTREAM.md` says what was copied, `firmware/sdr-xw/CHANGES.md` what was changed. |
+| Firmware images | built by CI, published as releases, described in `firmware/` | per image: see `firmware/LICENSE` | The two receiver images are ESP-SDR, **GPL-3.0-or-later**: the stock one is built from ESPARGOS's repository unchanged, the other from `firmware/sdr-xw/`. The signal source (`firmware/sigsrc/`), the sniffer (`firmware/sniffer/`) and the test tone (`firmware/tone/`) are this project's own, **GPL-3.0-only**. No binaries are stored. |
 | Everything else | the rest, including `web/classic/`, `tests/`, `tools/`, `fixtures/`, `hardware-log/` and the documents | **GPL-3.0-only**, © 2026 LC Linkous | Original work (much of it first written for [espsdr-demo](https://github.com/interactive-hardware-interfacing/espsdr-demo) by the same author, copied here by the copyright holder). |
 
 Files that carry an `SPDX-License-Identifier` line say the same thing in
@@ -41,11 +42,18 @@ copyright holder in the change that introduced this version of the file.
 Copies obtained before that change remain under the terms they were
 published with.
 
-## What is not in this repository
+## ESP-SDR in this repository
 
 The receiver firmware is ESPARGOS's [ESP-SDR](https://github.com/ESPARGOS/esp-sdr)
-(GPL-3.0-or-later). The page talks to it over a serial port; none of its code
-is here apart from the adapted portions of `ya-esp32-sdr.js` noted above.
+(GPL-3.0-or-later). Two parts of this repository come from it:
+
+- `firmware/sdr-xw/` is a copy of its source at one commit with this
+  project's changes, as the table says. The copy leaves out one thing ESP-SDR
+  itself only links to: Espressif's esp-dsp library (Apache-2.0), fetched at
+  build time.
+- `web/js/device/espsdr.js` contains adapted portions of ESPARGOS's browser
+  client, noted above.
+
 [`PROTOCOL.md`](PROTOCOL.md) records which upstream commit the page's protocol
 baseline was taken from. The web fonts are loaded from Google Fonts at run
 time and are not redistributed.

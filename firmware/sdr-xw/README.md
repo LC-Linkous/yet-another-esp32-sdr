@@ -1,92 +1,197 @@
-# SDR receiver, ya-esp32-sdr build (`sdr-xw`)
+> **This is a modified copy of ESP-SDR**, kept in the
+> [yet-another-esp32-sdr](https://github.com/LC-Linkous/yet-another-esp32-sdr)
+> repository. It is [ESPARGOS/esp-sdr](https://github.com/ESPARGOS/esp-sdr) at
+> commit `3ab3b65bb62f2d9427ee33c2c3b627427e729294` with the changes listed in
+> [CHANGES.md](CHANGES.md). Where the copy came from and how it is kept is in
+> [UPSTREAM.md](UPSTREAM.md). ESP-SDR is the work of its authors, named under
+> "Contributors" below; the original is at the first link.
+>
+> Everything below this note is their README, unchanged (modified December
+> 2026 only by adding this note). Its links to a browser viewer and a browser
+> installer are ESPARGOS's own and install their unmodified firmware, not the
+> build made from this directory.
 
-ESPARGOS's ESP-SDR at the commit this project is pinned to, with the patches
-in `patches/` applied. Licence GPL-3.0-or-later, as ESP-SDR's. No ESP-SDR
-source is stored here: CI checks out upstream at the pin, applies the
-patches and builds with upstream's own build script.
+# ESP-SDR firmware
 
-## What the patches add
+<img src="docs/espargos-logo.png" width="40%" align="right" alt="ESPARGOS logo">
 
-`0001-xw-meta.patch` (6 files, about 60 lines):
+### Try it yourself: [Project overview](https://espargos.net/espsdr/) · [Browser SDR viewer](https://espargos.net/espsdr/app/) · [Browser firmware installer](https://espargos.net/espsdr/app/flash.html)
 
-- `XW_META` in the `CAPS` reply of the ESP32-C3, ESP32-S3 and C5-family
-  receivers.
-- `XW_META ON` / `OFF` / `?` and `XW_TIME?`.
-- While on, the header line of every capture gains
-  `XW2 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes> <flagged>`:
-  the board's clock when the capture finished; the receiver gain index
-  (bits 20..26 of each captured word, which the 8- and 10-bit formats
-  drop) of the first sample, the lowest, the highest, and how many times
-  it changed; and how many samples had bit 27 set. The samples are
-  untouched.
-- `INFO` turns it off, so any client that starts a session the usual way
-  gets exactly the stock protocol.
+ESP-SDR turns the Wi-Fi/Bluetooth radio of an ordinary ESP32 board into a
+receive-only software-defined radio. The firmware captures raw I/Q samples from
+the chip's own receiver and sends them to your computer over USB or UART.
+No extra SDR hardware is needed.
 
-It is all in code shared by every receiver (`burst_capture.h`,
-`burst_commands.h`), plus one word in three `CAPS` strings and a section in
-upstream's `docs/protocol.md`.
+<br clear="all">
 
-`0002-xw-health-label.patch` (9 files, about 190 lines, most of them one new
-file, `main/common/xw_health.c`):
+![ESP32 radio architecture: an undocumented debug path connects the ADC/DAC to the CPU, bypassing the fixed-function Wi-Fi modem.](docs/sdr-bypass.png)
 
-- `XW_HEALTH?`: one line of JSON about the board itself: why it last
-  restarted, uptime, chip temperature, free memory, and how many captures
-  went out whole or failed on the way. The temperature sensor is started the
-  first time this is asked and read only when it is asked, so a client that
-  never asks runs exactly the code it ran before.
-- `XW_LABEL?`, `XW_LABEL <label>`, `XW_LABEL -`: a name of up to 24
-  characters kept in the board's NVS (namespace `xw`), to tell two boards
-  of a kind apart. Erasing the whole flash removes it.
-- `XW_HEALTH XW_LABEL` after `XW_META` in the same three `CAPS` strings, and
-  the ESP-IDF temperature sensor driver added to the build's dependencies.
+The ESP32's receiver normally feeds its samples straight into the fixed-function
+Wi-Fi modem. With the help of LLMs, we found an undocumented debug path that
+lets the CPU read those samples instead.
+[How it works](docs/how-it-works.md) explains the mechanism register by register. Parts of the firmware are
+AI-generated: we understand the capture mechanism well on the ESP32-C61 used in
+our ESPARGOS One array, but porting it to the whole ESP32 family by hand would
+have been too much work.
 
-It uses Espressif's public API only (`esp_reset_reason`, the temperature
-sensor driver, `heap_caps`, NVS).
+## Quick start
 
-`0003-xw-gate.patch` (6 files, about 90 lines of code):
+1. Flash the firmware from the [browser installer](https://espargos.net/espsdr/app/flash.html).
+2. Open the [browser viewer](https://espargos.net/espsdr/app/) and connect.
 
-- `XW_GATE …`: capture again and again without sending, look at each
-  capture on the board, and send the first that holds a signal. The test is
-  either the size of the samples against a level (`MAG`, for a fixed gain)
-  or the chip's own flag on samples taken while a signal arrives (`FLAG`,
-  bit 27, for automatic gain); `RISE` asks that the signal starts inside the
-  capture. It ends on a hit, on its time limit, or on any byte from the host.
-- The look is in `burst_send_capture()`, where all three receivers hand over
-  their samples, so their capture code is not touched: a capture that does
-  not pass is simply not sent. The loop is in the shared command code.
-- `XW_GATE` in the same three `CAPS` strings.
+For continuous streaming into Gqrx, GNU Radio and friends, use an ESP32-S31
+with [SoapyESPSDR](https://github.com/ESPARGOS/SoapyESPSDR), or an ESP32-S3 with
+[esp-sdr-bridge](https://github.com/z2labs/esp-sdr-bridge).
 
-Why: the radio is idle for the 43 ms it takes to send each capture, so it
-listens 2 to 8 % of the time. Looping on the board should raise that to
-somewhere between 13 % (C3) and 53 % (C5 at 4 MS/s); those are bounds worked
-out from measurements of the stock firmware, and the self-test now measures
-the real figure.
+## Supported chips
 
-## What it does not do
+| Chip | Status | Native USB | UART0 TX / RX | Sample rates (MS/s) | Notes |
+| --- | --- | --- | --- | --- | --- |
+| ESP32 | ✅ | — | GPIO1 / GPIO3 | 80, 40, 16 | |
+| ESP32-C2 | ✅ | — | GPIO20 / GPIO19 | 80, 40, 16 | 26 MHz crystal; rebuild for 40 MHz |
+| ESP32-C3 | ✅ | Serial/JTAG | GPIO21 / GPIO20 | 80, 40, 16 | |
+| ESP32-C5 | ✅ | Serial/JTAG | GPIO11 / GPIO12 | 80 … 4 | also receives 5 GHz |
+| ESP32-C6 | ✅ | Serial/JTAG | GPIO16 / GPIO17 | 80, 40, 16 | continuous capture¹ (256 bins) |
+| ESP32-C61 | ✅ | Serial/JTAG | GPIO11 / GPIO10 | 80 … 4 | continuous capture¹ (256 bins) |
+| ESP32-H2 | ✅ | Serial/JTAG | GPIO24 / GPIO23 | 32, 16, 10.667, 6.4 | Bluetooth radio, see [esp32h2.md](docs/esp32h2.md) |
+| ESP32-H21 | 🚧 | | | | |
+| ESP32-H4 | 🚧 | | | | |
+| ESP32-P4 | ❌ | | | | no radio |
+| ESP32-S2 | ✅ | USB-OTG CDC | GPIO43 / GPIO44 | 80, 40, 16 | 4 MB flash |
+| ESP32-S3 | ✅ | Serial/JTAG | GPIO43 / GPIO44 | 80, 40, 16 | continuous capture¹ and I/Q over USB |
+| ESP32-S31 | ✅ | Serial/JTAG | GPIO58 / GPIO59 | 80 … 4 | continuous capture¹; streaming firmware |
 
-- The gain index is an index into the chip's gain table, not dB. Turning
-  it into dB needs the calibration planned as a later step.
-- `done_us` is this board's own clock. Two boards' clocks are related only
-  through the computer (`XW_TIME?`), good to a few milliseconds over USB.
-- `FLAG` rests on an observation, not on documentation: bit 27 was set only
-  while a signal arrived, on the three chips measured. If a chip sets it
-  otherwise, `FLAG` will pass too much or too little there, and `MAG` with
-  manual gain is the fallback.
-- A strong signal that never stops passes every time, and the gate then
-  gains nothing.
-- The first patch has run on a C3, an S3 and a C5 (22 December 2026). The
-  third has only run on a PC against stand-in headers. The
-  second has only run on a PC against stand-in headers: whether the
-  temperature sensor starts beside this firmware's radio code on each chip
-  is the thing to find out.
+✅ supported · 🚧 not yet supported · ❌ not possible
 
-## Keeping it current
+¹ **Continuous capture** means the chip records the signal without gaps while
+it computes spectra, over native USB only. It can't FFT all of it: only a
+small share of the signal, often a few percent or less, goes into a
+spectrum. The viewer shows that share as FFT coverage. This mode exists at
+256 FFT bins on the C6 and C61, and at all sizes on the S3 and S31. All other
+spectra, including every spectrum over UART, come from separate snapshots
+with gaps in between; the viewer then says "Reception has gaps between
+snapshots".
 
-The patches are made against the pin, each on top of the one before. When the pin moves (`firmware/index.json`,
-both `sdr-stock` and `sdr-xw`), `git apply --check` it against the new
-commit and regenerate it if upstream touched the same lines; the build
-fails loudly if it no longer applies.
+All chips accept tuning from 100 to 6000 MHz, but the PLL only locks in a
+limited range around 2.4 GHz (and 5 GHz on the C5). ESP32, C2, C3, S2 and S3
+reach down to about 1.85 GHz using a 5/6 LO divider, the C6 to about 1.95 GHz;
+see [rx-controls.md](docs/rx-controls.md).
 
-Build stamp: upstream's version record sees the patched tree, so the board
-reports revision `<pinned commit>-dirty`. The checks expect exactly that
-for this image.
+Snapshots are bursts of up to 16,380 samples (8,190 on the C2 and 12,284 on the
+S2), so there are gaps between them. Gain is not calibrated in dB.
+
+## What you can do with it
+
+**Burst I/Q captures** (all chips): signed 8-bit or packed 10-bit I/Q at the
+rates above. This is what the browser viewer uses.
+
+**On-chip spectra** (all chips): the firmware computes 256–2048-bin FFTs and
+sends compact spectra instead of raw samples. On the C6, C61, S3 and S31 over
+native USB, the receiver keeps recording between FFTs (continuous capture¹),
+but only part of the signal is analyzed. See [spectrum.md](docs/spectrum.md). The original S3 Turbo
+Mode was developed by Zoltan Doczi from [Z2Labs](https://www.z2labs.io/).
+
+**Continuous I/Q on the ESP32-S3**: the second core filters and decimates the
+16 MS/s stream to 15.625–250 kS/s, sent gap-free over native USB. See
+[iq-stream.md](docs/iq-stream.md).
+
+**ESP32-S31 streaming** (separate `esp32s31-stream` firmware, experimental):
+continuous 8-bit I/Q at up to 20 MS/s over high-speed USB or 40 MS/s over
+Gigabit Ethernet, for [SoapyESPSDR](https://github.com/ESPARGOS/SoapyESPSDR).
+See [s31-streaming.md](docs/s31-streaming.md).
+
+![Gqrx displaying an LTE signal at 2.63 GHz, continuously sampled at 40 MSa/s over Ethernet with an ESP32-S31 and SoapyESPSDR.](docs/gqrx-esp-sdr.png)
+
+## Talking to the firmware
+
+The firmware speaks a simple line-based protocol over native USB or UART
+(2 Mbaud): `INFO`, `FREQ 2442`, `CAP16 4096 0` and so on, with binary payloads
+protected by CRC32. The full command reference is in
+[protocol.md](docs/protocol.md).
+
+A few practical notes:
+
+- **UART adapters** must handle 2 Mbaud reliably. Slow bridges (some CH340
+  boards) can use the viewer's *Switch to 1 Mbaud*.
+- **Power**: the radio draws current spikes when it starts. A board powered
+  from a USB-UART adapter's 3.3 V pin can brown out and reboot in a loop; use a
+  proper supply.
+- **Linux**: ModemManager may probe Espressif USB devices and reset them. If
+  the board resets unexpectedly, stop ModemManager or tell it to ignore the
+  device.
+
+## Build and flash
+
+[firmware-targets.json](firmware-targets.json) lists every firmware variant
+and the ESP-IDF commit it is pinned to. Check out that commit, run
+`install.sh <target>` and source `export.sh`. Then build each chip in its own
+build directory:
+
+```sh
+idf.py -B build-s3 -DIDF_TARGET=esp32s3 \
+  -DSDKCONFIG=build-s3/sdkconfig \
+  -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.esp32s3 build
+idf.py -B build-s3 -p /dev/ttyACM0 flash
+```
+
+The S31 needs `idf.py --preview`. `tools/build_firmware.py --profile <id>`
+builds a release image the same way CI does. Host-side tests run with
+`python3 -m unittest discover -s tests`. On real hardware,
+`tools/check_spectrum.py` checks every spectrum profile of a connected board.
+
+Chip-specific notes: [ESP32-C2](docs/esp32c2.md), [ESP32-H2](docs/esp32h2.md).
+
+## Source layout
+
+- `main/targets/<chip>/`: per-chip receiver, tuning and capture memory guard.
+- `main/families/c5_c6_c61/`: receiver shared by the C5, C6 and C61.
+- `main/targets/esp32s31/streaming/`: the S31 USB/Ethernet streaming application.
+- `main/common/`: serial transport, gain, limits, bandwidth, spectrum and ring capture.
+- `main/diagnostics/`: optional register probes, not part of release builds.
+- `platform/esp32s2/`: patched copy of the ESP-IDF USB CDC console for the S2.
+
+## Contributors
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/Jeija">
+        <img src="https://github.com/Jeija.png?size=160" width="80" height="80" alt="Florian Euchner"><br>
+        <b>Florian Euchner</b>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/zodoczi">
+        <img src="https://github.com/zodoczi.png?size=160" width="80" height="80" alt="Zoltan Doczi"><br>
+        <b>Zoltan Doczi</b>
+      </a>
+    </td>
+    <td align="center">
+      <a href="https://github.com/14sea">
+        <img src="https://github.com/14sea.png?size=160" width="80" height="80" alt="14sea"><br>
+        <b>14sea</b>
+      </a>
+    </td>
+  </tr>
+</table>
+
+Thanks to [h0m3us3r](https://github.com/h0m3us3r) for
+[eSpDR](https://github.com/h0m3us3r/eSpDR), whose 5/6 LO investigation informed
+our lower-frequency tuning.
+
+## License
+
+ESP-SDR is licensed under the GNU General Public License, version 3 or later
+(`GPL-3.0-or-later`); see [LICENSE](LICENSE). We chose the GPL because we want
+improvements to flow back to the community: if you distribute a modified
+version, you must make its source available under the GPL. Contributing
+upstream is welcome but not required.
+
+The capture mechanism itself is not covered by copyright, only this code is.
+You are free to implement it independently under any license.
+
+Third-party code keeps its own license, including the Apache-2.0 ESP-IDF code in
+`platform/esp32s2/esp_usb_cdc_rom_console/`, the
+[ESP-DSP component](components/esp-dsp/LICENSE), and the FFT kernels derived
+from it in `main/targets/esp32s3/s3_fft_rnd.S` and
+`main/targets/esp32s31/burst/s31_fft_rnd.S`.

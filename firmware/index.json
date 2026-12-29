@@ -27,14 +27,15 @@
    "id": "sdr-xw",
    "name": "SDR receiver, ya-esp32-sdr build",
    "kind": "sdr",
-   "summary": "ESP-SDR at the same pinned commit with one small addition: when the page asks, each capture also reports the gain index it was taken at and the board's clock. Everything else, and everything another client sees, is the stock protocol.",
+   "summary": "ESP-SDR at the same pinned commit with this project's additions: capture details (gain used, board clock), board health and a stored label, waiting on the board for a signal, and captures at a chosen time or on a pin. Each is off unless the page asks for it, so another client sees the stock protocol. Built from the copy of ESP-SDR's source kept in this repository.",
    "licence": "GPL-3.0-or-later",
    "derived": true,
    "source": {
     "repo": "ESPARGOS/esp-sdr",
     "commit": "3ab3b65bb62f2d9427ee33c2c3b627427e729294",
     "modified": true,
-    "patches": "firmware/sdr-xw/patches"
+    "path": "firmware/sdr-xw",
+    "changes": "firmware/sdr-xw/CHANGES.md"
    },
    "profiles": [
     "esp32c3",
