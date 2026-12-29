@@ -24,6 +24,7 @@
 import { EspSdr, PROTOCOL_BASELINE } from './device/espsdr.js';
 import { SimSdr } from './device/sim.js';
 import { gateFor, noiseCeiling, GateTally, GATE_CALIBRATION, FLAG_PROBES } from './device/gate.js';
+import { Rack } from './device/rack.js';
 import { SigmfPlayer } from './device/player.js';
 import { initRecorder } from './ui/recorder.js';
 import { initPackets } from './ui/packets.js';
@@ -67,7 +68,19 @@ const { log } = initConsole({ send: cmd => sendCommand(cmd), describe: () => des
 
 // Shared, read live by the panels.
 let savedSettings = null;      // the Settings tab's store; set once every control is wired (end of this file)
-const session = { radio: null, running: false, simulated: false, connected: false, replay: false, paused: false };
+// The boards the page holds (device/rack.js). `session` is what the rest of the page has always read: it now
+// answers for whichever board is selected, so the modules handed it (recorder, packets, diagnostics, self-test,
+// the Board tab) need not know there can be more than one.
+const rack = new Rack();
+const session = Object.defineProperties({ everConnected: false }, {
+  board: { get: () => rack.selected },
+  radio: { get: () => rack.selected?.radio ?? null },
+  running: { get: () => !!rack.selected?.running },
+  connected: { get: () => !!rack.selected?.connected },
+  simulated: { get: () => !!rack.selected?.simulated },
+  replay: { get: () => !!rack.selected?.replay },
+  paused: { get: () => !!rack.selected?.paused, set: v => { if (rack.selected) rack.selected.paused = !!v; } },
+});
 
 // ---- capture settings from the controls ----
 function settings() {
@@ -337,8 +350,7 @@ document.addEventListener('change', redrawHeld);
 document.addEventListener('input', redrawHeld);
 
 function setStatus(text, connected) {
-  session.connected = connected;
-  if (!connected) session.replay = false;
+  if (rack.selected) rack.selected.connected = connected;
   recording.refresh();
   diag.refresh(); selfTest?.refresh();
   $('#replayLoad').disabled = connected;
@@ -377,7 +389,7 @@ function applyLimits(info) {
   fillBands(); boardChipReset();
   const gate = $('#gate'), canGate = !!session.radio?.hasGate;
   gate.disabled = !canGate; if (!canGate) gate.value = 'all';
-  gateCal.key = null; showGate(canGate || session.simulated || session.replay ? '' : 'This firmware sends every capture. The ya-esp32-sdr build of the receiver can wait for a signal.');
+  resetGate(); showGate(canGate || session.simulated || session.replay ? '' : 'This firmware sends every capture. The ya-esp32-sdr build of the receiver can wait for a signal.');
   updateTakeover();
   const bw = $('#bw'), keepBw = bw.value, lim = info.bandwidth;
   const steps = lim ? BW_STEPS.filter(m => m >= lim[0] && m <= lim[1]) : [];
@@ -405,28 +417,32 @@ function scheduleDraw() {
   });
 }
 
-// Waiting for a signal on the board (the Send control): what the fixed-gain level was measured for, and how the waits are going.
-const gateCal = { key: null, ceilings: [], bests: [] };
-let gateTally = new GateTally(), gateShown = 0;
+// Waiting for a signal on the board (the Send control) is measured and tallied per board: see Board in device/rack.js.
 function showGate(text) { $('#gateInfo').textContent = text; }
+const resetGate = () => { const b = rack.selected; if (b) { b.gateCal.key = null; b.gateTally = new GateTally(); } };
 
-async function loop() {
-  while (session.running) {
-    const radio = session.radio;
+// One loop per board. Everything from "the capture is here" onwards (the views, the recorder, the decoder, the
+// burst memory) belongs to the selected board.
+async function loop(board) {
+  const radio = board.radio, gateCal = board.gateCal;
+  while (board.running) {
     // Paused: the connection stays up and the link stays quiet, so the console has it to itself.
-    if (session.paused) { await new Promise(r => setTimeout(r, 100)); continue; }
+    if (board.paused) { await new Promise(r => setTimeout(r, 100)); continue; }
     try {
-      const s = settings(), want = radio.hasGate ? gateFor($('#gate').value, s, gateCal) : {};
+      const mine = board === rack.selected;
+      const s = mine ? settings() : { ...board.settings }, want = mine && radio.hasGate ? gateFor($('#gate').value, s, gateCal) : {};
       if (want.gate) s.gate = want.gate; else if (want.probe) s.gate = want.probe;
       const cap = await radio.capture(s);
-      if (!session.running) break;              // Disconnect landed while the capture was in flight
+      if (!board.running) break;                // Disconnect landed while the capture was in flight
+      cap.board = board.id;
+      if (board !== rack.selected || !mine) { if (cap.iq) board.note({ t: Date.now() / 1000, frequency: cap.frequency, rate: cap.rate, peakDb: cap.peakDb }); continue; }
       // automatic gain: a few gates that nothing passes come first; each says how many flagged looks quiet captures hold here
       if (want.probe) { gateCal.bests.push(cap.gate.result === 'hit' ? want.probe.count : cap.gate.hits); showGate(`Measuring the chip's signal flag on this frequency: ${gateCal.bests.length} of ${FLAG_PROBES}…`); continue; }
       if (want.calibrate) { gateCal.ceilings.push(noiseCeiling(cap.iq)); showGate(`Measuring the noise at this gain: ${gateCal.ceilings.length} of ${GATE_CALIBRATION}…`); }
       if (cap.gate) {
-        gateTally.add(cap.gate, cap.captureUs);
-        if (performance.now() - gateShown > 500 || !cap.iq) {
-          gateShown = performance.now(); const t = gateTally.summary(); gateTally = new GateTally();
+        board.gateTally.add(cap.gate, cap.captureUs);
+        if (performance.now() - board.gateShown > 500 || !cap.iq) {
+          board.gateShown = performance.now(); const t = board.gateTally.summary(); board.gateTally = new GateTally();
           showGate(`${cap.iq ? '' : 'Nothing passed in the last wait. '}${t.attemptsPerHit != null ? `${t.attemptsPerHit} looks per capture sent` : `${t.attempts} looks, none sent`}${t.listening != null ? `, listening ${Math.round(t.listening * 100)} % of the wait` : ''}`
             + (s.gate.test === 'MAG' ? `. Level ${s.gate.level} of 511; largest sample seen ${cap.gate.peak}.` : `. Test: the chip's signal flag, ${s.gate.count} or more flagged looks (its quietest captures here held ${Math.min(...gateCal.bests)}).`));
         }
@@ -434,6 +450,7 @@ async function loop() {
       }
       cap.seq = captureSeq++;
       cap.t = Date.now() / 1000;
+      board.note(cap);
       lastPeakDbfs = cap.peakDb;
       stats.update(cap);            // data cadence + duty cycle, every burst
       $('#gainUsed').textContent = cap.gainUsed ? (cap.gainUsed.min === cap.gainUsed.max ? String(cap.gainUsed.min) : `${cap.gainUsed.min}–${cap.gainUsed.max}`) : '—';
@@ -452,7 +469,7 @@ async function loop() {
     } catch (e) {
       if (e.code === 'INTERRUPTED') continue;    // the Interrupt / Reset buttons report for themselves
       log('⚠ ' + e.message);
-      if (radio.failed) { await stop(); setStatus('Disconnected: ' + e.message, false); break; }
+      if (radio.failed) { await stop(false, board); if (!rack.selected) setStatus('Disconnected: ' + e.message, false); break; }
       await new Promise(r => setTimeout(r, 300));
     }
     // Yield to the event loop without gating on the display. radio.capture()
@@ -465,22 +482,20 @@ async function loop() {
 async function start(useSim, player = null) {
   stopFollow(true); census.clear(); releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
   if (session.radio) await stop(true);
-  session.simulated = useSim;
-  session.replay = !!player;
-  const radio = session.radio = player || (useSim ? new SimSdr() : new EspSdr());
+  const radio = player || (useSim ? new SimSdr() : new EspSdr());
+  const board = rack.add(radio, player ? 'replay' : useSim ? 'sim' : 'board'); rack.select(board);
   radio.onLog = log;
   try {
     log(useSim ? 'Starting simulator…' : 'Requesting serial port…');
-    const info = await radio.connect();
+    const info = board.info = await radio.connect();
     log(`Connected: ${info.device}${info.simulated ? '' : ' · ' + info.identity}`);
     if (info.build) log(`[firmware] build ${(info.build.revision || 'unknown').slice(0, 7)} · ${info.build.build_timestamp || info.build.build_date || 'undated'}${info.build.profile ? ' · ' + info.build.profile : ''}`);
     if (!useSim && info.protocol != null && info.protocol !== PROTOCOL_BASELINE) log(`⚠ [firmware] this board speaks protocol ${info.protocol}; the page is tested against ${PROTOCOL_BASELINE}. Captures may misbehave: see the Board tab and PROTOCOL.md.`);
     applyLimits(info);
     setStatus(info.label ? `${info.device} “${info.label}”` : info.device, true);
-    session.running = true; loop();
+    board.running = true; loop(board);
   } catch (e) {
-    log('✖ ' + e.message); setStatus(e.message, false);
-    session.radio = null; session.replay = false;
+    log('✖ ' + e.message); rack.remove(board); setStatus(e.message, false);
   }
 }
 
@@ -488,12 +503,14 @@ function startReplay(files) {
   start(true, new SigmfPlayer(files, files[0].name.replace(/\.sigmf.*$/, '')));
 }
 
-async function stop(silent) {
-  session.running = false;
-  setPaused(false, true);
+async function stop(silent, board = rack.selected) {
+  if (!board) { if (!silent) setStatus('Not connected', false); return; }
+  board.running = false;
+  if (board === rack.selected) setPaused(false, true);
   await new Promise(r => setTimeout(r, 60));
-  if (session.radio) { try { await session.radio.disconnect(); } catch {} }
-  session.radio = null;
+  try { await board.radio.disconnect(); } catch {}
+  board.connected = false;
+  rack.remove(board);
   spectrum.reset();
   occupancy.reset();
   if (!silent) { setStatus('Not connected', false); log('Disconnected.'); }
@@ -828,7 +845,7 @@ function activityText() {
   else if (held) parts.push('Holding one capture: the spectrum, time domain and I/Q are frozen on it, the rest is live');
   else {
     const mode = $('#gate').value, gating = !!session.radio.hasGate && mode !== 'all';
-    parts.push(session.replay ? 'Replaying a recording' : session.simulated ? 'Simulated board' : gating && (s.gainMode !== 'HARDWARE' ? gateCal.ceilings.length < GATE_CALIBRATION : gateCal.bests.length < FLAG_PROBES) ? `Measuring the quiet air on ${s.frequency} MHz before waiting for a signal`
+    parts.push(session.replay ? 'Replaying a recording' : session.simulated ? 'Simulated board' : gating && (s.gainMode !== 'HARDWARE' ? (session.board?.gateCal ?? { ceilings: [], bests: [] }).ceilings.length < GATE_CALIBRATION : (session.board?.gateCal ?? { ceilings: [], bests: [] }).bests.length < FLAG_PROBES) ? `Measuring the quiet air on ${s.frequency} MHz before waiting for a signal`
       : gating ? `Waiting on the board for ${mode === 'rise' ? 'a signal that starts' : 'a signal'} on ${s.frequency} MHz` : `Capturing on ${s.frequency} MHz at ${s.rate / 1e6} MS/s`);
   }
   if ($('#decDecoder').value !== 'off') parts.push(`decoding ${$('#decDecoder').selectedOptions[0].textContent}${$('#decAuto').checked && !session.replay && !session.simulated ? ', hopping channels' : ''}`);
@@ -1062,7 +1079,7 @@ $('#followViews').addEventListener('click', () => {
 });
 setInterval(() => { if (follower.active) { drawFollow(); drawTrack(); if (anomOn()) { const f = watcher.tick(Date.now() / 1000); if (f) { f.point = track.points.at(-1) || null; log('[flag] ' + f.text); logFlag(f); hint(f); drawFlags(); } } } }, 1000);
 
-$('#gate').addEventListener('change', () => { gateCal.key = null; gateTally = new GateTally(); showGate($('#gate').value === 'all' ? '' : 'Waiting for a signal…'); });
+$('#gate').addEventListener('change', () => { resetGate(); showGate($('#gate').value === 'all' ? '' : 'Waiting for a signal…'); });
 $('#hold').addEventListener('change', () => { spectrum.resetHold(); $('#holdreset').disabled = $('#hold').value === 'live'; });
 $('#holdreset').addEventListener('click', () => spectrum.resetHold());
 

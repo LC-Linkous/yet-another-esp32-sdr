@@ -2,6 +2,22 @@
 
 ## [Unreleased] — task-first layout
 
+### BLE advertisements that say something, and groundwork for several boards
+
+- **Five advertising payloads are read**: BTHome v2 sensors, Ruuvi tags
+  (formats 3 and 5), iBeacon, Eddystone (URL, UID, telemetry) and drone
+  Remote ID (ID, position, operator, description). The Info column shows
+  the readings ("BTHome: 21.5 °C, 45 %, battery 87 %"), the opened row
+  lists each one, and the filter has a `payload` field. Checked against
+  the examples each format publishes, and against two thousand malformed
+  packets. Nothing new is needed from the radio: these are packets the
+  BLE decoder already had.
+- **The page's one connection is now a board in a rack**
+  (`web/js/device/rack.js`). Nothing looks or behaves differently: it is
+  the first step towards holding several boards at once, taken alone so
+  that anything it broke would show. Each board has its own capture loop
+  and its own measurements for waiting on a signal.
+
 ### Check hardware: three faults the first readings showed
 
 - **Fixed: false peaks where two tunings met.** The receiver makes a spur

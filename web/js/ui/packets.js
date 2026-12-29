@@ -131,7 +131,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     const f = p.fields || {};
     const info = p.truncated ? '(truncated by the end of the burst)'
       : f.summary != null ? f.summary                                     // 802.15.4: MAC/NWK/6LoWPAN summary
-      : [f.name && `“${f.name}”`, f.company, f.txPower != null && `${f.txPower} dBm`].filter(Boolean).join(' · ');
+      : [f.name && `“${f.name}”`, f.payload ? f.payload.text : f.company, f.txPower != null && `${f.txPower} dBm`].filter(Boolean).join(' · ');   // a payload that was read says more than the maker's name
     return [
       (p.t - state.t0).toFixed(1) + ' s', String(p.channel ?? ''), p.type || '',
       p.addr || '—',
@@ -155,7 +155,11 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
       dt.textContent = k; dd.textContent = show(v); dl.append(dt, dd);
     };
     for (const [k, v] of Object.entries(p)) if (k !== 'fields' && k !== 'raw' && (v == null || typeof v !== 'object')) add(k, v);
-    for (const [k, v] of Object.entries(p.fields || {})) add(k, v);
+    for (const [k, v] of Object.entries(p.fields || {})) {
+      if (k !== 'payload') { add(k, v); continue; }
+      add('payload', v.text);                                 // what the advertisement says (decode/bleadv.js), then each reading on its own line
+      for (const [name, value] of Object.entries(v.values || {})) add(`· ${name}`, Array.isArray(value) ? value.join(', ') : value);
+    }
     for (const [k, v] of Object.entries(p)) if (k !== 'fields' && v != null && typeof v === 'object') add(k, v);
     add('bytes', p.raw ? p.raw.replace(/(..)(?=.)/g, '$1 ') : 'none (truncated or CRC failed)');
 

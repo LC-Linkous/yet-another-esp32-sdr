@@ -22,6 +22,7 @@
  */
 
 import { channelize, fmDemod, mean } from './dsp.js';
+import { dissectAdv } from './bleadv.js';
 
 export const ADV_CHANNELS = [
   { ch: 37, mhz: 2402 },
@@ -33,7 +34,7 @@ const OUT_RATE = 4e6, SPS = 4;                 // 4 MS/s, 4 samples per 1 µs sy
 const MAX_ERRS = 1;                            // AA bit errors tolerated at detection
 
 export const PDU_TYPES = ['ADV_IND', 'ADV_DIRECT_IND', 'ADV_NONCONN_IND', 'SCAN_REQ', 'SCAN_RSP', 'CONNECT_IND', 'ADV_SCAN_IND', 'ADV_EXT_IND'];
-const COMPANIES = { 0x0006: 'Microsoft', 0x004c: 'Apple', 0x0075: 'Samsung', 0x00e0: 'Google', 0x02e5: 'Espressif', 0x0059: 'Nordic', 0x0087: 'Garmin', 0x012d: 'Sony' };
+const COMPANIES = { 0x0006: 'Microsoft', 0x004c: 'Apple', 0x0075: 'Samsung', 0x00e0: 'Google', 0x02e5: 'Espressif', 0x0059: 'Nordic', 0x0087: 'Garmin', 0x012d: 'Sony', 0x0499: 'Ruuvi' };
 
 /** Whiten/dewhiten a bit array (transmission order) in place. */
 export function whitenBits(bits, channel) {
@@ -83,8 +84,8 @@ const macStr = bytes => [...bytes].reverse().map(b => b.toString(16).padStart(2,
 
 /** Parse AD structures (flags, names, manufacturer, …) out of ADV payload bytes. */
 export function parseAdFields(bytes) {
-  const out = {};
-  let k = 0;
+  const out = {}, service = [];
+  let k = 0, maker = null;
   while (k + 1 < bytes.length) {
     const len = bytes[k]; if (len === 0 || k + 1 + len > bytes.length + 0) break;
     const type = bytes[k + 1], data = bytes.subarray(k + 2, k + 1 + len);
@@ -93,10 +94,14 @@ export function parseAdFields(bytes) {
     } else if (type === 0xff && data.length >= 2) {
       const id = data[0] | (data[1] << 8);
       out.company = COMPANIES[id] || '0x' + id.toString(16).padStart(4, '0');
-    } else if (type === 0x01 && data.length) out.flags = data[0];
+      maker ??= { id, data: data.subarray(2) };
+    } else if (type === 0x16 && data.length >= 2) service.push({ uuid: data[0] | (data[1] << 8), data: data.subarray(2) });   // service data, 16-bit UUID
+    else if (type === 0x01 && data.length) out.flags = data[0];
     else if (type === 0x0a && data.length) out.txPower = data[0] << 24 >> 24;
     k += 1 + len;
   }
+  // an open format that says something readable (a sensor's readings, a beacon's identity): see bleadv.js
+  const payload = dissectAdv({ service, maker }); if (payload) out.payload = payload;
   return out;
 }
 

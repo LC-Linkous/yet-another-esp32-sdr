@@ -120,6 +120,24 @@ dock under the views lists what was decoded: *Packets* one row each,
   next packet that passes the filter.
 - *Export* writes JSON or a pcap file for Wireshark.
 
+**What a BLE advertisement says.** For five open formats the Info column
+shows the contents instead of just the maker's name, and the opened row lists
+each reading:
+
+| Format | What is shown |
+|---|---|
+| BTHome v2 | Sensor readings: temperature, humidity, battery, pressure, doors, buttons and the rest of its object table. Encrypted ones are marked as such and not read |
+| Ruuvi (formats 3 and 5) | Temperature, humidity, pressure, acceleration, battery |
+| iBeacon | Its UUID, major and minor |
+| Eddystone | The URL, the UID, or its telemetry (battery, temperature, uptime) |
+| Drone Remote ID | The aircraft's ID and type, its position, height and speed, its operator's ID and position, its free-text description |
+
+These need no setting: they are read from BLE advertising packets as they
+are decoded. `payload == bthome` in the filter shows one format, `has
+payload` all five. Remote ID carries the position of an aircraft and of the
+person flying it; it is broadcast for anyone to read, and it is still someone
+else's data, so exports that hold it belong with the files you keep private.
+
 ## The packet filter
 
 ![The packet dock with an expression in the filter box and the saved filters under it](../media/packets-filter.png)
@@ -148,7 +166,8 @@ table then keeps the last filter that could).
 | `a && b`, `a \|\| b`, `!a`, `( … )` | and, or, not, grouping; the words `and`, `or`, `not` work too |
 
 Fields: `t` (seconds since the first packet), `ch`, `proto`, `type`, `addr`,
-`rssi`, `snr`, `len`, `crc`, `info`, `name`, `company`, `raw` (the bytes as
+`rssi`, `snr`, `len`, `crc`, `info`, `name`, `company`, `payload` (`bthome`,
+`ruuvi`, `ibeacon`, `eddystone` or `remoteid`), `raw` (the bytes as
 hex), `source`, `id`, `seq`. The *Filter help* fold on the page lists them.
 
 **Filter on a cell**: right-click any cell in the table. *Show only this*
