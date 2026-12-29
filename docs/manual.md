@@ -33,7 +33,7 @@ recordings, so the addresses in them are made up.
 10. [Recording and replay](#recording-and-replay)
 11. [Settings](#settings)
 12. [Diagnostics and the self-test](#diagnostics-and-the-self-test)
-13. [The Firmware page](#the-firmware-page)
+13. [The Firmware tab](#the-firmware-tab)
 14. [Keyboard](#keyboard)
 15. [What to keep private](#what-to-keep-private)
 
@@ -199,10 +199,10 @@ they vary (±).
   I/Q. The packet export does carry each packet's board, times and every
   board that heard it.
 - Every board added opens the browser's port picker, where all boards look
-  alike. A name stored on the board (Check hardware, on the Firmware page)
+  alike. A name stored on the board (Check hardware, on the Firmware tab)
   is what tells them apart in the list.
 - Only boards running the SDR receiver can be added here. A signal source,
-  test tone or sniffer is still driven from the Firmware page.
+  test tone or sniffer is still driven from the Firmware tab.
 
 The captures-per-second figure is also the quickest check of a USB hub: if
 it falls on every board as boards are added, they are sharing one link.
@@ -309,7 +309,7 @@ What to keep in mind:
 #### Measuring with a board that transmits
 
 The **Measure** view uses a board running this project's *Test tone* or
-*Signal source* image (flash them from the Firmware page). **+ Transmitter**
+*Signal source* image (flash them from the Firmware tab). **+ Transmitter**
 connects one beside the receivers. It takes no captures: the page tells it
 what to send while every connected receiver measures.
 
@@ -358,10 +358,9 @@ The page is one frame: a bar across the top, the *I want to* row under it,
 then the controls in a sidebar on the left and the main area, with its
 tabs, on the right.
 
-- **The top bar** stays in view as you scroll. Left to right: *Hide
-  controls*, the ways in (board, simulator, recording), the board's name
+- **The top bar** stays in view as you scroll. Left to right: the ways in (board, simulator, recording), the board's name
   once connected with its stored label if it has one, then *Record*, *Stop*
-  and *Download*, and the links to the Firmware page, About and the source.
+  and *Download*, and the links to About and the source.
 - **I want to**: one press sets the page up for a job. The solid buttons
   tune, choose a decoder and bring the plots back. The three with a dashed
   edge open a tab instead: *Follow a device* (Devices), *Survey a band*
@@ -380,6 +379,7 @@ tabs, on the right.
   | Devices | the device list, then the windows (where the Track view opens when you follow a device) |
   | Measure | buttons that open the Survey, Measure and Boards views, Compare boards and the self-test, then the windows and the dock |
   | Recordings | the folder recordings are written into, the list of them with replay, a note for each, and what goes into one |
+  | Firmware | flashing a board, and the tabs for a flashed board: Check a board, Check hardware, Signal source, Test tone, Sniffer |
   | Settings | General (remembered controls, saved setups, the tab to open on, addresses by default, what the browser keeps), Advanced, Board and Diagnostics |
 
   The console is under every tab. The tab is remembered, and is in the
@@ -392,8 +392,8 @@ tabs, on the right.
   capturing, waiting on the board for a signal, measuring the noise, paused,
   holding one capture, which decoder is running, whether a device is
   followed and whether a filter is on.
-- **Hide controls** (top bar) takes the sidebar away and gives the plots
-  its width. A line at the right of the *I want to* row then still shows
+- **The sidebar button**, the small icon to the left of *I want to*, takes
+  the sidebar away and gives the plots its width. A line at the right of the *I want to* row then still shows
   the frequency, rate, gain, send mode and decoder. The sidebar hides by
   itself while a device is followed and comes back when the follow ends.
 - **Minimise** on a panel (spectrum, dock, console) folds it down to its
@@ -406,7 +406,7 @@ tabs, on the right.
   chip receives over part of that (the *Board* tab says which).
 - **Jump to band**: tunes to the middle of a band and stops channel
   hopping. The list holds the presets and any bands you added under *Check
-  hardware* on the Firmware page; a band outside the chip's measured range
+  hardware* on the Firmware tab; a band outside the chip's measured range
   says so.
 - **Hardware AGC / manual gain**: AGC follows the signal. Manual gain holds
   still, which is what level comparisons need.
@@ -1037,7 +1037,9 @@ decoders and, on the ya-esp32-sdr build, measures how much of the time the
 radio listens while it waits for a signal. Its JSON report holds counts only
 and is safe to share.
 
-## The Firmware page
+## The Firmware tab
+
+The firmware tools are the **Firmware** tab of the main area. They were a page of their own until 29 December 2026; a link to the old page, `firmware.html`, lands on the tab. The tool's own connection (the top bar) and the connections these tabs make are separate, so the tool can hold a receiver while a tab here drives a signal source or a sniffer on another port. To flash a board the tool is connected to, disconnect it in the top bar first.
 
 ![Flash a board: one tab per firmware image](../media/firmware-flash.png)
 
@@ -1106,7 +1108,7 @@ These work when no box, button or table row has the focus:
 | ← → | while following: the packet before or after, as in the Track view |
 | Esc | back to the newest packet; also closes the cell menu |
 
-Firmware page tabs: arrow keys, Home, End. Packet table: Tab to a row, Enter
+Firmware tab's tabs: arrow keys, Home, End. Packet table: Tab to a row, Enter
 to open it. The cell menu is opened with a right-click (there is no key for
 it yet).
 
@@ -1230,7 +1232,7 @@ their work and carries their licence.
 
 ### Building the firmware yourself
 
-Not needed to use the site: the Firmware page flashes builds made by the
+Not needed to use the site: the Firmware tab flashes builds made by the
 repository's workflow. For changing the firmware, or building exactly what
 you flash.
 
@@ -1362,7 +1364,7 @@ node tools/serve.mjs
 serves the pages from the repository folder, prints the address and opens it
 in your browser; a board connects as on the live site. It needs Node 22 or
 newer. `node tools/serve.mjs --page firmware --firmware fetch` opens the
-Firmware page with the published builds downloaded. The README's *Run your own copy* section has the settings, the `.env`
+Firmware tab with the published builds downloaded. The README's *Run your own copy* section has the settings, the `.env`
 file, and what opening it to other devices on your network means. The live
 site never depends on it.
 

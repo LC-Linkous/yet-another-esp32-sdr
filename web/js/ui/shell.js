@@ -3,7 +3,7 @@
 // remembered. It moves nothing and owns no control: each panel in the page says
 // which tabs it belongs to (data-tabs="plots measure"), and this shows the ones
 // that belong to the chosen tab.
-export const TABS = ['plots', 'packets', 'devices', 'measure', 'recordings', 'settings'];
+export const TABS = ['plots', 'packets', 'devices', 'measure', 'recordings', 'firmware', 'settings'];
 const KEY_TAB = 'ya-esp32-sdr.tab', KEY_START = 'ya-esp32-sdr.startTab', KEY_ALONG = 'ya-esp32-sdr.pktAlongside', KEY_CARDS = 'ya-esp32-sdr.sidecards';
 
 /** True when a panel marked data-tabs="…" is shown on `tab`. The packet dock leaves the Plots tab when "packets under the plots" is off. */
@@ -89,8 +89,11 @@ export function initShell({ openView = () => {}, setDockTab = () => {}, onLayout
   if (win.ResizeObserver) new win.ResizeObserver(measure).observe(bar);
   $('#stripToggle').addEventListener('click', () => win.setTimeout(onLayout, 0));
 
-  win.addEventListener('hashchange', () => { const t = tabFromHash(win.location.hash); if (t) show(t, { hash: false }); });
+  // an address may also name a part of the Firmware tab (#hardware, #sniffer…): that opens the tab, and the tab opens the part
+  const inFirmware = hash => { const id = String(hash || '').replace(/^#/, ''); return !!id && !!doc.getElementById?.(id)?.closest?.('#fwPage'); };
+  const fromAddress = () => tabFromHash(win.location.hash) || (inFirmware(win.location.hash) ? 'firmware' : null);
+  win.addEventListener('hashchange', () => { const t = fromAddress(); if (t) show(t, { hash: false }); });
   // the address first, then the tab chosen in Settings ("Open on"), then the tab the page was left on
-  show(tabFromHash(win.location.hash) || read(KEY_START, '') || read(KEY_TAB, 'plots'), { remember: false, hash: false }) || show('plots', { remember: false, hash: false });
+  show(fromAddress() || read(KEY_START, '') || read(KEY_TAB, 'plots'), { remember: false, hash: false }) || show('plots', { remember: false, hash: false });
   return { show, tab: () => tab };
 }

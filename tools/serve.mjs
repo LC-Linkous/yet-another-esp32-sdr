@@ -34,7 +34,7 @@ import { networkInterfaces } from 'node:os';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULTS = { port: 8000, host: '127.0.0.1', browser: '', page: 'tool', firmware: '' };
-const PAGES = { tool: '', firmware: 'firmware.html', about: 'about.html' };
+const PAGES = { tool: '', firmware: '#firmware', about: 'about.html' };   // the firmware tools are a tab of the tool
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
   '.bin': 'application/octet-stream', '.sigmf': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8' };

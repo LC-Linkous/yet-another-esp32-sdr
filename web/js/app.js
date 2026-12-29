@@ -1385,7 +1385,7 @@ function stripLine() {
     gateSel.value !== 'all' ? 'send: ' + gateSel.selectedOptions[0].textContent : null, dec.value !== 'off' ? dec.selectedOptions[0].textContent + ($('#decAuto').checked ? ', hopping' : '') : 'decoder off'].filter(Boolean).join(' · ');
 }
 function foldStrip(fold) {
-  $('#stripBody').hidden = fold; $('#stripSummary').hidden = !fold; $('#stripToggle').textContent = fold ? 'Show controls' : 'Hide controls'; $('#stripToggle').setAttribute('aria-expanded', String(!fold));
+  $('#stripBody').hidden = fold; $('#stripSummary').hidden = !fold; $('#stripToggle').setAttribute('aria-label', fold ? 'Show the sidebar' : 'Hide the sidebar'); $('#stripToggle').setAttribute('aria-expanded', String(!fold));
   if (fold) $('#stripSummary').textContent = stripLine();
   dispatchEvent(new Event('resize'));
 }

@@ -29,7 +29,13 @@ for (const t of Object.values(TASKS)) assert.ok(TABS.includes(t.tab));
 for (const view of [...Object.values(TASKS).map(t => t.view).filter(Boolean), ...[...html.matchAll(/id="measureTools"[\s\S]*?<\/div>/g)][0][0].matchAll(/data-view="([a-z]+)"/g)].map(v => Array.isArray(v) ? v[1] : v))
   assert.ok(html.includes(`class="viewblock" data-view="${view}"`), `the ${view} view exists`);
 for (const card of ['boards', 'tune', 'display', 'decode']) assert.ok(html.includes(`data-card="${card}"`), `${card} card`);
-assert.ok(html.indexOf('id="stripToggle"') < html.indexOf('class="presets"') && html.indexOf('class="presets"') < html.indexOf('id="shell"'), 'top bar, then the tasks, then sidebar and main area');
+assert.ok(html.indexOf('id="sourcebar"') < html.indexOf('class="presets"') && html.indexOf('class="presets"') < html.indexOf('id="shell"'), 'top bar, then the tasks, then sidebar and main area');
+assert.ok(html.indexOf('class="presets"') < html.indexOf('id="stripToggle"') && html.indexOf('id="stripToggle"') < html.indexOf('class="presetlead"'), 'the sidebar button sits beside "I want to", not in the top bar');
+assert.ok(/id="stripToggle"[^>]*aria-label="Hide the sidebar"/.test(html) && /id="stripToggle"[^>]*>\s*<svg/.test(html), 'an icon, with its name for a screen reader');
+// the firmware tools are a tab: their markup is in the page, the old page only forwards, and no id is used twice
+assert.ok(html.includes('id="fwPage" data-tabs="firmware"') && html.includes('id="fwCards"') && html.includes('id="hwConnect"') && html.includes('js/firmware-page.js'));
+assert.ok(!/href="firmware\.html"/.test(html), 'no link to the old page');
+{ const old = readFileSync(new URL('../web/firmware.html', import.meta.url), 'utf8'); assert.ok(old.includes("location.replace('./#' + (location.hash.slice(1) || 'firmware'))") && !old.includes('<main') && old.length < 1500, 'firmware.html forwards old links to the tab'); }
 assert.ok(html.indexOf('id="sidebar"') < html.indexOf('id="stripBody"') && html.indexOf('id="stripBody"') < html.indexOf('id="mainArea"'), 'the controls are in the sidebar');
 
 // ---- behaviour, on a small stand-in document ----

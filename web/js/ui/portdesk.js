@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * One board connection for the whole Firmware page.
+ * One board connection for the whole Firmware tab (the tool's own connection, in the top bar, is separate).
  *
  * Every tab that can open a serial port registers here as a holder. A tab
  * that is about to open a port calls takePort() first, and any other tab
@@ -46,7 +46,7 @@ export function portChanged() {
     const off = make('button', 'small', 'Disconnect'); off.type = 'button';
     off.addEventListener('click', async () => { off.disabled = true; await takePort(null, '.'); });
     parts.push(off);
-  } else parts.push(make('span', 'linktab', 'This page holds no port, so the main tool or a flash can use the board.'));
+  } else parts.push(make('span', 'linktab', 'These tabs hold no port, so a flash or the tool can use the board.'));
   strip.replaceChildren(...parts);
 }
 

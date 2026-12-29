@@ -2,6 +2,23 @@
 
 ## [Unreleased] — task-first layout
 
+### Firmware is a tab of the tool; the sidebar button moved
+
+- **The Firmware page is now the Firmware tab** of the main area, between
+  Recordings and Settings: flashing, and the five tabs for a flashed board,
+  unchanged inside. `firmware.html` remains only to forward old links, and
+  a link to one of its parts (`firmware.html#hardware`) still opens that
+  part. *About* and *Source* stay as links in the top bar.
+- The tool's connection and the Firmware tab's connections are separate, as
+  they were across two browser tabs: the tool can hold a receiver while a
+  signal source or sniffer is driven on another port. Flashing a board the
+  tool holds still needs a Disconnect in the top bar first.
+- **The sidebar button** is an icon to the left of *I want to*, no longer
+  *Hide controls* in the top bar.
+- With the Firmware link and that button gone, the top bar fits on one row
+  at 1500 px wide.
+- `node tools/serve.mjs --page firmware` opens the tab.
+
 ### Look: tone, contrast, colours, text size
 
 - **The page now follows the computer** until you choose: its light or dark

@@ -28,7 +28,7 @@ s = storage({}); run(s); assert.deepEqual(s.dump(), { 'ya-esp32-sdr.moved': '1' 
 // storage switched off: no error reaches the page
 assert.doesNotThrow(() => new Function('window', script)({ get localStorage() { throw new Error('denied'); } }));
 // every page loads it before anything else reads a setting
-for (const [page, src] of [['web/index.html', 'js/moved.js'], ['web/firmware.html', 'js/moved.js'], ['web/about.html', 'js/moved.js']]) {
+for (const [page, src] of [['web/index.html', 'js/moved.js'], ['web/about.html', 'js/moved.js']]) {
   const html = readFileSync(join(root, page), 'utf8'), at = html.indexOf(`<script src="${src}`); assert.ok(at > 0, `${page} loads moved.js`);
   const first = html.search(/localStorage|<script type="module"/); assert.ok(first < 0 || at < first, `${page}: before the first use of storage`);
 }

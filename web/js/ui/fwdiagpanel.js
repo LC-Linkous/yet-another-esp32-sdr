@@ -16,7 +16,7 @@ const MARK = { ok: '✔', warn: '!', fail: '✖', info: '·' };
 
 /** @param o.loadPublished() -> Promise<(imageId, target) => { version, git_revision, build_timestamp } | null> */
 export function initDiagPanel({ canSerial, loadPublished }) {
-  const ui = Object.fromEntries(['Run', 'Again', 'Disconnect', 'State', 'Findings', 'Steps', 'StepsWrap', 'Log', 'Cmd', 'Send', 'Download'].map(k => [k, byId('diag' + k)]));
+  const ui = Object.fromEntries(['Run', 'Again', 'Disconnect', 'State', 'Findings', 'Steps', 'StepsWrap', 'Log', 'Cmd', 'Send', 'Download'].map(k => [k, byId(k === 'Download' ? 'fwDiagDownload' : 'diag' + k)]));   // the tool has a diagDownload of its own
   let frames = 0, stray = [], report = null, busy = false, chosen = false, idle = null, chip = null;
   const RELEASED = ' The port is released, so the main tool and the other tabs can use this board.';
   const log = t => { ui.Log.textContent = (ui.Log.textContent + t + '\n').split('\n').slice(-300).join('\n'); ui.Log.scrollTop = ui.Log.scrollHeight; };

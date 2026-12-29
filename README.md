@@ -24,7 +24,7 @@ See [Scope and limits](#scope-and-limits).
 
 ## Use it
 
-1. Flash a board from the [Firmware page](https://lc-linkous.github.io/yet-another-esp32-sdr/firmware.html)
+1. Flash a board from the [Firmware tab](https://lc-linkous.github.io/yet-another-esp32-sdr/#firmware)
    in Chrome or Edge. It offers two receiver images: ESPARGOS's ESP-SDR
    unchanged, and this project's build of it with a few added commands.
    ESPARGOS's own [browser installer](https://espargos.net/espsdr/app/flash.html)
@@ -305,7 +305,7 @@ Other things you may want from the same folder:
 
 ```bash
 node tools/serve.mjs --browser edge                      # open in Edge, whatever the system browser is
-node tools/serve.mjs --page firmware --firmware fetch    # the Firmware page, with the published builds downloaded
+node tools/serve.mjs --page firmware --firmware fetch    # the Firmware tab, with the published builds downloaded
 node tools/xw_source.mjs                                 # is firmware/sdr-xw still ESP-SDR plus the listed changes?
 ```
 
@@ -346,14 +346,14 @@ need, or give the same thing as a flag, which wins over the file.
 | `YA_ESP32_SDR_PORT` | `--port` | The port. If it is taken, the next free one is used and printed. | `8000` |
 | `YA_ESP32_SDR_BROWSER` | `--browser` | `edge`, `chrome` or `firefox`, the full path of a program, or `none` to only print the address. | your system's default browser |
 | `YA_ESP32_SDR_PAGE` | `--page` | The page that opens: `tool`, `firmware` or `about`. | `tool` |
-| `YA_ESP32_SDR_FIRMWARE` | `--firmware` | What the Firmware page offers: `fetch` downloads the published builds into `web/firmware/` first; a folder serves your own builds from it. | whatever is in `web/firmware/` |
+| `YA_ESP32_SDR_FIRMWARE` | `--firmware` | What the Firmware tab offers: `fetch` downloads the published builds into `web/firmware/` first; a folder serves your own builds from it. | whatever is in `web/firmware/` |
 | `YA_ESP32_SDR_HOST` | `--host` | Who can open the page. See below. | `127.0.0.1` |
 
 ```bash
 node tools/serve.mjs --browser edge --page firmware --firmware fetch
 ```
 
-The Firmware page has nothing to flash until the builds are there: they are
+The Firmware tab has nothing to flash until the builds are there: they are
 made by this repository's workflow and kept as GitHub releases, not in the
 repository. `--firmware fetch` downloads them (that needs GitHub, but not
 the hosted site); after that they stay in `web/firmware/`.
@@ -391,7 +391,7 @@ way.
 
 ## Build the firmware
 
-You do not need to: the Firmware page flashes builds made by this
+You do not need to: the Firmware tab flashes builds made by this
 repository's workflow. This is for changing the firmware, or for building
 exactly what you flash.
 
@@ -471,7 +471,7 @@ node tools/xw_source.mjs
 sh firmware/test/run.sh
 ```
 
-The Firmware page offers an image only when it has a build for every chip
+The Firmware tab offers an image only when it has a build for every chip
 the image lists, made from a commit with nothing uncommitted. For one board
 and one build, `idf.py flash` is the way.
 

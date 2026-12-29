@@ -39,7 +39,7 @@ try {
       const base = f.endsWith('.html') ? dirname(f) : dirname(f); assert.ok(existsSync(resolve(base, m[1])), `${f}: ${m[1]} exists`);
     }
     if (f.endsWith('.html')) { for (const m of text.matchAll(/\b(?:src|href)="((?!https?:)[^"]+\.(?:js|css))(\?[^"]*)?"/g)) assert.equal(m[2], '?v=abc1234', `${f}: ${m[0]}`);
-      assert.match(text, /data-build[^>]*>abc1234</, `${f} says which build it is`); }
+      if (!/firmware\.html$/.test(f)) assert.match(text, /data-build[^>]*>abc1234</, `${f} says which build it is`); }   // firmware.html only forwards to the Firmware tab
   }
   assert.ok(imports > 100, `${imports} imports checked`);
   assert.equal(stampSite(copy, 'abc1234'), 0, 'a second run changes no file');

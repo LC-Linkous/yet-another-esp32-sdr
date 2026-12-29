@@ -38,7 +38,7 @@ function run({ stored = {}, media = [], storage = true } = {}) {
   const r = run({ storage: false }); assert.equal(r.root.dataset.theme, 'dark'); assert.ok(r.look.set('theme', 'sepia')); assert.equal(r.root.dataset.theme, 'sepia');
 }
 // every page loads it in its head, before the stylesheet, and none sets the theme by hand any more
-for (const page of ['index.html', 'about.html', 'firmware.html']) {
+for (const page of ['index.html', 'about.html']) {
   const html = readFileSync(new URL('../web/' + page, import.meta.url), 'utf8');
   assert.ok(html.indexOf('js/look.js') > 0 && html.indexOf('js/look.js') < html.indexOf('</head>') && html.indexOf('js/moved.js') < html.indexOf('js/look.js'), page);
   assert.ok(!html.includes("getItem('ya-esp32-sdr.theme')"), `${page} leaves it to look.js`);

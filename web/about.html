@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.62.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.62.0">
+<script src="js/look.js?v=1.63.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.63.0">
 </head>
 <body>
 <div class="wrap">
@@ -21,7 +21,7 @@
   <nav aria-label="Page">
     <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
     <a href="./">Back to the tool</a>
-    <a href="firmware.html">Firmware</a>
+    <a href="./#firmware">Firmware</a>
     <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr">Source</a>
   </nav>
 </header>
@@ -53,7 +53,7 @@
     <li><strong>Packets:</strong> a table with a filter language in the manner of Wireshark, and for any packet the burst it was decoded from: hold the views on it, or save its I/Q.</li>
     <li><strong>One device over time:</strong> follow a device, see its level, frequency offset and timing as tracks, have changes flagged for interest against a baseline, and keep a log. A census counts the devices that come and go.</li>
     <li><strong>Recording:</strong> SigMF archives that replay in the page and open in GNU Radio and inspectrum; packets export as JSON or pcap for Wireshark.</li>
-    <li><strong>Firmware:</strong> the <a href="firmware.html">Firmware page</a> flashes a board from the browser and checks it afterwards: what it runs, its health, what each band holds, and whether the antenna is doing its work.</li>
+    <li><strong>Firmware:</strong> the <a href="./#firmware">Firmware tab</a> of the tool flashes a board from the browser and checks it afterwards: what it runs, its health, what each band holds, and whether the antenna is doing its work.</li>
     <li><strong>Console:</strong> every command and reply, a box to type firmware commands, and pause, interrupt and reset for a stuck link.</li>
   </ul>
   <p>Nothing is installed, and the samples never leave the tab. The site is static files; the only outside request is for its web fonts, and the firmware it flashes is served from this same site.</p>
@@ -64,15 +64,15 @@
 <section class="panel" id="setup">
   <h2>Set up a board</h2>
   <ol class="setupsteps">
-    <li><strong>Put the firmware on it.</strong> Open the <a href="firmware.html">Firmware page</a> in Chrome or Edge on a laptop or desktop and flash one of the two
+    <li><strong>Put the firmware on it.</strong> Open the <a href="./#firmware">Firmware tab</a> of the tool in Chrome or Edge on a laptop or desktop and flash one of the two
       <em>SDR receiver</em> images. The stock one is ESPARGOS's ESP-SDR built without change. The ya-esp32-sdr build is the same firmware with a few added commands:
       details of each capture, board health, a name for the board, and waiting on the board for a signal. The chip is detected and each file is checked before it is written.
       <strong>Flashing replaces whatever firmware is on the board.</strong> If the board cannot be reached, hold its BOOT button while connecting.</li>
     <li><strong>Reset the board</strong> if it stays silent: press its reset button or unplug and replug it. A board that was held in its download mode to flash it,
       which is usual when replacing CircuitPython or another firmware that owns the USB port, does not start by itself; it can take a second try.
-      <em>Check a board</em> on the Firmware page tells you what the board is running and whether it answers as it should.</li>
+      <em>Check a board</em> on the Firmware tab tells you what the board is running and whether it answers as it should.</li>
     <li><strong>Open <a href="./">the tool</a></strong>, click <em>Connect board</em>, and pick the port named <em>USB JTAG/serial</em>
-      (on Windows it may show as <em>USB Serial Device</em>). Only one browser tab can hold the port, so disconnect on the Firmware page first.</li>
+      (on Windows it may show as <em>USB Serial Device</em>). Only one browser tab can hold the port, so disconnect the tabs under Firmware first.</li>
     <li><strong>Pick what to look at:</strong> <em>Scan 2.4 GHz</em>, or one of the <em>Decode</em> presets.</li>
   </ol>
   <p>No board? <em>Try simulator</em> runs a simulated ESP32-S3, and <em>Open recording…</em> plays a <code>.sigmf</code> file through
@@ -98,7 +98,7 @@
   </div>
   <p class="hint">"Matched" means the board answered every command the tool relies on, in the form the tool expects: a wire-level check, not a statement about radio performance.
     The runs, and what each showed, are kept in the repository's <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/tree/main/hardware-log">hardware log</a>.
-    The tool's own self-test (Diagnostics tab) and <em>Check hardware</em> on the Firmware page tell you about the board in front of you.</p>
+    The tool's own self-test (Diagnostics tab) and <em>Check hardware</em> on the Firmware tab tell you about the board in front of you.</p>
 </section>
 
 <section class="panel" id="limits">
@@ -108,7 +108,7 @@
     <li><strong>It samples the air; it does not hear everything.</strong> A capture is a window of a fifth of a millisecond to four milliseconds, followed by a gap of about 43 ms
       while the samples travel to the computer. The <em>% duty</em> readout shows the share of time the radio was listening: from 0.4 % at 80 MS/s to 8 % at 4 MS/s on a C5.
       With the ya-esp32-sdr build the board can wait for a signal itself and send only captures that hold one, which raises the share while it waits; how far has not been measured on a board yet.</li>
-    <li><strong>The tool is receive-only.</strong> It never transmits, and neither receiver image does. Two other images on the Firmware page, the signal source and the test tone,
+    <li><strong>The tool is receive-only.</strong> It never transmits, and neither receiver image does. Two other images on the Firmware tab, the signal source and the test tone,
       exist to transmit known signals for testing a receiver: they are separate firmware that you flash on purpose, and each says what it sends.</li>
     <li><strong>No continuous audio and no real-time wideband monitoring.</strong> AM, FM and SSB demodulation need an unbroken stream.</li>
     <li><strong>Decoders report what they could prove.</strong> A frame cut off by the end of the window is marked truncated, a failed checksum is never
@@ -118,7 +118,7 @@
     <li><strong>Levels are uncalibrated.</strong> Readings are dBFS until you set a one-point calibration in the Advanced tab; gain steps are table entries, not dB.</li>
     <li><strong>Tuning depends on the chip.</strong> The firmware accepts 100 to 6000 MHz on every board and cannot tell whether it locked. Measured by ESPARGOS, the C3 and S3 receive from about 1850 to 2750 MHz, and the C5 from 2200 to 2650 and 5180 to 5805 MHz; the tool says so when you tune outside your board's range.
       No range is published for the C6; in this project's readings of 28 December 2026 it showed signals from 1940 to 2600 MHz, and nothing more is claimed for it.
-      <em>Check hardware</em> on the Firmware page measures any range on your own board.</li>
+      <em>Check hardware</em> on the Firmware tab measures any range on your own board.</li>
     <li><strong>5 GHz needs an ESP32-C5.</strong> With one, <em>Scan 5 GHz</em> and <em>Decode 5 GHz Wi-Fi</em> unlock, with channels 36 to 165 in the picker, the overlay and occupancy. At 5 GHz the decoder reads the header of each frame (rate, length, airtime), one 20 MHz channel at a time; a 40 or 80 MHz frame is recognised when the span covers more than one of its channels.</li>
   </ul>
 </section>
@@ -129,7 +129,7 @@
     <strong>ESP-SDR burst protocol 6</strong>, as of upstream commit
     <a href="https://github.com/ESPARGOS/esp-sdr/commit/3ab3b65bb62f2d9427ee33c2c3b627427e729294"><code>3ab3b65</code></a> (16 November 2026).
     That commit is pinned as this project's reference; it is not the only ESP-SDR the tool talks to.</p>
-  <p>This repository builds five images, each from the source named on its tab of the <a href="firmware.html">Firmware page</a>:</p>
+  <p>This repository builds five images, each from the source named on its tab under <a href="./#firmware">Firmware</a>:</p>
   <ul>
     <li><strong>SDR receiver, stock ESP-SDR:</strong> the pinned commit, built without any change.</li>
     <li><strong>SDR receiver, ya-esp32-sdr build:</strong> the same commit with a few added commands. Every one starts with <code>XW_</code>, and the tool uses one only when the board lists it,
@@ -162,7 +162,7 @@ node tools/serve.mjs</pre>
       <p>It prints an address, opens it in your browser and serves the pages until you press Ctrl+C. A board connects as it does here.
         The foot of each page then says <code>build dev</code>.</p>
 <pre class="cli">node tools/serve.mjs --page firmware --firmware fetch</pre>
-      <p>opens the Firmware page with the published builds downloaded.</p>
+      <p>opens the Firmware tab with the published builds downloaded.</p>
     </div>
     <div>
       <h3 class="subhead">The receiver firmware</h3>

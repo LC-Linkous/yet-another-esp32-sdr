@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The Firmware page: one card per image in firmware/index.json, and flashing
+ * The Firmware tab of the tool: one card per image in firmware/index.json, and flashing
  * the image's build for whatever chip is on the chosen port.
  */
-import { initTheme } from './ui/theme.js';
 import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks } from './ui/firmware.js';
 import { flash } from '../flasher/flasher.js';
 import { settingsPart, DEFAULT_SETTINGS, WIFI5_ALLOWED } from './decode/xwsource.js';
@@ -22,7 +21,6 @@ const link = (text, href) => { const a = el('a', null, text); a.href = href; ret
 const BASE = new URL('../firmware/', import.meta.url);          // web/firmware/, filled in when the site is deployed
 const getJson = async url => { const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${r.status}`); return r.json(); };
 
-initTheme(byId('themeToggle'));
 const canFlash = 'serial' in navigator;
 byId('fwNoSerial').hidden = canFlash;
 
@@ -84,7 +82,7 @@ async function card(image) {
       }, { eraseAll: erase.checked, onLog: log, onPhase: t => { state.textContent = t + '…'; log('— ' + t); }, onProgress: (frac, name) => { bar.value = frac; state.textContent = `Writing ${name} (${Math.round(frac * 100)} %)…`; } });
       bar.value = 1;
       state.textContent = `Done in ${f.seconds} s: ${image.name} is on the ${f.chip.split(' (')[0]}${f.mac ? ' ' + f.mac : ''}.`;
-      done.replaceChildren('The board has restarted. ', link('Open the tool and connect', './'), '. If it does not answer, tap RESET once.'); done.hidden = false;
+      done.replaceChildren('The board has restarted. ', link('Go to Plots and connect', '#plots'), '. If it does not answer, tap RESET once.'); done.hidden = false;
     } catch (e) {
       const wrote = e.facts?.erase_ok === 'yes' && e.facts?.flash_ok !== 'yes';
       state.textContent = 'Not flashed: ' + (e.message || e) + (wrote ? ' The flash was erased before this failed, so the board is empty: flash again.' : '');
@@ -231,7 +229,7 @@ try {
 initPortDesk(byId('fwLink'));
 initSnifferPanel({ canSerial: canFlash });
 initTonePanel({ canSerial: canFlash });
-// firmware.html?sim=1 puts the simulated receiver behind "Check hardware", to try the tab with no board
+// ?sim=1 in the page's address puts the simulated receiver behind "Check hardware", to try the tab with no board
 const simulated = new URLSearchParams(location.search).has('sim');
 initHwPanel({ canSerial: canFlash || simulated, open: () => simulated ? new SimSdr({ paced: false }) : new EspSdr() });
 // Diagnostics compares a board's build with what the site publishes: the index and each image's manifest, fetched when first needed.

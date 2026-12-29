@@ -977,7 +977,6 @@ tr.hwhit td:first-child { font-weight: 600; }
 .topbar nav a { padding: 4px 2px; }
 .topbar button { padding: 5px 10px; font-size: 13.5px; }
 .topbar #themeToggle { order: 2; margin: 0; }
-.topbar #stripToggle { font-weight: 400; }
 .presets { margin: 10px 0 0; gap: 6px 8px; }
 .presets .preset, .presets .task { padding: 6px 13px; font-size: 14px; }
 .presets .task { border-radius: 999px; font-weight: 400; border-style: dashed; }
@@ -1046,3 +1045,11 @@ tr.hwhit td:first-child { font-weight: 600; }
 .lookgrid label { color: var(--muted); font-size: 15px; }
 .lookgrid select { width: 100%; }
 @media (max-width: 600px) { .lookgrid { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+/* the sidebar button, beside "I want to" */
+.presets .sidetoggle { padding: 6px 8px; line-height: 0; border-radius: var(--radius-sm); margin-right: 4px; }
+.sidetoggle[aria-expanded="false"] .sidefill { display: none; }
+.sidetoggle[aria-expanded="false"] { color: var(--muted); }
+/* the Firmware tab: what was the Firmware page */
+.fwpage { font-size: 16px; line-height: 1.6; max-width: 1100px; }
+.fwpage > .panel, .fwpage > details.panel { margin-top: 14px; padding: 18px 22px; }
+.fwpage > .linkstrip { margin-top: 14px; }
