@@ -66,6 +66,7 @@ import { DeviceBook, deviceKey } from './ui/devices.js';
 import { Follower } from './ui/follow.js';
 import { initMinimise } from './ui/minimise.js';
 import { initShell } from './ui/shell.js';
+import { initRecordings } from './ui/recordings.js';
 import { BAND_PRESETS, healthFindings } from './ui/hwcheck.js';
 import { Track, measure, thin, LANES } from './ui/track.js';
 import { Watcher } from './ui/anomaly.js';
@@ -142,10 +143,14 @@ const occupancy = new OccupancyView($('#occupancy'),
   text => { $('#occreadout').textContent = text; });
 const stats = new Stats();
 const VERSION = '1.0.0';
+// The Recordings tab: the folder recordings are written into, and the list of them.
+const recordings = initRecordings({ log, canReplay: () => !session.connected, replay: files => startReplay(files) });
 const recording = initRecorder({
   log, session,
   onReplayFiles: files => startReplay(files),
   decoderActive: () => $('#decDecoder').value !== 'off',
+  extraMeta: () => recordings.extraMeta(),
+  onStopped: make => recordings.stopped(make),
 });
 const diag = initDiag({ log, session, settings, version: VERSION });
 let selfTest = null;              // set up further down, next to the link controls it borrows

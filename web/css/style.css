@@ -972,3 +972,11 @@ tr.hwhit td:first-child { font-weight: 600; }
 .mainarea[data-tab="devices"] { display: flex; flex-direction: column; }
 .mainarea[data-tab="devices"] > .dock { order: 1; } .mainarea[data-tab="devices"] > .plotarea { order: 2; } .mainarea[data-tab="devices"] > .consolepanel { order: 3; }
 .recpanel .subhead { margin: 14px 0 6px; }
+.recfolderstate { margin: 4px 0 0; font-size: 15px; }
+.recpanel .fwgroup:first-of-type { margin-top: 4px; }
+.recpanel #recNote { width: min(100%, 46em); }
+.rectable td.recname { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.rectable td.recact { white-space: nowrap; text-align: right; } .rectable td.recact button + button { margin-left: 6px; }
+.recholds { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12.5px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+.recholds-addresses { color: var(--st-warn); border-color: var(--st-warn); }
+.recholds-safe { color: var(--st-ok); border-color: var(--st-ok); }

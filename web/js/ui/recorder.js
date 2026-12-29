@@ -13,7 +13,7 @@ const fmtBytes = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 10
 
 const STAGE_CAP = 128;   // bursts held awaiting a decode verdict before the oldest is dropped
 
-export function initRecorder({ log, session, onReplayFiles, decoderActive = () => false }) {
+export function initRecorder({ log, session, onReplayFiles, decoderActive = () => false, extraMeta = () => ({}), onStopped = () => {} }) {
   const recorder = new SigmfRecorder();
   let lastUrl = null;
   const staged = new Map();   // seq → prepared burst, in record-on-decode mode
@@ -42,10 +42,10 @@ export function initRecorder({ log, session, onReplayFiles, decoderActive = () =
     log(`[record] recording${onDecodeMode() ? ' (only bursts that decode)' : ''}${session.simulated ? ' (simulator)' : ''}`);
     if (onDecodeMode() && !decoderActive()) log('⚠ [record] on-decode mode needs a decoder on — nothing will be kept until you pick one');
   });
-  $('#recStop').addEventListener('click', () => { recorder.stop(); staged.clear(); log(`[record] stopped: ${recorder.count} bursts`); });
+  $('#recStop').addEventListener('click', () => { recorder.stop(); staged.clear(); log(`[record] stopped: ${recorder.count} bursts`); onStopped(() => recorder.toArchive(null, extraMeta())); });
   $('#recDownload').addEventListener('click', () => {
     try {
-      const { name, bytes } = recorder.toArchive();
+      const { name, bytes } = recorder.toArchive(null, extraMeta());
       if (lastUrl) URL.revokeObjectURL(lastUrl);
       lastUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/x-tar' }));
       const a = document.createElement('a'); a.href = lastUrl; a.download = name;

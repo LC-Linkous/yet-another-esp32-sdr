@@ -2,6 +2,29 @@
 
 ## [Unreleased] — task-first layout
 
+### Recordings go into a folder you choose
+
+- **Choose a folder once** on the Recordings tab (Chrome and Edge). Every
+  recording is written into it when you press Stop. The choice survives a
+  reload; after a browser restart the browser may ask again, and the tab
+  has a button for that.
+- **The tab lists the folder**, newest first, with *Replay* on recordings
+  and a mark on every file: *addresses: keep private*, *safe to share*, or
+  *not made by this page*. The marks follow the names the page gives its
+  files; an event log is opened to read which kind it is; an unknown name
+  is never called safe.
+- **Without a folder** the recordings of this visit are listed and can be
+  downloaded or replayed; they live in the tab only, up to 256 MB.
+- **A note in each recording** (`espsdr:note` in the SigMF metadata), kept
+  in the browser.
+- The page never writes over a file and has no way to delete one. Only the
+  browser's handle to the folder is stored, not recordings.
+- New: `web/js/record/folder.js`, `web/js/ui/recordings.js`,
+  `tests/recordings_test.mjs`.
+- Checked in a browser against a stand-in folder (the browser's private
+  file system), because the real folder dialog cannot be driven
+  automatically. The dialog itself is untested here.
+
 ### A frame for the main page: top bar, sidebar, tabs (first step)
 
 - **One bar across the top**, always in view: Hide controls, the ways in,

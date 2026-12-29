@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.59.0">
+<link rel="stylesheet" href="css/style.css?v=1.60.0">
 </head>
 <body>
 <div class="wrap">
@@ -565,12 +565,35 @@
 
 <div class="panel recpanel" id="recPanel" data-tabs="recordings">
   <div class="panelhead"><h2>Recordings</h2></div>
-  <p class="hint" style="margin:0 0 10px"><strong>Record</strong>, <strong>Stop</strong> and <strong>Download</strong> are in the bar at the top, on every tab. <strong>Open recording…</strong>, also there, plays a file back through the views and decoders.</p>
-  <h3 class="subhead">What goes into a recording</h3>
+  <fieldset class="fwgroup"><legend>Where they go</legend>
+    <p id="recFolderState" class="recfolderstate" role="status">No folder chosen.</p>
+    <div class="logrow">
+      <button id="recFolderPick" class="small primary" type="button" title="Pick a folder on this computer once. Each recording is then written into it when you press Stop, and the list below shows what is there.">Choose a folder…</button>
+      <button id="recFolderAllow" class="small primary" type="button" hidden title="After a browser restart the browser asks before it lets a page use a folder again.">Allow this folder again</button>
+      <button id="recFolderRefresh" class="small" type="button" hidden title="Read the folder again, after adding or removing files in it yourself.">Look again</button>
+      <button id="recFolderForget" class="small" type="button" hidden title="Stop using the folder. The files in it are not touched.">Stop using this folder</button>
+      <label class="inline check" title="Off: recordings stay in this tab, to download by hand."><input type="checkbox" id="recAutoSave" checked> write each recording there when it stops</label>
+    </div>
+    <p class="hint">Recordings hold the addresses of other people's devices. Choose a folder that is not inside a public repository. The page can only see the folder you choose, never writes over a file, and cannot delete one.</p>
+  </fieldset>
+  <fieldset class="fwgroup"><legend>A note in each recording</legend>
+    <label class="inline" for="recNote">Note</label>
+    <input type="text" id="recNote" maxlength="200" size="60" placeholder="e.g. kitchen window, stock antenna, 3 m from the router" aria-describedby="recNoteHint">
+    <p class="hint" id="recNoteHint">Written into the metadata of every recording made from now on, so a file still says where and how it was made. Kept in this browser.</p>
+  </fieldset>
+  <fieldset class="fwgroup"><legend>What is there</legend>
+    <p id="recListEmpty" class="hint">Nothing recorded yet. Press Record in the top bar, then Stop.</p>
+    <div class="snfwrap" id="recList" hidden>
+      <table class="snftable rectable"><thead><tr><th>name</th><th>size</th><th>changed</th><th>kept in</th><th>holds</th><th></th></tr></thead><tbody id="recListBody"></tbody></table>
+    </div>
+    <p class="hint"><strong>Record</strong>, <strong>Stop</strong> and <strong>Download</strong> are in the bar at the top, on every tab. <em>Replay</em> plays a recording back through the views and decoders in place of a board.</p>
+  </fieldset>
+  <fieldset class="fwgroup"><legend>What goes into a recording</legend>
   <div id="spanel-rec">
   <label class="inline" title="All bursts: a faithful capture (the default). Only bursts that decode: keeps just the bursts where the active decoder found something (access address, CRC pass or fail) — dense fixtures, but it drops the misses and needs a decoder on.">Keep <select id="recMode"><option value="all" selected>all bursts</option><option value="on-decode">only bursts that decode</option></select></label>
   <p class="hint" style="margin:8px 0 0">Recordings are SigMF archives (ci8 / ci16, one capture entry per burst) — bit-identical on replay, and they open in GNU Radio, inspectrum and friends.</p>
   </div>
+  </fieldset>
 </div>
 <div class="panel settabs" data-tabs="settings">
   <div class="stabs" role="tablist" aria-label="Settings">
@@ -710,6 +733,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.59.0"></script>
+<script type="module" src="js/app.js?v=1.60.0"></script>
 </body>
 </html>

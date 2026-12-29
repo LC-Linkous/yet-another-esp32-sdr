@@ -379,7 +379,7 @@ tabs, on the right.
   | Packets | the packet table at full height |
   | Devices | the device list, then the windows (where the Track view opens when you follow a device) |
   | Measure | buttons that open the Survey, Measure and Boards views, Compare boards and the self-test, then the windows and the dock |
-  | Recordings | what goes into a recording |
+  | Recordings | the folder recordings are written into, the list of them with replay, a note for each, and what goes into one |
   | Settings | Advanced, Board, Settings and Diagnostics |
 
   The console is under every tab. The tab is remembered, and is in the
@@ -853,10 +853,39 @@ packet row or from the Devices tab.
 
 ## Recording and replay
 
-*Record* in the top bar saves captures as SigMF; the Recordings tab chooses
-whether every capture is kept or only those where something decodes. Recordings replay through *Open recording…* with the same views and
-decoders. Recordings hold other people's device addresses: keep them
-private.
+*Record* in the top bar saves captures as SigMF; *Stop* ends the recording.
+Recordings hold other people's device addresses: keep them private.
+
+The **Recordings** tab decides where they go.
+
+- **Choose a folder…** Pick a folder on this computer once. From then on
+  every recording is written into it the moment you press *Stop*, and the
+  tab lists what is in the folder. Chrome and Edge can do this; other
+  browsers cannot, and the tab says so.
+- **Pick a folder that is not inside a public repository.** The page sees
+  only the folder you choose. It never writes over a file (a second file of
+  the same name gets `-2`), and it cannot delete one.
+- **After the browser restarts** it may ask before letting the page use the
+  folder again: press *Allow this folder again*.
+- **Without a folder**, recordings stay in the tab and are listed as *this
+  tab only*, each with a *Download* button. They are gone when the tab
+  closes. If they pass 256 MB together the oldest is dropped, and the
+  console says which.
+- **The list** shows every file in the folder, newest first, with a mark:
+  *addresses: keep private* for recordings, packet exports and logs with
+  real addresses; *safe to share* for reports that hold counts and levels
+  only; *not made by this page* for anything else. An event log is read to
+  see which it is. A name the page does not know is never called safe.
+- **Replay** on a recording plays it through the views and decoders in
+  place of a board, so disconnect first. *Open recording…* in the top bar
+  does the same for a file from anywhere.
+- **A note in each recording**: one line (where, which antenna), written
+  into the metadata of every recording made from then on as `espsdr:note`.
+- *What goes into a recording*: every capture, or only those where
+  something decodes.
+
+*Stop using this folder* forgets the choice; the files stay where they are.
+The browser keeps only its handle to the folder, not the recordings.
 
 ## Settings
 
