@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.64.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.64.0">
+<script src="js/look.js?v=1.65.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.65.0">
 </head>
 <body>
 <div class="wrap">
@@ -397,7 +397,7 @@
       <button id="trackNext" class="small" title="The packet after the selected one (right arrow)">later →</button>
       <button id="trackNewest" class="small" title="Stop staying on one packet: the Selection views follow the newest again (Esc)">Newest</button>
       <label class="inline" title="Flags for interest: says when the followed device departs from what was normal for it. Not an alarm; some flags will turn out to be nothing. Low flags only large changes, high flags small ones and more false ones.">Flags <select id="anomSens"><option value="off">off</option><option value="low">low</option><option value="medium" selected>medium</option><option value="high">high</option></select></label>
-      <button id="anomFreeze" class="small" title="Keep what is normal for this device right now (its last 40 packets) as a named baseline. Unlike the recent past, a frozen baseline does not move, so a slow drift shows against it.">Freeze baseline</button>
+      <button id="anomFreeze" class="small" data-where="browser" title="Keep what is normal for this device right now (its last 40 packets) as a named baseline. Unlike the recent past, a frozen baseline does not move, so a slow drift shows against it.">Freeze baseline</button>
       <label class="inline" title="The frozen baseline to compare against. The recent past is always compared as well.">against <select id="anomBase"><option value="">recent only</option></select></label>
       <button id="anomExport" class="small" disabled title="Download the chosen baseline as a file. It holds levels and spreads, and no device address.">Export</button>
       <button id="anomImport" class="small" title="Add a baseline that was exported earlier">Import</button>
@@ -406,9 +406,9 @@
     <canvas id="trackView" tabindex="0" role="img" aria-label="The followed device over time: one point per packet, with lanes for level, frequency offset, I/Q error and the gap since the previous packet. Click a point to select that packet; left and right arrows step." title="One point per packet from the followed device. Click a point to put that packet in the Selection views; arrow keys step."></canvas>
     <div class="spechint" id="trackreadout">Follow a device (open a packet and press Follow this device) to see each of its packets here over time.</div>
     <div class="anomlog">
-      <label class="inline" title="Keeps a record of what was followed and flagged, one line per event. In Chrome and Edge on a computer it is added to a file you choose every few seconds, so a long run survives a closed tab; elsewhere it is kept in memory until you download it."><input type="checkbox" id="evlogOn"> Save a log</label>
+      <label class="inline" title="Keeps a record of what was followed and flagged, one line per event. In Chrome and Edge on a computer it is added to a file you choose every few seconds, so a long run survives a closed tab; elsewhere it is kept in memory until you download it."><input type="checkbox" id="evlogOn"> Keep a log</label> <span class="where where-tab" title="Held in this tab while it is open, up to a limit. Nothing is written until you press Download log.">held in this tab</span>
       <label class="inline" title="Unticked (the default), every address is written as a stand-in such as device-1: the same one for the same device throughout the log, and meaningless outside it; advertised names are left out. Such a log can be shown or shared. Tick this for your own devices, when you want the real addresses. It is chosen when a log starts."><input type="checkbox" id="evlogReal"> with real addresses (my own devices)</label>
-      <button id="evlogDownload" class="small" disabled title="The log so far, as a file">Download log</button>
+      <button id="evlogDownload" class="small" disabled data-where="file" title="The log so far, as a file">Download log</button>
       <span id="evlogState" class="hint" role="status"></span>
     </div>
     <div class="anomlog">
@@ -456,7 +456,7 @@
     <p id="decNote" class="hint decnote" hidden></p>
     <div class="pkttools">
       <input type="search" id="pktFilter" placeholder="Filter: plain words, or  proto == ble && rssi > -70" aria-label="Filter packets: plain words, or an expression" aria-describedby="pktFilterError" spellcheck="false" autocomplete="off">
-      <button id="pktSave" class="small" disabled title="Keep this filter as a button">Save</button>
+      <button id="pktSave" class="small" disabled data-where="browser" title="Keep this filter as a button">Save</button>
       <span id="pktShown" class="hint"></span>
       <span class="selstate" id="pktSelection" role="status">Selection: the newest packet</span>
       <button id="pktFollow" class="small" hidden title="Stop staying on the clicked packet; the Selection views go back to following the newest one that passes the filter">Follow newest</button>
@@ -563,6 +563,7 @@
 <div class="panel recpanel" id="recPanel" data-tabs="recordings">
   <div class="panelhead"><h2>Recordings</h2></div>
   <fieldset class="fwgroup"><legend>Where they go</legend>
+    <p class="wherebar"><span class="where where-folder" title="Written as files into the folder you chose on this computer.">written to your folder</span> <span class="hint">or, with no folder, kept in this tab until downloaded. The choice of folder is </span><span class="where where-browser" title="Kept in this browser's local storage on this computer. It is not a cookie: it is never sent to a website. It is gone if you clear this site's data, and other browsers and computers do not have it.">kept in this browser</span></p>
     <p id="recFolderState" class="recfolderstate" role="status">No folder chosen.</p>
     <div class="logrow">
       <button id="recFolderPick" class="small primary" type="button" title="Pick a folder on this computer once. Each recording is then written into it when you press Stop, and the list below shows what is there.">Choose a folder…</button>
@@ -574,9 +575,10 @@
     <p class="hint">Recordings hold the addresses of other people's devices. Choose a folder that is not inside a public repository. The page can only see the folder you choose, never writes over a file, and cannot delete one.</p>
   </fieldset>
   <fieldset class="fwgroup"><legend>A note in each recording</legend>
+    <p class="wherebar"><span class="where where-browser" title="Kept in this browser's local storage on this computer. It is not a cookie: it is never sent to a website. It is gone if you clear this site's data, and other browsers and computers do not have it.">kept in this browser</span> <span class="hint">and written </span><span class="where where-file" title="The note is part of the metadata inside each recording file.">into each recording</span></p>
     <label class="inline" for="recNote">Note</label>
     <input type="text" id="recNote" maxlength="200" size="60" placeholder="e.g. kitchen window, stock antenna, 3 m from the router" aria-describedby="recNoteHint">
-    <p class="hint" id="recNoteHint">Written into the metadata of every recording made from now on, so a file still says where and how it was made. Kept in this browser.</p>
+    <p class="hint" id="recNoteHint">Written into the metadata of every recording made from now on, so a file still says where and how it was made.</p>
   </fieldset>
   <fieldset class="fwgroup"><legend>What is there</legend>
     <p id="recListEmpty" class="hint">Nothing recorded yet. Press Record in the top bar, then Stop.</p>
@@ -657,14 +659,14 @@
     <div class="logrow">
       <button id="hwHealthAgain" class="small" type="button" hidden disabled>Ask again</button>
       <span id="hwLabelRow" hidden><label>name this board <input type="text" id="hwLabel" size="26" maxlength="24" placeholder="e.g. c5-a" disabled></label>
-        <button id="hwLabelSet" class="small" type="button" disabled title="Stored on the board. Empty removes it.">Store on the board</button></span>
+        <button id="hwLabelSet" class="small" type="button" disabled data-where="board" title="Stored on the board. Empty removes it.">Store on the board</button></span>
     </div>
     </fieldset>
     <fieldset class="fwgroup"><legend>Bands</legend>
     <p class="hint">Tick what to measure, change the edges, or add your own rows: anything from 100 to 6000 MHz is accepted by the firmware, though each chip only receives over part of that.
       Gain is <em>mid</em>, <em>high</em> or a gain index of the board. Your table is remembered in this browser.</p>
     <div class="snfwrap"><table class="snftable hwbands"><thead><tr><th></th><th>band</th><th>first MHz</th><th>last MHz</th><th>gain</th><th></th><th></th></tr></thead><tbody id="hwBands"></tbody></table></div>
-    <div class="logrow"><button id="hwAddBand" class="small" type="button">Add a band</button><button id="hwResetBands" class="small" type="button">Back to the presets</button></div>
+    <div class="logrow"><button id="hwAddBand" class="small" type="button">Add a band</button><button id="hwResetBands" class="small" type="button">Back to the presets</button> <span class="where where-browser" title="Your table of bands is kept in this browser's local storage on this computer. It is not a cookie and is never sent anywhere.">the table is kept in this browser</span></div>
     </fieldset>
     <fieldset class="fwgroup"><legend>Measure, and check the antenna</legend>
     <p class="hint"><strong>To see what each band holds:</strong> press the first button once.</p>
@@ -722,7 +724,7 @@
       <button class="small" data-cmd="WIFI ON" title="Experimental">Wi‑Fi on</button><button class="small" data-cmd="WIFI OFF">Wi‑Fi off</button>
       <button class="small" data-cmds="BLE ON 20; Z154 ON 10; Z154CH 15" title="For checking an SDR receiver, which listens only a few percent of the time: BLE every 20 ms, 802.15.4 every 10 ms on channel 15 only. Not saved unless you press Save.">Dense test pattern</button>
       <button class="small" data-cmds="BLE ON 100; Z154 ON 50; Z154CH 15,20,25,26" title="Back to the default pattern: BLE every 100 ms, 802.15.4 every 50 ms on channels 15, 20, 25, 26.">Default pattern</button>
-      <button class="small" data-cmd="SAVE" title="Keep the current settings across power cycles">Save</button>
+      <button class="small" data-cmd="SAVE" data-where="board" title="Keep the current settings across power cycles">Save to the board</button>
     </div>
     </fieldset>
     <fieldset class="fwgroup"><legend>Commands</legend>
@@ -764,7 +766,7 @@
     <fieldset class="fwgroup"><legend>Run without a computer</legend>
     <div class="logrow" id="toneKeep">
       <label class="inline check" title="On: whenever this board gets power it starts the output that is on now, with no computer attached. Off: it stays silent until told."><input type="checkbox" id="toneAuto"> start by itself at power-up</label>
-      <button class="small" id="toneSave" title="Store the output that is on now (or was last), the hold and repeat times, and the tick box, in the board">Save to the board</button>
+      <button class="small" id="toneSave" data-where="board" title="Store the output that is on now (or was last), the hold and repeat times, and the tick box, in the board">Save to the board</button>
       <span class="hint">For running it from a USB power supply: start what you want, tick the box, save, then move the board.</span>
     </div>
     </fieldset>
@@ -869,6 +871,7 @@
   </div>
   <div role="tabpanel" id="spanel-set" aria-labelledby="stab-set">
     <fieldset class="fwgroup"><legend>Remembered controls</legend>
+      <p class="wherebar"><span class="where where-browser" title="Kept in this browser's local storage on this computer. It is not a cookie: it is never sent to a website. It is gone if you clear this site's data, and other browsers and computers do not have it.">kept in this browser</span> <span class="hint">and, with Export, </span><span class="where where-file" title="A file your browser downloads, to wherever it puts downloads. The page keeps no copy.">a file you can move</span></p>
       <label class="inline check"><input type="checkbox" id="setRemember" checked> Remember settings on this device</label>
       <div class="logrow">
         <button id="setExport" class="small">Export settings…</button>
@@ -880,6 +883,7 @@
       <p class="hint">Covers the Tune, Display, Decode, Advanced and recording controls and the view options inside the windows. The theme, the layout and the console preferences are remembered separately and are not in the file.</p>
     </fieldset>
     <fieldset class="fwgroup"><legend>Look</legend>
+      <p class="wherebar"><span class="where where-browser" title="Kept in this browser's local storage on this computer. It is not a cookie: it is never sent to a website. It is gone if you clear this site's data, and other browsers and computers do not have it.">kept in this browser</span></p>
       <div class="lookgrid">
         <label for="lookTone">Tone</label>
         <select id="lookTone"><option value="system">Follow this computer</option><option value="dark">Dark</option><option value="light">Light</option><option value="sepia">Sepia (warm paper)</option></select>
@@ -897,18 +901,25 @@
       <p class="hint">Changes show at once, on every page of the site. <em>Follow this computer</em> uses its light or dark setting and its contrast setting. Soft is easier on eyes that find strong contrast glaring; every combination keeps text readable (4.5:1 or better, 7:1 on High). The button in the top bar still flips between dark and light.</p>
     </fieldset>
     <fieldset class="fwgroup"><legend>Saved setups</legend>
+      <p class="wherebar"><span class="where where-browser" title="Kept in this browser's local storage on this computer. It is not a cookie: it is never sent to a website. It is gone if you clear this site's data, and other browsers and computers do not have it.">kept in this browser</span> <span class="hint">and, with Export, </span><span class="where where-file" title="A file your browser downloads, to wherever it puts downloads. The page keeps no copy.">a file you can move</span></p>
       <div class="logrow">
         <label class="inline" for="setupName">Name</label>
         <input type="text" id="setupName" maxlength="40" size="28" placeholder="e.g. BLE on channel 37" aria-describedby="setupStatus">
         <button id="setupSave" class="small" type="button" title="Keep the controls as they are now under this name. A setup of the same name is replaced.">Save the controls as they are</button>
         <span id="setupStatus" class="recstatus" role="status" aria-live="polite"></span>
       </div>
-      <p id="setupEmpty" class="hint">No setups saved. A setup is every remembered control as it is now, under a name, to return to with one press.</p>
+      <div class="logrow">
+        <button id="setupExport" class="small" type="button" disabled title="Downloads every setup in the list as one JSON file, to keep or to move to another browser or computer.">Export setups…</button>
+        <button id="setupImport" class="small" type="button" title="Adds the setups from such a file to the list. One with the name of a setup you have replaces it.">Import setups…</button>
+        <input type="file" id="setupFile" accept=".json,application/json" hidden>
+      </div>
+      <p id="setupEmpty" class="hint">No setups saved. A setup is every remembered control as it is now, under a name, to return to with one press. Setups live in this browser only until you export them.</p>
       <div class="snfwrap" id="setupWrap" hidden>
         <table class="snftable rectable"><thead><tr><th>name</th><th>what it sets</th><th>saved</th><th></th></tr></thead><tbody id="setupBody"></tbody></table>
       </div>
     </fieldset>
     <fieldset class="fwgroup"><legend>When the page opens</legend>
+      <p class="wherebar"><span class="where where-browser" title="Kept in this browser's local storage on this computer. It is not a cookie: it is never sent to a website. It is gone if you clear this site's data, and other browsers and computers do not have it.">kept in this browser</span></p>
       <div class="logrow">
         <label class="inline" for="setStartTab">Open on</label>
         <select id="setStartTab"><option value="">the tab I was on</option><option value="plots">Plots</option><option value="packets">Packets</option><option value="devices">Devices</option><option value="measure">Measure</option><option value="recordings">Recordings</option><option value="firmware">Firmware</option><option value="settings">Settings</option></select>
@@ -916,11 +927,12 @@
       <p class="hint">A link that names a tab, such as <code>…/#packets</code>, still opens that tab.</p>
     </fieldset>
     <fieldset class="fwgroup"><legend>Addresses in the files you make</legend>
+      <p class="wherebar"><span class="where where-browser" title="Kept in this browser's local storage on this computer. It is not a cookie: it is never sent to a website. It is gone if you clear this site's data, and other browsers and computers do not have it.">kept in this browser</span></p>
       <label class="inline check"><input type="checkbox" id="setRealAddr"> Real addresses and names by default (my own devices)</label>
       <p class="hint">Off, which is how the page starts: the event log and the device report write stand-ins such as <code>device-1</code>, and are safe to show. On: they hold the real addresses and names, and should stay private. This sets the tick box beside each of those two; you can still change either one there. Recordings and packet exports always hold real addresses.</p>
     </fieldset>
     <fieldset class="fwgroup"><legend>What this browser keeps for the page</legend>
-      <p class="hint">Everything below is kept in this browser only, and nothing is sent anywhere. Recordings are not kept here: they go to the folder you choose, or stay in the tab.</p>
+      <p class="hint">Everything below is kept in this browser's <strong>local storage</strong> on this computer. That is not a cookie: a cookie is sent to the website with every request, and this never leaves the browser. It stays until you forget it here or clear this site's data, and another browser or computer does not have it. To move settings or setups, export them as files above. Recordings are not kept here: they go to the folder you choose, or stay in the tab.</p>
       <div class="snfwrap"><table class="snftable rectable"><thead><tr><th>what</th><th>size</th><th></th></tr></thead><tbody id="storedBody"></tbody></table></div>
       <div class="logrow">
         <button id="storedRefresh" class="small" type="button">Look again</button>
@@ -1007,7 +1019,7 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.64.0"></script>
-<script type="module" src="js/firmware-page.js?v=1.64.0"></script>
+<script type="module" src="js/app.js?v=1.65.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.65.0"></script>
 </body>
 </html>

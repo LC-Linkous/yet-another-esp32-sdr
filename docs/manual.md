@@ -782,7 +782,7 @@ with. Both go in the log (as `cause` lines when a log is being saved).
 
 ### The log
 
-*Save a log*, under the track, keeps a record of what was followed and
+*Keep a log*, under the track, keeps a record of what was followed and
 flagged: one line per event (starting and stopping a follow, a carry-over to
 a changed address, each flag with its numbers, baselines frozen and chosen).
 
@@ -841,7 +841,7 @@ A count by radio is not exact, and the tab says so:
   devices are not the same. That address becomes its own device and is not
   joined to that one again until *Start again* or the page is reloaded.
 
-With *Save a log* on, every arrival, departure, return, join and unjoin is a
+With *Keep a log* on, every arrival, departure, return, join and unjoin is a
 line in the log, with stand-ins for addresses unless real ones were asked
 for.
 
@@ -913,11 +913,26 @@ The **Settings** tab has four parts: *General*, *Advanced*, *Board* and
   keeps text at 4.5:1 against its background or better, and 7:1 on High.
   The button in the top bar still flips between dark and light. Until you
   choose, the page follows the computer.
+- **Where things are kept.** Everything on the page that saves says where,
+  with one of these marks beside it. Hover over a mark for the detail.
+
+  | Mark | Where that is |
+  |---|---|
+  | *kept in this browser* | the browser's local storage on this computer. Not a cookie: it is never sent to a website. Gone if you clear this site's data; another browser or computer does not have it |
+  | *held in this tab* | in memory, until the tab closes |
+  | *saved as a file* | a file the browser downloads; the page keeps no copy |
+  | *written to your folder* | files in the recordings folder you chose |
+  | *stored on the board* | the board's own flash memory; it travels with the board |
+
 - **Saved setups**: type a name and press *Save the controls as they are*.
   The setup appears in the list with what it sets (frequency, rate, gain,
   decoder). *Use* sets the controls from it; *Delete* removes it. Saving
   under a name that exists replaces that setup. Up to 24 are kept. A setup
   holds the same controls as the settings file.
+  Setups are kept in this browser. *Export setups…* downloads them all as
+  one JSON file (`ya-esp32-sdr-setups-….json`), to keep or to carry to
+  another browser; *Import setups…* adds a file's setups to the list, where
+  one of the same name replaces yours. The file holds control values only.
 - **When the page opens**: *Open on* is the tab the page starts on. The
   default is the tab you were on. A link that names a tab still wins.
 - **Addresses in the files you make**: off, the event log and the device

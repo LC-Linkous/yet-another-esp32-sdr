@@ -21,7 +21,7 @@ export function holds(name) {
   if (/^(burst|packet|sniffer-frames|console)-/.test(rest)) return 'addresses';
   if (/^device-/.test(rest)) return /real/.test(rest) ? 'addresses' : 'safe';
   if (/^\d{4}-\d{2}-\d{2}/.test(rest)) return 'addresses';                 // a packet export is named by its time alone
-  if (/^(session|collection|boards|board-comparison|measurement|survey|baseline|hardware-check|firmware-diagnostics|diag|selftest|sniffer-summary|markers|spectrum|busy|settings|level|frequency|gain|passband|sweep)\b/.test(rest)) return 'safe';
+  if (/^(session|collection|boards|board-comparison|measurement|survey|baseline|hardware-check|firmware-diagnostics|diag|selftest|sniffer-summary|markers|spectrum|busy|settings|setups|level|frequency|gain|passband|sweep)\b/.test(rest)) return 'safe';
   return 'unknown';
 }
 /** An event log's own first line says whether its addresses are real. */

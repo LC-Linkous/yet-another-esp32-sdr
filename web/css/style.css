@@ -1058,3 +1058,15 @@ tr.hwhit td:first-child { font-weight: 600; }
 .shell:has(.mainarea[data-tab="firmware"]) .sidebar { display: none; }
 body:has(.mainarea[data-tab="firmware"]) .sidetoggle { visibility: hidden; }
 .mainarea[data-tab="firmware"] .fwpage { max-width: 1240px; }
+/* where a thing that saves is kept: the same four words everywhere */
+.where { display: inline-block; border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 9px; font: 400 12.5px/1.6 var(--sans); color: var(--muted); white-space: nowrap; cursor: help; vertical-align: baseline; }
+.where-browser { border-style: dashed; }
+.where-board { border-color: var(--st-b); color: var(--st-b); }
+.where-file, .where-folder { border-color: var(--st-ok); color: var(--st-ok); }
+.wherebar { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.wherebar .hint { margin: 0; }
+button[data-where]::after { font-weight: 400; font-size: .86em; opacity: .85; }
+button[data-where="browser"]::after { content: " · in this browser"; }
+button[data-where="file"]::after { content: " · as a file"; }
+button[data-where="board"]::after { content: " · on the board"; }
+button[data-where="board"]:is(#hwLabelSet, #toneSave, [data-cmd="SAVE"])::after { content: none; }

@@ -2,7 +2,7 @@
 // The General part of the Settings tab: saved setups, the tab the page opens
 // on, real or stand-in addresses by default, and the list of what this browser
 // keeps for the page.
-import { SETUPS_KEY, parseSetups, putSetup, dropSetup, summarise } from './setups.js';
+import { SETUPS_KEY, parseSetups, putSetup, dropSetup, summarise, exportSetups, importSetups } from './setups.js';
 import { listStored, forgetAll } from './stored.js';
 import { fmtSize } from '../record/folder.js';
 import { setColormap, COLORMAPS } from '../plot/waterfall.js';
@@ -33,13 +33,30 @@ export function initGeneral({ settings, log = () => {}, forgetFolder = async () 
       tr.append(el('td', 'recname', s.name), el('td', null, summarise(s.settings)), el('td', null, whenLocal(s.saved)), act);
       return tr;
     }));
-    $('#setupWrap').hidden = !setups.length; $('#setupEmpty').hidden = !!setups.length;
+    $('#setupWrap').hidden = !setups.length; $('#setupEmpty').hidden = !!setups.length; $('#setupExport').disabled = !setups.length;
   }
+  // as a file: every setup out, or a file's setups in
+  $('#setupExport').addEventListener('click', () => {
+    const d = new Date(), two = n => String(n).padStart(2, '0'), name = `ya-esp32-sdr-setups-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
+    const url = env.URL.createObjectURL(new env.Blob([exportSetups(setups, d)], { type: 'application/json' }));
+    const a = doc.createElement('a'); a.href = url; a.download = name; doc.body.appendChild(a); a.click(); a.remove(); env.setTimeout(() => env.URL.revokeObjectURL(url), 10000);
+    say(`${setups.length} setup${setups.length === 1 ? '' : 's'} saved as the file ${name}.`);
+  });
+  $('#setupImport').addEventListener('click', () => $('#setupFile').click());
+  $('#setupFile').addEventListener('change', async () => {
+    const file = $('#setupFile').files?.[0]; $('#setupFile').value = ''; if (!file) return;
+    if (file.size > 2e6) { say('That file is too large to be a setups file.'); return; }
+    const r = importSetups(setups, await file.text());
+    if (r.error) { say(r.error); return; }
+    setups = r.list; write(SETUPS_KEY, JSON.stringify(setups)); drawSetups(); drawStored();
+    say(`From ${file.name}: ${r.added} added, ${r.replaced} replaced` + (r.skipped ? `, ${r.skipped} left out (not a setup, or the list is full)` : '') + '. They are now kept in this browser.');
+    log(`[settings] setups imported from ${file.name}: ${r.added} added, ${r.replaced} replaced, ${r.skipped} left out`);
+  });
   $('#setupSave').addEventListener('click', () => {
     const r = putSetup(setups, $('#setupName').value, settings.read());
     if (r.error) { say(r.error); return; }
     setups = r.list; write(SETUPS_KEY, JSON.stringify(setups)); drawSetups(); drawStored();
-    say(`"${setups[0].name}" ${r.replaced ? 'replaced' : 'saved'}.`); $('#setupName').value = '';
+    say(`"${setups[0].name}" ${r.replaced ? 'replaced' : 'saved'} in this browser.`); $('#setupName').value = '';
   });
   $('#setupName').addEventListener('input', () => say(''));
   $('#setupName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#setupSave').click(); });

@@ -2,6 +2,24 @@
 
 ## [Unreleased] — task-first layout
 
+### Everything that saves says where
+
+- **One set of marks, used everywhere**: *kept in this browser*, *held in
+  this tab*, *saved as a file*, *written to your folder*, *stored on the
+  board*. Each explains itself on hover. They are on every group of
+  Settings, General and of the Recordings tab, on the band table, and on
+  the buttons that save a filter, freeze a baseline, download the event log
+  or write to a board.
+- **"Kept in this browser" is spelled out**: local storage, not a cookie,
+  never sent anywhere, gone if the site's data is cleared, not shared with
+  another browser or computer.
+- **Saved setups can be a file**: *Export setups…* downloads them all as
+  JSON, *Import setups…* adds a file's setups (same name replaces). A
+  settings file offered there is refused with a pointer to the right
+  button.
+- Wording: *Save a log* is now *Keep a log* (it is held in the tab until
+  downloaded), and the signal source's *Save* is *Save to the board*.
+
 ### Firmware is a tab of the tool; the sidebar button moved
 
 - **The Firmware page is now the Firmware tab** of the main area, between

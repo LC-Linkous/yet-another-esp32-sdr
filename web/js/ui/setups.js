@@ -38,3 +38,25 @@ export function summarise(settings) {
   if (s.decDecoder && s.decDecoder !== 'off') parts.push(`decoder ${s.decDecoder}`);
   return parts.join(' · ');
 }
+
+// ---- as a file ----
+export const SETUPS_FORMAT = 'ya-esp32-sdr-setups';
+/** The text of a setups file: every setup in the list. */
+export const exportSetups = (list, now = new Date()) => JSON.stringify({ format: SETUPS_FORMAT, version: 1, exported: now.toISOString(), setups: list }, null, 2) + '\n';
+/**
+ * Add the setups of a file to the list. One with the name of an existing setup replaces it; the rest are added
+ * in front, as far as there is room. Returns { list, added, replaced, skipped, error }.
+ */
+export function importSetups(list, text) {
+  let doc; try { doc = JSON.parse(text); } catch { return { list, added: 0, replaced: 0, skipped: 0, error: 'That file is not JSON.' }; }
+  if (!doc || doc.format !== SETUPS_FORMAT || !Array.isArray(doc.setups)) return { list, added: 0, replaced: 0, skipped: 0, error: 'That is not a setups file from this page. (A settings file goes under Import settings.)' };
+  const incoming = parseSetups(doc.setups);
+  let out = list, added = 0, replaced = 0, skipped = doc.setups.length - incoming.length;
+  for (const s of incoming.reverse()) {                  // reversed, so the file's first setup ends up first
+    const exists = out.some(x => x.name.toLowerCase() === s.name.toLowerCase());
+    if (!exists && out.length >= MAX_SETUPS) { skipped++; continue; }
+    out = [{ name: s.name, saved: s.saved, settings: s.settings }, ...out.filter(x => x.name.toLowerCase() !== s.name.toLowerCase())];
+    if (exists) replaced++; else added++;
+  }
+  return { list: out, added, replaced, skipped, error: null };
+}
