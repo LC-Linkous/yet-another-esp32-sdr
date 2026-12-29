@@ -980,3 +980,6 @@ tr.hwhit td:first-child { font-weight: 600; }
 .recholds { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12.5px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
 .recholds-addresses { color: var(--st-warn); border-color: var(--st-warn); }
 .recholds-safe { color: var(--st-ok); border-color: var(--st-ok); }
+#spanel-set .fwgroup:first-of-type { margin-top: 4px; }
+#spanel-set .rectable td { vertical-align: middle; }
+#storedBody td:first-child, #setupBody td:nth-child(2) { font-family: var(--sans); font-weight: 400; font-size: 14px; }

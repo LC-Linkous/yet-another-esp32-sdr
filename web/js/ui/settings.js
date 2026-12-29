@@ -135,5 +135,7 @@ export function initSettings({ log, version }) {
   const restored = restore();
   if (restored.length) log(`[settings] restored ${restored.length} remembered setting${restored.length === 1 ? '' : 's'}`);
 
-  return { save, restore, read };
+  /** Set the controls from a saved setup; what was not in it stays. Returns how many changed. */
+  const use = settings => { const changed = withoutSaving(() => apply(sanitize(settings, kinds).settings)); if (ui.remember.checked) store.set(KEY, read()); return changed.length; };
+  return { save, restore, read, use };
 }

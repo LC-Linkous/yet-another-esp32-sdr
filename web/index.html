@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.60.0">
+<link rel="stylesheet" href="css/style.css?v=1.61.0">
 </head>
 <body>
 <div class="wrap">
@@ -597,12 +597,12 @@
 </div>
 <div class="panel settabs" data-tabs="settings">
   <div class="stabs" role="tablist" aria-label="Settings">
-    <button class="stab" role="tab" id="stab-adv" data-panel="spanel-adv" aria-controls="spanel-adv" aria-selected="true">Advanced</button>
+    <button class="stab" role="tab" id="stab-set" data-panel="spanel-set" aria-controls="spanel-set" aria-selected="true">General</button>
+    <button class="stab" role="tab" id="stab-adv" data-panel="spanel-adv" aria-controls="spanel-adv" aria-selected="false" tabindex="-1">Advanced</button>
     <button class="stab" role="tab" id="stab-board" data-panel="spanel-board" aria-controls="spanel-board" aria-selected="false" tabindex="-1">Board</button>
-    <button class="stab" role="tab" id="stab-set" data-panel="spanel-set" aria-controls="spanel-set" aria-selected="false" tabindex="-1">Settings</button>
     <button class="stab" role="tab" id="stab-diag" data-panel="spanel-diag" aria-controls="spanel-diag" aria-selected="false" tabindex="-1">Diagnostics</button>
   </div>
-  <div role="tabpanel" id="spanel-adv" aria-labelledby="stab-adv">
+  <div role="tabpanel" id="spanel-adv" aria-labelledby="stab-adv" hidden>
   <div class="controls">
   <div>
     <label for="bw" title="The radio's analog low-pass filter, before the ADC. Auto leaves the chip's calibrated setting alone.">Analog filter</label>
@@ -644,16 +644,50 @@
       <div id="gpioPins"></div>
     </div>
   </div>
-  <div role="tabpanel" id="spanel-set" aria-labelledby="stab-set" hidden>
-    <label class="inline"><input type="checkbox" id="setRemember" checked> Remember settings on this device</label>
-    <div class="logrow" style="margin-top:10px">
-      <button id="setExport" class="small">Export settings…</button>
-      <button id="setImport" class="small">Import settings…</button>
-      <input type="file" id="setImportFile" accept=".json,application/json" hidden>
-      <button id="setReset" class="small">Reset to defaults</button>
-      <span id="setStatus" class="recstatus" role="status"></span>
-    </div>
-    <p class="hint" style="margin:10px 0 0">Covers the Tune, Display, Decode, Advanced and Recording options controls and the view options inside the windows. The theme, the window layout and the console preferences are remembered separately and are not in the file.</p>
+  <div role="tabpanel" id="spanel-set" aria-labelledby="stab-set">
+    <fieldset class="fwgroup"><legend>Remembered controls</legend>
+      <label class="inline check"><input type="checkbox" id="setRemember" checked> Remember settings on this device</label>
+      <div class="logrow">
+        <button id="setExport" class="small">Export settings…</button>
+        <button id="setImport" class="small">Import settings…</button>
+        <input type="file" id="setImportFile" accept=".json,application/json" hidden>
+        <button id="setReset" class="small">Reset to defaults</button>
+        <span id="setStatus" class="recstatus" role="status"></span>
+      </div>
+      <p class="hint">Covers the Tune, Display, Decode, Advanced and recording controls and the view options inside the windows. The theme, the layout and the console preferences are remembered separately and are not in the file.</p>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Saved setups</legend>
+      <div class="logrow">
+        <label class="inline" for="setupName">Name</label>
+        <input type="text" id="setupName" maxlength="40" size="28" placeholder="e.g. BLE on channel 37" aria-describedby="setupStatus">
+        <button id="setupSave" class="small" type="button" title="Keep the controls as they are now under this name. A setup of the same name is replaced.">Save the controls as they are</button>
+        <span id="setupStatus" class="recstatus" role="status" aria-live="polite"></span>
+      </div>
+      <p id="setupEmpty" class="hint">No setups saved. A setup is every remembered control as it is now, under a name, to return to with one press.</p>
+      <div class="snfwrap" id="setupWrap" hidden>
+        <table class="snftable rectable"><thead><tr><th>name</th><th>what it sets</th><th>saved</th><th></th></tr></thead><tbody id="setupBody"></tbody></table>
+      </div>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>When the page opens</legend>
+      <div class="logrow">
+        <label class="inline" for="setStartTab">Open on</label>
+        <select id="setStartTab"><option value="">the tab I was on</option><option value="plots">Plots</option><option value="packets">Packets</option><option value="devices">Devices</option><option value="measure">Measure</option><option value="recordings">Recordings</option><option value="settings">Settings</option></select>
+      </div>
+      <p class="hint">A link that names a tab, such as <code>…/#packets</code>, still opens that tab.</p>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>Addresses in the files you make</legend>
+      <label class="inline check"><input type="checkbox" id="setRealAddr"> Real addresses and names by default (my own devices)</label>
+      <p class="hint">Off, which is how the page starts: the event log and the device report write stand-ins such as <code>device-1</code>, and are safe to show. On: they hold the real addresses and names, and should stay private. This sets the tick box beside each of those two; you can still change either one there. Recordings and packet exports always hold real addresses.</p>
+    </fieldset>
+    <fieldset class="fwgroup"><legend>What this browser keeps for the page</legend>
+      <p class="hint">Everything below is kept in this browser only, and nothing is sent anywhere. Recordings are not kept here: they go to the folder you choose, or stay in the tab.</p>
+      <div class="snfwrap"><table class="snftable rectable"><thead><tr><th>what</th><th>size</th><th></th></tr></thead><tbody id="storedBody"></tbody></table></div>
+      <div class="logrow">
+        <button id="storedRefresh" class="small" type="button">Look again</button>
+        <button id="storedForgetAll" class="small" type="button" title="Removes every entry above and the choice of recordings folder. The page then opens as it does the first time. Files on your computer are not touched.">Forget everything…</button>
+        <span id="storedStatus" class="recstatus" role="status" aria-live="polite"></span>
+      </div>
+    </fieldset>
   </div>
   <div role="tabpanel" id="spanel-diag" aria-labelledby="stab-diag" hidden>
   <p class="hint" style="margin:0 0 10px">Records the board’s raw replies to a fixed set of commands (with timing) plus three timed test
@@ -733,6 +767,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.60.0"></script>
+<script type="module" src="js/app.js?v=1.61.0"></script>
 </body>
 </html>

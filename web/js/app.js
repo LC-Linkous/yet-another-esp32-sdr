@@ -67,6 +67,7 @@ import { Follower } from './ui/follow.js';
 import { initMinimise } from './ui/minimise.js';
 import { initShell } from './ui/shell.js';
 import { initRecordings } from './ui/recordings.js';
+import { initGeneral } from './ui/general.js';
 import { BAND_PRESETS, healthFindings } from './ui/hwcheck.js';
 import { Track, measure, thin, LANES } from './ui/track.js';
 import { Watcher } from './ui/anomaly.js';
@@ -1880,6 +1881,8 @@ initShell({
 
 // Remembered settings are applied last, once every control has its listeners.
 savedSettings = initSettings({ log, version: VERSION });
+// Settings, General: saved setups, the tab to open on, addresses by default, and what this browser keeps.
+initGeneral({ settings: savedSettings, log, forgetFolder: async () => { await recordings.folder.forget(); recordings.draw(); } });
 
 // Browser capability hint
 if (!navigator.serial) $('#nowebserial').hidden = false;

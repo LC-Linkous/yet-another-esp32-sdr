@@ -2,6 +2,25 @@
 
 ## [Unreleased] — task-first layout
 
+### A fuller Settings tab
+
+- The settings tabs are now **General, Advanced, Board, Diagnostics**, with
+  General first. General is in labelled groups, as on the Firmware page.
+- **Saved setups**: the remembered controls under a name, with *Use* and
+  *Delete*, up to 24. A setup holds what a settings file holds.
+- **Open on**: the tab the page starts on, or the tab you were on.
+- **Addresses in the files you make**: one tick box that sets whether the
+  event log and the device report start with stand-ins (the default) or
+  real addresses.
+- **What this browser keeps for the page**: every stored entry in plain
+  words with its size, *Forget* for each, and *Forget everything…*, which
+  also drops the choice of recordings folder.
+- New: `web/js/ui/setups.js`, `web/js/ui/stored.js`, `web/js/ui/general.js`,
+  `tests/general_test.mjs`.
+- Not built: remembering frequency, rate and gain per board. With the
+  decoder hopping channels it is not clear which frequency a board should
+  come back to, so it needs a decision first.
+
 ### Recordings go into a folder you choose
 
 - **Choose a folder once** on the Recordings tab (Chrome and Edge). Every

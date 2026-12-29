@@ -380,7 +380,7 @@ tabs, on the right.
   | Devices | the device list, then the windows (where the Track view opens when you follow a device) |
   | Measure | buttons that open the Survey, Measure and Boards views, Compare boards and the self-test, then the windows and the dock |
   | Recordings | the folder recordings are written into, the list of them with replay, a note for each, and what goes into one |
-  | Settings | Advanced, Board, Settings and Diagnostics |
+  | Settings | General (remembered controls, saved setups, the tab to open on, addresses by default, what the browser keeps), Advanced, Board and Diagnostics |
 
   The console is under every tab. The tab is remembered, and is in the
   page's address (`…/#packets`), so a link or a reload lands on it.
@@ -888,6 +888,33 @@ The **Recordings** tab decides where they go.
 The browser keeps only its handle to the folder, not the recordings.
 
 ## Settings
+
+The **Settings** tab has four parts: *General*, *Advanced*, *Board* and
+*Diagnostics*.
+
+**General**
+
+- **Remembered controls**: the page remembers the Tune, Display, Decode,
+  Advanced and recording controls between visits. Untick *Remember settings
+  on this device* to stop and remove what was stored. *Export* and *Import*
+  move them between computers as a small file; *Reset* puts them back.
+- **Saved setups**: type a name and press *Save the controls as they are*.
+  The setup appears in the list with what it sets (frequency, rate, gain,
+  decoder). *Use* sets the controls from it; *Delete* removes it. Saving
+  under a name that exists replaces that setup. Up to 24 are kept. A setup
+  holds the same controls as the settings file.
+- **When the page opens**: *Open on* is the tab the page starts on. The
+  default is the tab you were on. A link that names a tab still wins.
+- **Addresses in the files you make**: off, the event log and the device
+  report start with stand-ins such as `device-1`, safe to show. On, they
+  start with real addresses and names, for your own devices. Either tick box
+  can still be changed where it sits. Recordings and packet exports always
+  hold real addresses.
+- **What this browser keeps for the page**: every stored entry in plain
+  words, with its size and a *Forget* button. *Forget everything…* (press
+  twice) removes them all and the choice of recordings folder; reload to
+  start as new. Nothing here leaves the browser, and files on your computer
+  are never touched.
 
 The row of tabs under the dock.
 

@@ -4,7 +4,7 @@
 // which tabs it belongs to (data-tabs="plots measure"), and this shows the ones
 // that belong to the chosen tab.
 export const TABS = ['plots', 'packets', 'devices', 'measure', 'recordings', 'settings'];
-const KEY_TAB = 'ya-esp32-sdr.tab', KEY_ALONG = 'ya-esp32-sdr.pktAlongside', KEY_CARDS = 'ya-esp32-sdr.sidecards';
+const KEY_TAB = 'ya-esp32-sdr.tab', KEY_START = 'ya-esp32-sdr.startTab', KEY_ALONG = 'ya-esp32-sdr.pktAlongside', KEY_CARDS = 'ya-esp32-sdr.sidecards';
 
 /** True when a panel marked data-tabs="…" is shown on `tab`. The packet dock leaves the Plots tab when "packets under the plots" is off. */
 export function shownOn(tabsAttr, tab, { id = '', alongside = true } = {}) {
@@ -90,6 +90,7 @@ export function initShell({ openView = () => {}, setDockTab = () => {}, onLayout
   $('#stripToggle').addEventListener('click', () => win.setTimeout(onLayout, 0));
 
   win.addEventListener('hashchange', () => { const t = tabFromHash(win.location.hash); if (t) show(t, { hash: false }); });
-  show(tabFromHash(win.location.hash) || read(KEY_TAB, 'plots'), { remember: false, hash: false }) || show('plots', { remember: false, hash: false });
+  // the address first, then the tab chosen in Settings ("Open on"), then the tab the page was left on
+  show(tabFromHash(win.location.hash) || read(KEY_START, '') || read(KEY_TAB, 'plots'), { remember: false, hash: false }) || show('plots', { remember: false, hash: false });
   return { show, tab: () => tab };
 }
