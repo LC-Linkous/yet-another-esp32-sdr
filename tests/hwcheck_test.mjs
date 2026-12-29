@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The hardware check's arithmetic, and one whole run against the simulated receiver.
 import assert from 'node:assert/strict';
-import { BAND_PRESETS, defaultBands, bandProblem, bandInRange, resolveGain, pickRate, halfSpan, plan, BandReading, summarize, compare, bandVerdict, antennaVerdict, choose, readingsNeeded, SAMPLES,
+import { settleGain, surveyRetune, surveyConfirm, GAIN_STEP, SURVEY_SHIFT_MHZ, MAX_HALF_MHZ, STANDS_OUT_DB, BAND_PRESETS, defaultBands, bandProblem, bandInRange, resolveGain, pickRate, halfSpan, plan, BandReading, summarize, compare, bandVerdict, antennaVerdict, choose, readingsNeeded, SAMPLES,
   surveyPoints, surveyRow, healthFindings, BAD_RESETS, hasXiaoC6Switch, SWITCH_STATES, FFT, toDb } from '../web/js/ui/hwcheck.js';
 import { SimSdr } from '../web/js/device/sim.js';
 
@@ -22,7 +22,7 @@ ok(/split it/.test(bandProblem({ first: 2000, last: 2500, gain: 'mid' })));
 ok(/gain/.test(bandProblem({ first: 2400, last: 2484, gain: 'loud' })));
 eq(resolveGain('mid', 0, 60), 39); eq(resolveGain('high', 0, 60), 54); eq(resolveGain(99, 0, 60), 60); eq(resolveGain(3, 10, 60), 10);
 eq(pickRate([80e6, 40e6, 16e6]), 40e6); eq(pickRate([80e6]), 80e6); eq(pickRate([8e6, 4e6]), 8e6);
-eq(halfSpan(40e6), 8); eq(halfSpan(8e6), 3); eq(halfSpan(4e6), 1);
+eq(halfSpan(40e6), 6); eq(halfSpan(20e6), 6); eq(halfSpan(8e6), 3); eq(halfSpan(4e6), 1);
 
 // the sweep covers the band without gaps, at any rate
 for (const rate of [80e6, 40e6, 16e6, 8e6, 4e6]) for (const b of BAND_PRESETS) {
@@ -31,14 +31,14 @@ for (const rate of [80e6, 40e6, 16e6, 8e6, 4e6]) for (const b of BAND_PRESETS) {
   ok(t.every((c, i) => !i || c - t[i - 1] <= 2 * half), 'no gap between tunings');
   ok(t.every(Number.isInteger), 'whole MHz');
 }
-eq(plan({ first: 2400, last: 2484 }, 40e6), [2408, 2424, 2440, 2456, 2472, 2488]);
+eq(plan({ first: 2400, last: 2484 }, 40e6), [2406, 2418, 2430, 2442, 2454, 2466, 2478]);
 
 // folding: a tone lands in the right megahertz, the DC spur is left out
 const flat = (db, extra = {}) => { const s = new Array(FFT).fill(db); for (const [j, v] of Object.entries(extra)) s[j] = v; return s; };
 const bin = (offMHz, rate) => Math.round(FFT / 2 + offMHz * 1e6 * FFT / rate);
 {
   const band = { first: 2400, last: 2484 }, r = new BandReading(band), rate = 40e6;
-  for (const c of plan(band, rate)) r.fold(c, flat(-80, { [FFT / 2]: -10, ...(c === 2440 ? { [bin(2.5, rate)]: -40 } : {}) }), rate);
+  for (const c of plan(band, rate)) r.fold(c, flat(-80, { [FFT / 2]: -10, ...(c === 2442 ? { [bin(0.5, rate)]: -40 } : {}) }), rate);
   const lin = r.linear(), s = summarize(band, lin);
   ok(lin.every(Number.isFinite), 'every cell of the band got something');
   eq(s.peakMHz, 2442, 'the tone at 2442.5 MHz is in the 2442 cell'); eq(s.floorDb, -80, 'the floor is the flat level, untouched by the DC spur');
@@ -83,6 +83,23 @@ eq([choose(4, 2), choose(6, 3), choose(8, 4), choose(5, 0)], [6, 20, 70, 1]); eq
   ok(pass >= 240, `a steady signal that follows the change is found through random traffic: ${pass} of 300`);
 }
 
+// the receiver's own spur, 7 to 8 MHz either side of every tuning (seen on an S3 and a C5 on 28 December 2026), is outside what is used
+for (const rate of [40e6, 20e6]) {
+  const band = { first: 2496, last: 2690 }, r = new BandReading(band);
+  for (const c of plan(band, rate)) r.fold(c, flat(-64, { [bin(7.5, rate)]: -40, [bin(-7.5, rate)]: -40, [bin(7.9, rate)]: -40, [bin(-7.1, rate)]: -40 }), rate);
+  const s = summarize(band, r.linear()); ok(r.linear().every(Number.isFinite), 'still no gap'); eq(s.peakOverFloorDb, 0, `no false peak where tunings meet, at ${rate / 1e6} MS/s`);
+}
+ok(MAX_HALF_MHZ <= 6);
+// gain: lowered while samples hit full scale, on a band's first reading only
+{
+  const clipsAbove = limit => async g => ({ clipped: g > limit, at: g }), seen = [];
+  eq(await settleGain(clipsAbove(100), 74, 0), { clipped: false, at: 74, gain: 74, lowered: 0 }, 'nothing clipped: one sweep at the gain asked for');
+  eq(await settleGain(clipsAbove(60), 74, 0), { clipped: false, at: 56, gain: 56, lowered: 3 }, '74 -> 68 -> 62 -> 56');
+  eq((await settleGain(clipsAbove(-1), 74, 0)).gain, 74 - 4 * GAIN_STEP, 'it gives up after four steps and says it still clipped'); ok((await settleGain(clipsAbove(-1), 74, 0)).clipped);
+  eq((await settleGain(clipsAbove(-1), 8, 5)).gain, 8, 'never below the board\'s lowest gain');
+  eq(await settleGain(async g => { seen.push(g); return { clipped: true }; }, 74, 0, { tries: 0 }), { clipped: true, gain: 74, lowered: 0 }, 'a gain typed as a number, or one already settled, is not changed'); eq(seen, [74]);
+  eq(await settleGain(async () => null, 74, 0), null, 'a stopped sweep stays stopped');
+}
 // the survey
 eq(surveyPoints(1800, 1860, 20), [1800, 1820, 1840, 1860]);
 for (const bad of [[1800.5, 1900, 10], [50, 1900, 10], [1900, 1800, 10], [100, 6000, 1], [1800, 1900, 0]]) assert.throws(() => surveyPoints(...bad)), n++;
@@ -90,6 +107,26 @@ for (const bad of [[1800.5, 1900, 10], [50, 1900, 10], [1900, 1800, 10], [100, 6
   const quiet = surveyRow(2000, [flat(-80), flat(-80)], 40e6, 'S3'), loud = surveyRow(5200, [flat(-80, { [bin(-3, 40e6)]: -30 })], 40e6, 'S3');
   eq([quiet.standsOut, quiet.known, quiet.floorDb], [false, true, -80]); eq([loud.standsOut, loud.known, loud.peakMHz], [true, false, 5196]);
   eq(surveyRow(2000, [flat(-80)], 40e6, 'XX').known, null);
+  // a point that stands out is taken again from a tuning 3 MHz to the side its peak is on
+  eq(surveyRetune(loud), 5200 - SURVEY_SHIFT_MHZ); eq(surveyRetune({ mhz: 2000, peakMHz: 2004 }), 2003); eq(surveyRetune({ mhz: 2000, peakMHz: 2000 }), 2003);
+  // a signal on the air is at the same frequency from the new tuning (now 0 MHz from it instead of -3)
+  const look = extra => surveyRow(surveyRetune(loud), [flat(-80, extra)], 40e6, 'S3');
+  const real = surveyConfirm(loud, look({ [bin(0.4, 40e6)]: -30 }));
+  eq([real.standsOut, real.confirmed, real.artefact, real.once], [true, true, undefined, undefined]);
+  // something the receiver makes sits at the same offset from the new tuning, so at another frequency
+  const made = surveyConfirm(loud, look({ [bin(-3, 40e6)]: -30 }));
+  eq([made.standsOut, made.artefact], [false, true], 'it moved with the tuning'); eq(made.peakMHz, loud.peakMHz, 'the row still says where it was seen');
+  // traffic that came and went is in neither place the second time: still a signal, and said to have been seen once
+  const once = surveyConfirm(loud, look({}));
+  eq([once.standsOut, once.once, once.artefact], [true, true, undefined], 'not blamed on the receiver');
+  // a signal several megahertz wide covers the first spot whichever megahertz of it was strongest: confirmed
+  const slab = (from, to, db) => { const o = {}; for (let j = bin(from, 40e6); j <= bin(to, 40e6); j++) o[j] = db; return o; };
+  const wideFirst = surveyRow(5200, [flat(-80, { ...slab(-5.5, -1.5, -45), [bin(-5, 40e6)]: -40 })], 40e6, 'S3'); ok(wideFirst.standsOut);
+  eq(surveyConfirm(wideFirst, surveyRow(surveyRetune(wideFirst), [flat(-80, { ...slab(-2.5, 1.5, -45), [bin(1, 40e6)]: -40 })], 40e6, 'S3')).confirmed, true);
+  // a peak right beside its tuning: the same offset the second time is the middle of the capture, where the DC spur lives. Not judged.
+  const near = surveyRow(2400, [flat(-80, { [bin(1.4, 40e6)]: -30 })], 40e6, 'S3');
+  eq(surveyConfirm(near, surveyRow(surveyRetune(near), [flat(-80, { [bin(1.4, 40e6)]: -30 })], 40e6, 'S3')).once, true, 'left as seen once, not blamed on the receiver');
+  ok(STANDS_OUT_DB > 6);
 }
 
 // the XIAO C6 switch is only offered on a C6 that lists both pins, and ends released

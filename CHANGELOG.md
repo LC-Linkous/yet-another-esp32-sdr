@@ -2,6 +2,29 @@
 
 ## [Unreleased] — task-first layout
 
+### Check hardware: three faults the first readings showed
+
+- **Fixed: false peaks where two tunings met.** The receiver makes a spur
+  of its own 7 to 8 MHz either side of wherever it is tuned (seen on an S3
+  at 40 MS/s and a C5 at 20 MS/s on 28 December). The sweep used 8 MHz
+  either side, so the spur landed in the cells at every join and at the
+  start of every band, several dB above the floor. It now uses 6 MHz. A
+  band takes a third more tunings.
+- **Fixed: the survey reporting the receiver's own products as signals.**
+  A point that stands out is taken again from a tuning 3 MHz to one side.
+  A signal on the air stays at its frequency. One that turns up the same
+  distance from the new tuning instead is shown as "made by the receiver"
+  and not counted. One that is in neither place came and went: it stays a
+  signal, marked as seen on one look of two.
+- **Fixed: "mid" and "high" gain hitting full scale.** On a band's first
+  reading the gain now comes down in steps of 6 until nothing clips, and
+  that gain is kept for the band until Clear, so later readings compare.
+  The table says when it was lowered and from what. A gain typed as a
+  number is used as typed, and only flagged. The survey does the same per
+  point.
+- Hardware-check reports are format 2, and are not comparable cell for
+  cell with format 1.
+
 ### A new name: yet-another-esp32-sdr
 
 - **The project is renamed from espsdr-web to yet-another-esp32-sdr**

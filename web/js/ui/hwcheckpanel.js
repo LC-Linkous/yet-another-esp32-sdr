@@ -6,7 +6,7 @@
  * so no device addresses.
  */
 import { registerHolder, takePort, portChanged } from './portdesk.js';
-import { defaultBands, bandProblem, bandInRange, resolveGain, pickRate, plan, BandReading, summarize, bandVerdict, antennaVerdict, checkProgress, surveyPoints, surveyRow,
+import { defaultBands, bandProblem, bandInRange, resolveGain, pickRate, plan, BandReading, summarize, bandVerdict, antennaVerdict, checkProgress, surveyPoints, surveyRow, settleGain, surveyRetune, surveyConfirm,
   hasXiaoC6Switch, SWITCH_STATES, healthFindings, HW_FORMAT, FFT, SAMPLES, CAPTURES_PER_TUNING, SURVEY_CAPTURES, FOLLOWS_DB } from './hwcheck.js';
 import { rangeText } from '../device/ranges.js';
 import { LABEL_RE } from '../device/espsdr.js';
@@ -43,6 +43,8 @@ export function initHwPanel({ canSerial, open }) {
   const ui = Object.fromEntries(['Connect', 'Disconnect', 'Download', 'Stop', 'State', 'Board', 'Bands', 'AddBand', 'ResetBands', 'SwitchRow', 'Switch', 'ReadA', 'ReadB', 'ReadBoard', 'Clear',
     'Results', 'Verdict', 'Progress', 'SurveyFrom', 'SurveyTo', 'SurveyStep', 'Survey', 'SurveyRows', 'SurveyWrap', 'Work', 'Health', 'HealthAgain', 'Label', 'LabelSet', 'LabelRow'].map(k => [k, byId('hw' + k)]));
   let dev = null, info = null, bands = [], readings = [], survey = [], health = [], busy = false, stop = false, rate = 0;
+  // The gain each band settled at on its first reading. Later readings of the band use the same one, so they compare.
+  const settled = new Map();
   const MARK = { ok: '✔', warn: '!', fail: '✖', info: '·' };
 
   // ---- the band table ----
@@ -88,7 +90,7 @@ export function initHwPanel({ canSerial, open }) {
         ['Gain', dev.hasGain ? `manual, index ${dev.gainMin} to ${dev.gainMax}` : 'automatic only on this firmware: it can hide a change, so treat the antenna check as a hint'],
         ['Antenna switch', sw ? 'pins 3 and 14 are free: tick the box below if this is a XIAO ESP32-C6' : dev.family === 'C6' ? 'this firmware does not offer pins 3 and 14, so the switch cannot be driven from here' : 'none on this board: change the surroundings by hand']];
       ui.Board.replaceChildren(...facts.map(([k, v]) => { const li = el('li'); li.append(el('b', null, k + ': '), v); return li; }));
-      bands = load(dev.family); drawBands(); readings = []; survey = []; health = []; drawResults(); drawSurvey(); ui.Label.value = dev.label || ''; setOn(true);
+      bands = load(dev.family); drawBands(); readings = []; survey = []; health = []; settled.clear(); drawResults(); drawSurvey(); ui.Label.value = dev.label || ''; setOn(true);
       await askHealth(); say('Connected. Nothing is transmitted: this firmware only receives.');
     } catch (e) { try { await dev?.disconnect(); } catch { /* already gone */ } dev = null; setOn(false); say(/No port selected/i.test(e.message) ? 'No port chosen.' : e.message); }
   });
@@ -147,19 +149,30 @@ export function initHwPanel({ canSerial, open }) {
       if (usesSwitch()) await setSwitch(state === 'a' ? 'connector' : state === 'b' ? 'off' : 'board');
       const out = [];
       for (const band of use) {
-        const gain = resolveGain(band.gain, dev.gainMin, dev.gainMax), r = new BandReading(band), tunings = plan(band, rate); let clipped = false;
-        for (const [i, mhz] of tunings.entries()) {
-          if (stop) return;
-          say(`${STATE_NAME[state]}: ${band.name}, ${mhz} MHz (${i + 1} of ${tunings.length})…`);
-          const s = await spectraAt(mhz, gain); clipped ||= s.clipped; for (const ps of s.spectra) r.fold(mhz, ps, rate);
-        }
-        out.push({ name: band.name, first: band.first, last: band.last, gain: dev.hasGain ? gain : null, clipped, linear: r.linear(), ...summarize(band, r.linear()) });
+        const tunings = plan(band, rate), wanted = resolveGain(band.gain, dev.gainMin, dev.gainMax);
+        const sweep = async gain => {
+          const r = new BandReading(band); let clipped = false;
+          for (const [i, mhz] of tunings.entries()) {
+            if (stop) return null;
+            say(`${STATE_NAME[state]}: ${band.name}, ${mhz} MHz (${i + 1} of ${tunings.length})${gain === wanted ? '' : `, gain lowered to ${gain}`}…`);
+            const s = await spectraAt(mhz, gain); clipped ||= s.clipped; for (const ps of s.spectra) r.fold(mhz, ps, rate);
+          }
+          return { clipped, r };
+        };
+        // "mid" and "high" are a starting point: on the band's first reading the gain comes down until nothing hits full
+        // scale, and stays there for the session. A gain typed as a number is taken as meant, and only flagged.
+        const id = key(band), had = settled.get(id), auto = typeof band.gain === 'string' && dev.hasGain;
+        const got = had && had.preset === band.gain ? await settleGain(sweep, had.gain, dev.gainMin, { tries: 0 }) : await settleGain(sweep, wanted, dev.gainMin, auto ? {} : { tries: 0 });
+        if (!got) return;
+        if (!(had && had.preset === band.gain)) settled.set(id, { preset: band.gain, gain: got.gain });
+        const linear = got.r.linear();
+        out.push({ name: band.name, first: band.first, last: band.last, gain: dev.hasGain ? got.gain : null, gainAsked: dev.hasGain && got.gain !== wanted ? wanted : null, clipped: got.clipped, linear, ...summarize(band, linear) });
       }
       readings.push({ state, at: new Date().toISOString(), seconds: Math.round((performance.now() - began) / 100) / 10, switch: usesSwitch(), bands: out }); drawResults();
     });
   }
   ui.ReadA.addEventListener('click', () => read('a')); ui.ReadB.addEventListener('click', () => read('b')); ui.ReadBoard.addEventListener('click', () => read('board'));
-  ui.Clear.addEventListener('click', () => { readings = []; survey = []; health = health.slice(-1); drawResults(); drawSurvey(); setOn(!!dev); });
+  ui.Clear.addEventListener('click', () => { readings = []; survey = []; settled.clear(); health = health.slice(-1); drawResults(); drawSurvey(); setOn(!!dev); });
 
   const key = b => `${b.first}-${b.last}`;
   // ---- the progress bar: dots for the readings of each state, what to do next, and every reading as a chip that can be taken out ----
@@ -194,7 +207,7 @@ export function initHwPanel({ canSerial, open }) {
       const tr = el('tr'); const cells = [j ? '' : `${i + 1}. ${STATE_NAME[r.state]}`, b.name, b.floorDb == null ? 'nothing measured' : `${b.floorDb} dB`];
       for (const t of cells) tr.append(el('td', null, t));
       const td = el('td'); if (b.peakOverFloorDb != null) td.append(bar(b.peakOverFloorDb), ` ${b.peakOverFloorDb} dB over the floor, at ${b.peakMHz} MHz`); tr.append(td);
-      tr.append(el('td', b.clipped ? 'warn' : null, b.clipped ? 'samples hit full scale: lower this band\'s gain' : b.gain == null ? 'automatic gain' : `gain ${b.gain}`));
+      tr.append(el('td', b.clipped ? 'warn' : null, b.clipped ? `samples hit full scale at gain ${b.gain}: lower this band's gain` : b.gain == null ? 'automatic gain' : `gain ${b.gain}` + (b.gainAsked != null ? ` (lowered from ${b.gainAsked}: the band's first reading hit full scale)` : '')));
       return tr;
     })));
     const a = antenna(), lines = [];
@@ -219,7 +232,16 @@ export function initHwPanel({ canSerial, open }) {
       for (const [i, mhz] of points.entries()) {
         if (stop) return;
         say(`Survey: ${mhz} MHz (${i + 1} of ${points.length})…`);
-        const s = await spectraAt(mhz, gain, SURVEY_CAPTURES); survey.push({ ...surveyRow(mhz, s.spectra, rate, dev.family), clipped: s.clipped }); drawSurvey();
+        const at = async (f, start) => settleGain(async g => { if (stop) return null; const s = await spectraAt(f, g, SURVEY_CAPTURES); return { clipped: s.clipped, row: surveyRow(f, s.spectra, rate, dev.family) }; }, start, dev.gainMin, dev.hasGain ? {} : { tries: 0 });
+        const first = await at(mhz, gain); if (!first) return;
+        const { first: _f, cellsDb: _c, ...kept } = first.row;
+        let row = { ...kept, clipped: first.clipped, gain: dev.hasGain ? first.gain : null };
+        if (row.standsOut) {          // is it on the air, or made by the receiver? Retune a little and see whether it stays put
+          say(`Survey: ${mhz} MHz stands out; taking it again from ${surveyRetune(row)} MHz…`);
+          const again = await at(surveyRetune(row), first.gain); if (!again) return;
+          row = surveyConfirm(row, again.row);
+        }
+        survey.push(row); drawSurvey();
       }
     });
   });
@@ -228,7 +250,7 @@ export function initHwPanel({ canSerial, open }) {
     ui.SurveyRows.replaceChildren(...survey.map(r => {
       const tr = el('tr', r.standsOut ? 'hwhit' : null); tr.append(el('td', null, r.mhz + ' MHz'), el('td', null, r.floorDb == null ? '' : r.floorDb + ' dB'));
       const td = el('td'); if (r.peakOverFloorDb != null) td.append(bar(r.peakOverFloorDb), ` ${r.peakOverFloorDb} dB at ${r.peakMHz} MHz`); tr.append(td);
-      tr.append(el('td', null, (r.standsOut ? 'a signal' : 'only the floor') + (r.clipped ? ', full scale' : '')), el('td', 'hint', r.known == null ? '' : r.known ? 'inside the measured range' : 'outside the measured range'));
+      tr.append(el('td', r.artefact ? 'hint' : null, (r.artefact ? 'made by the receiver: it moved when the tuning did' : r.once ? 'a signal that came and went: there on one look of two' : r.standsOut ? 'a signal' : 'only the floor') + (r.clipped ? ', full scale' : '')), el('td', 'hint', r.known == null ? '' : r.known ? 'inside the measured range' : 'outside the measured range'));
       return tr;
     }));
   }

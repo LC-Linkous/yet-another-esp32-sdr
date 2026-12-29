@@ -483,7 +483,14 @@ browser tab and has to be disconnected by hand.
   offers the choice again.
 - **Check hardware**: for a receiver board. Board health, a name for the
   board, the level in each band, an antenna check and a tuning survey across
-  any range. For the antenna check: measure with the antenna near a signal,
+  any range. Gain set to *mid* or *high* is a starting point: on a band's
+  first reading it is lowered until no sample hits full scale, and kept there
+  until *Clear*. A survey point that stands out is measured a second time
+  from a slightly different tuning. A signal on the air stays at its
+  frequency; the receiver's own products move with the tuning and are
+  marked as such; traffic that was gone the second time is marked as seen
+  once.
+  For the antenna check: measure with the antenna near a signal,
   move it well away or cover it and measure again, and repeat both in turn
   until the page gives a verdict (three or four rounds is usual). A progress
   bar under the buttons shows the readings taken of each state as dots, what

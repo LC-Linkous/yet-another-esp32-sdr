@@ -16,14 +16,19 @@
  */
 import { receives } from '../device/ranges.js';
 
-export const HW_FORMAT = 1;
+export const HW_FORMAT = 2;   // 2: span 6 MHz either side of a tuning (was 8), gain settled per band, survey points confirmed by retuning
 export const CELL_MHZ = 1;
 export const FFT = 1024;
 export const CAPTURES_PER_TUNING = 16;     // many short looks: traffic that comes and goes is averaged, not caught or missed
 export const SAMPLES = 2048;                // per look
 export const SURVEY_CAPTURES = 6;
 export const DC_GUARD_MHZ = 0.3;        // the receiver's own DC spur sits in the middle of every capture
-export const MAX_HALF_MHZ = 8;          // either side of the tuning that is used: inside the analog filter on every chip
+// Either side of the tuning that is used. It was 8 until the readings of 28 December 2026 (S3 at 40 MS/s, C5 at
+// 20 MS/s) showed a spur of the receiver's own 7 to 8 MHz either side of every tuning: it stood several dB out
+// of the floor wherever two tunings met, and the survey took it for a signal. 6 keeps a clear megahertz from it.
+export const MAX_HALF_MHZ = 6;
+export const GAIN_STEP = 6, GAIN_TRIES = 4;   // how far and how often the gain is lowered when samples hit full scale
+export const SURVEY_SHIFT_MHZ = 3;            // a survey point that stands out is taken again this far to one side
 export const FOLLOWS_DB = 3;            // a rise this large, every time, is an antenna that receives
 export const SLIGHT_DB = 1;
 export const SIGNAL_DB = 6;             // a cell this far over the band's floor holds a signal
@@ -213,12 +218,46 @@ export function surveyPoints(from, to, step) {
   const out = []; for (let f = from; f <= to; f += step) out.push(f); return out;
 }
 
+/**
+ * Take a sweep at a gain, and lower the gain while samples hit full scale.
+ * `sweep(gain)` resolves to { clipped, ... } or to null when it was stopped.
+ * Resolves to the last sweep with the gain it was taken at and how often the gain was lowered.
+ */
+export async function settleGain(sweep, gain, min, { step = GAIN_STEP, tries = GAIN_TRIES } = {}) {
+  let lowered = 0, r = await sweep(gain);
+  while (r && r.clipped && lowered < tries && gain - step >= min) { gain -= step; lowered++; r = await sweep(gain); }
+  return r && { ...r, gain, lowered };
+}
+
+/** Where a survey point that stood out is taken again: to the side its peak is on, so the peak stays in view. */
+export const surveyRetune = row => row.mhz + (row.peakMHz < row.mhz ? -SURVEY_SHIFT_MHZ : SURVEY_SHIFT_MHZ);
+
+/**
+ * A survey point that stood out, judged against the same spot taken again from another tuning.
+ * A signal on the air stays at its frequency when the receiver is retuned; something the receiver
+ * makes itself stays at the same distance from the tuning, so it turns up at another frequency.
+ *   still there at the same frequency            -> confirmed
+ *   gone from there, and there at the same offset -> artefact: made by the receiver, not counted as a signal
+ *   in neither place                              -> once: traffic that came and went; still a signal, seen one time of two
+ * A wide signal covers both places and is confirmed, which is right.
+ */
+export function surveyConfirm(row, again) {
+  const over = (f, reach) => { const k = Math.round((f - again.first) / CELL_MHZ); let top = -Infinity; for (let j = k - reach; j <= k + reach; j++) if (Number.isFinite(again.cellsDb[j])) top = Math.max(top, again.cellsDb[j]); return top - again.floorDb; };
+  if (over(row.peakMHz, 1) >= SIGNAL_DB) return { ...row, confirmed: true };
+  // The same offset from the new tuning, to the megahertz. Next to the middle of a capture the receiver's DC spur
+  // would answer for anything, so a peak that close to its tuning cannot be judged this way and is left as seen once.
+  const moved = row.peakMHz + (again.mhz - row.mhz);
+  if (Math.abs(moved - again.mhz) >= 2 && over(moved, 0) >= SIGNAL_DB) return { ...row, standsOut: false, artefact: true };
+  return { ...row, once: true };
+}
+
 /** One survey point from the spectra taken there (dB, shifted). */
 export function surveyRow(mhz, spectra, rate, family) {
   const r = new BandReading({ first: mhz - MAX_HALF_MHZ, last: mhz + MAX_HALF_MHZ });
   for (const s of spectra) r.fold(mhz, s, rate);
   const s = summarize(r.band, r.linear());
-  return { mhz, floorDb: s.floorDb, peakOverFloorDb: s.peakOverFloorDb, peakMHz: s.peakMHz, standsOut: s.peakOverFloorDb != null && s.peakOverFloorDb >= STANDS_OUT_DB, known: receives(family, mhz) };
+  return { mhz, floorDb: s.floorDb, peakOverFloorDb: s.peakOverFloorDb, peakMHz: s.peakMHz, standsOut: s.peakOverFloorDb != null && s.peakOverFloorDb >= STANDS_OUT_DB, known: receives(family, mhz),
+    first: r.band.first, cellsDb: s.cellsDb };   // the cells are for surveyConfirm; the page drops them from what it keeps
 }
 
 /**
