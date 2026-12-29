@@ -35,6 +35,8 @@ const infoOf = p => { const f = p.fields || {}; return p.truncated ? 'truncated'
 export const FIELDS = {
   t: { kind: 'number', get: (p, c) => p.t != null ? p.t - (c.t0 ?? 0) : null, help: 'seconds since the first packet' },
   ch: { kind: 'number', get: p => p.channel ?? null, help: 'channel number' },
+  board: { kind: 'text', get: p => (p.heard?.length ? p.heard.map(h => h.board).filter(b => b != null).join(' ') : p.board) || null, help: 'with several boards: the letter of a board that decoded the packet; == matches any of them' },
+  boards: { kind: 'number', get: p => (p.heard ? p.heard.length : p.board != null ? 1 : null), help: 'how many boards decoded the packet' },
   proto: { kind: 'text', get: protoOf, help: 'ble, 802.15.4 or wifi: the decoder that read the packet' },
   type: { kind: 'text', get: p => p.type ?? null, help: 'packet type as the table shows it; == also matches a leading word, so "type == adv" takes ADV_IND and ADV_SCAN_IND' },
   addr: { kind: 'text', get: p => p.addr && p.addr !== '—' ? p.addr : null, help: 'sender address' },
@@ -120,7 +122,7 @@ function test(e, p, c) {
   const s = String(v).toLowerCase();
   if (e.op === '~') return s.includes(e.value);
   // type == adv takes ADV_IND too: a type is matched from its start, at a word boundary
-  const same = e.value.includes('*') ? (e.re ||= glob(e.value)).test(s) : s === e.value || (e.field === 'type' && s.startsWith(e.value) && !/[a-z0-9]/.test(s[e.value.length] || ''));
+  const same = e.field === 'board' ? s.split(' ').includes(e.value) : e.value.includes('*') ? (e.re ||= glob(e.value)).test(s) : s === e.value || (e.field === 'type' && s.startsWith(e.value) && !/[a-z0-9]/.test(s[e.value.length] || ''));
   return e.op === '==' ? same : !same;
 }
 
@@ -163,4 +165,4 @@ export function combine(current, condition, how) {
 }
 
 /** Which field each column of the packet table shows, in order. */
-export const COLUMN_FIELDS = ['t', 'ch', 'type', 'addr', 'rssi', 'snr', 'info', 'len', 'crc'];
+export const COLUMN_FIELDS = ['t', 'board', 'ch', 'type', 'addr', 'rssi', 'snr', 'info', 'len', 'crc'];

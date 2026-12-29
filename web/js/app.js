@@ -25,9 +25,12 @@ import { EspSdr, PROTOCOL_BASELINE } from './device/espsdr.js';
 import { SimSdr } from './device/sim.js';
 import { gateFor, noiseCeiling, GateTally, GATE_CALIBRATION, FLAG_PROBES } from './device/gate.js';
 import { Rack, MAX_BOARDS } from './device/rack.js';
+import { captureTime, hostNow, ARRIVAL_UNCERTAINTY_MS } from './device/clock.js';
+import { BoardsView } from './plot/boardsview.js';
+import { PRESETS as BOARD_PRESETS, plan as boardPlan } from './ui/boardpresets.js';
 import { SigmfPlayer } from './device/player.js';
 import { initRecorder } from './ui/recorder.js';
-import { initPackets } from './ui/packets.js';
+import { initPackets, preferredRate, hopOffset } from './ui/packets.js';
 import { initDiag } from './ui/diag.js';
 import { initSelfTest, runSelfTest } from './ui/selftest.js';
 import { initMarkers } from './ui/markers.js';
@@ -164,6 +167,7 @@ const packets = initPackets({
   traceOf: p => tracePanel.letterOf(p),
   extraActions: p => [followAction(p), ...tracePanel.actionsFor(p)],
   rates: () => [...$('#rate').options].map(o => Number(o.value)),
+  boardCount: () => rack.size,
   onResult: ({ seq, interesting, packets: n }) => { recording.onDecode(seq, interesting); if (n) bursts.keep(seq); },
   setFrequency: mhz => { $('#freq').value = mhz; updateBand(); },
   setRate: hz => {
@@ -423,6 +427,16 @@ const resetGate = () => { const b = rack.selected; if (b) { b.gateCal.key = null
 
 // One loop per board. Everything from "the capture is here" onwards (the views, the recorder, the decoder, the
 // burst memory) belongs to the selected board.
+// The board's clock is read again now and then between captures: often at first, so a quick exchange is soon among
+// them, then every ten seconds, which is enough to follow a crystal.
+async function keepClock(board) {
+  const radio = board.radio; if (!radio.readClock) return;
+  if (!board.clockReads && radio.clock) { board.clock.add(radio.clock); board.clockReads = 1; board.clockRead = performance.now(); return; }
+  if (performance.now() - board.clockRead < (board.clockReads < 6 ? 1000 : 10000)) return;
+  board.clockRead = performance.now();
+  try { const point = await radio.readClock(); if (point) { board.clockReads++; if (!board.clock.add(point)) log(`[boards] ${boardTitle(board)}: its clock started again from zero (the board restarted); timing begins afresh`); } }
+  catch { /* a missed reading costs nothing: the next one is ten seconds away */ }
+}
 async function loop(board) {
   const radio = board.radio, gateCal = board.gateCal;
   while (board.running) {
@@ -436,7 +450,18 @@ async function loop(board) {
       const cap = await radio.capture(s);
       if (!board.running) break;                // Disconnect landed while the capture was in flight
       cap.board = board.id;
-      if (board !== rack.selected || !mine) { if (cap.iq) board.note({ t: Date.now() / 1000, frequency: cap.frequency, rate: cap.rate, peakDb: cap.peakDb }); continue; }
+      if (cap.iq) {
+        // when it was taken, on this computer's clock: from the board's own clock where the firmware gives it, else from when it got here
+        const when = captureTime(board.clock, { boardUs: cap.boardUs, samples: cap.iq.length / 2, rate: cap.rate }, hostNow());
+        cap.tc = when.startMs / 1000; cap.tcUnc = when.uncMs; board.timedBy = when.by;
+        board.last = { bins: cap.spectrum, center: cap.frequency, rate: cap.rate, t: cap.tc };
+      }
+      await keepClock(board);
+      if (board !== rack.selected || !mine) {
+        // not the board the views are on: count it, and let the decoder have it (its packets join the one list)
+        if (cap.iq) { cap.t = Date.now() / 1000; board.note({ t: cap.t, frequency: cap.frequency, rate: cap.rate, peakDb: cap.peakDb }); packets.pushOther(cap); }
+        continue;
+      }
       // automatic gain: a few gates that nothing passes come first; each says how many flagged looks quiet captures hold here
       if (want.probe) { gateCal.bests.push(cap.gate.result === 'hit' ? want.probe.count : cap.gate.hits); showGate(`Measuring the chip's signal flag on this frequency: ${gateCal.bests.length} of ${FLAG_PROBES}…`); continue; }
       if (want.calibrate) { gateCal.ceilings.push(noiseCeiling(cap.iq)); showGate(`Measuring the noise at this gain: ${gateCal.ceilings.length} of ${GATE_CALIBRATION}…`); }
@@ -517,7 +542,7 @@ function selectBoard(board) {
   if (!board || board === rack.selected) return;
   const from = rack.selected, keep = from ? settings() : null;
   if (from && recording.recorder.recording) { $('#recStop').click(); log(`[record] stopped: the recording was of board ${from.id}`); }   // one recording, one board
-  stopFollow(true); census.clear(); releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
+  stopFollow(true); releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
   const had = rack.select(board, keep);
   applyLimits(board.info); applySettings(had);            // the menus are this chip's; the values are what this board was running with
   spectrum.reset(); occupancy.reset(); packets.refreshHint();
@@ -546,6 +571,12 @@ async function addBoard(useSim) {
   }
 }
 const mhz = f => (f == null ? '—' : `${Math.round(f * 10) / 10} MHz`);
+// How a board's captures are placed in time, for its tooltip in the rack.
+function clockNote(b) {
+  const c = b.clock.summary();
+  if (b.timedBy === 'board' && c) return `Timing: the board's own clock, read ${c.points} time${c.points === 1 ? '' : 's'}, known to about ±${(c.bestRoundTripMs / 2).toFixed(1)} ms${c.ratePpm == null ? '' : `; its crystal runs ${Math.abs(c.ratePpm).toFixed(0)} ppm ${c.ratePpm < 0 ? 'fast' : 'slow'} against this computer`}.`;
+  return b.timedBy ? `Timing: when each capture reached the page (±${ARRIVAL_UNCERTAINTY_MS} ms)${b.kind === 'board' ? '; this firmware does not report board time' : ''}.` : '';
+}
 function drawRack() {
   const many = rack.size > 1, canAdd = rack.size >= 1 && !session.replay;
   $('#rack').hidden = !many; $('#rackAdd').hidden = $('#rackAddSim').hidden = !canAdd; $('#rackAdd').disabled = $('#rackAddSim').disabled = rack.full;
@@ -568,11 +599,47 @@ function drawRack() {
     id.textContent = b.id; name.textContent = `${b.device ?? 'connecting…'}${b.label ? ` “${b.label}”` : ''}${simNote(b)}`;
     state.textContent = !b.connected ? 'connecting…' : b.paused ? `${mhz(at)} · paused` : `${mhz(at)} · ${s.perSecond == null ? '—' : s.perSecond.toFixed(1)} captures/s${s.peakDb == null ? '' : ` · peak ${Math.round(s.peakDb)} dBFS`}`;
     item.firstChild.setAttribute('aria-pressed', String(mine));
-    item.firstChild.title = mine ? 'The views and controls are on this board.' : 'Put the views and controls on this board. It keeps capturing meanwhile, with the settings it was left with.';
+    item.firstChild.title = (mine ? 'The views and controls are on this board.' : 'Put the views and controls on this board. It keeps capturing meanwhile, with the settings it was left with.') + ' ' + clockNote(b);
     item.lastChild.title = `Disconnect board ${b.id}`; item.lastChild.setAttribute('aria-label', item.lastChild.title);
   }
 }
 setInterval(() => { if (rack.size > 1 && !document.hidden) drawRack(); }, 500);
+// ---- every board at once: the Boards view, and setting the boards up in one step ----
+const boardsView = new BoardsView($('#boardsView'),
+  () => rack.boards.map(b => ({ id: b.id, name: `${b.device ?? ''}${b.label ? ` “${b.label}”` : ''}${simNote(b)}`, selected: b === rack.selected, paused: b.paused, last: b.last, note: b.stats.perSecond == null ? '' : `${b.stats.perSecond.toFixed(0)} captures/s` })),
+  id => selectBoard(rack.get(id)), text => { if (text) $('#boardsReadout').textContent = text; });
+setInterval(() => { if (!document.hidden && rack.size) boardsView.draw(); }, 150);
+const BOARDS_MODE_KEY = 'ya-esp32-sdr.boardsview';
+function setBoardsMode(mode) {
+  boardsView.setMode(mode); $('#bdRows').setAttribute('aria-pressed', String(mode === 'rows')); $('#bdMerged').setAttribute('aria-pressed', String(mode === 'merged'));
+  try { localStorage.setItem(BOARDS_MODE_KEY, mode); } catch { /* not remembered, still works */ }
+}
+$('#bdRows').addEventListener('click', () => setBoardsMode('rows')); $('#bdMerged').addEventListener('click', () => setBoardsMode('merged'));
+try { if (localStorage.getItem(BOARDS_MODE_KEY) === 'merged') setBoardsMode('merged'); } catch { /* starts with a row each */ }
+$('#rackShow').addEventListener('click', () => { if (!$('#traceSpace').hidden) setWorkspace('windows'); panes.ensure('boards'); });
+$('#rackPreset').append(...BOARD_PRESETS.map(p => { const o = new Option(p.label, p.id); o.title = p.help; return o; }));
+$('#rackPreset').addEventListener('change', () => { const id = $('#rackPreset').value; $('#rackPreset').value = ''; if (id) applyBoardPreset(id); });
+/** Tune every board for one of the presets (ui/boardpresets.js works out where each goes). */
+function applyBoardPreset(id) {
+  const preset = BOARD_PRESETS.find(p => p.id === id), sel = rack.selected; if (!preset || !sel) return;
+  const now = b => (b === sel ? settings() : b.settings) ?? {};
+  const made = boardPlan(id, rack.boards.filter(b => b.connected).map(b => ({ id: b.id, family: b.kind === 'board' ? b.radio.family ?? null : null, rates: b.info?.rates ?? [], frequency: now(b).frequency, rate: now(b).rate, fixed: b.kind === 'replay' })), sel.id,
+    { rateFor: preferredRate, offsetFor: hopOffset });
+  if (!made.ok) { log(`[boards] ${preset.label}: ${made.why}`); return; }
+  if (made.decoder) {
+    // a fixed channel per board: the selected board must not hop away from its own, and each board gets the rate the plan chose for it
+    for (const box of ['#decAuto', '#decOptRate']) if ($(box).checked) { $(box).checked = false; $(box).dispatchEvent(new Event('change')); }
+    if ($('#decDecoder').value !== made.decoder) { $('#decDecoder').value = made.decoder; $('#decDecoder').dispatchEvent(new Event('change')); }
+  }
+  for (const want of made.boards) {
+    const b = rack.get(want.id); if (!b) continue;
+    if (b === sel) { if (Number($('#rate').value) !== want.rate && [...$('#rate').options].some(o => Number(o.value) === want.rate)) { $('#rate').value = want.rate; $('#rate').dispatchEvent(new Event('change')); } tuneTo(want.frequency); }
+    else if (b.settings) b.settings = { ...b.settings, frequency: want.frequency, rate: want.rate };
+  }
+  log(`[boards] ${preset.label}: ${made.boards.map(w => `${w.id} ${w.frequency} MHz at ${w.rate / 1e6} MS/s`).join(' · ')}${made.decoder ? `; decoder ${$('#decDecoder').selectedOptions[0].textContent}, auto tune and optimize rate off` : ''}`);
+  for (const n of made.notes) log(`[boards] ${n}`);
+  drawRack();
+}
 $('#rackAdd').addEventListener('click', () => addBoard(false));
 $('#rackAddSim').addEventListener('click', () => addBoard(true));
 $('#rackOff').addEventListener('click', async () => { while (rack.size) await stop(true, rack.boards[rack.size - 1], { handOver: false }); setStatus('Not connected', false); log('[boards] all disconnected'); drawRack(); });
@@ -589,6 +656,7 @@ async function stop(silent, board = rack.selected, { handOver = true } = {}) {
   try { await board.radio.disconnect(); } catch {}
   board.connected = false;
   const wasSelected = board === rack.selected, next = rack.remove(board);
+  packets.dropBoard(board.id);
   if (!wasSelected) { if (!silent) log(`[boards] ${boardTitle(board)} disconnected`); drawRack(); return; }
   spectrum.reset();
   occupancy.reset();

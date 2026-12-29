@@ -19,6 +19,7 @@
  *   board.stats     captures counted, their rate, the last frequency and peak level: what the rack shows
  */
 import { GateTally } from './gate.js';
+import { BoardClock } from './clock.js';
 
 export const MAX_BOARDS = 10;
 const LETTERS = 'ABCDEFGHIJ';
@@ -32,6 +33,9 @@ export class Board {
     // waiting for a signal on the board (the Send control): what the fixed-gain level was measured for, and how the waits are going
     this.gateCal = { key: null, ceilings: [], bests: [] }; this.gateTally = new GateTally(); this.gateShown = 0;
     this.stats = { captures: 0, perSecond: null, lastT: null, frequency: null, rate: null, peakDb: null };
+    // this board's clock on the computer's (device/clock.js): what lets packets from several boards share one time line
+    this.clock = new BoardClock(); this.clockRead = 0; this.clockReads = 0; this.timedBy = null;
+    this.last = null;        // the newest spectrum { bins, center, rate, t }: a window showing this board draws from it
   }
   get simulated() { return this.kind !== 'board'; }      // as the page has always meant it: no real board behind this
   get replay() { return this.kind === 'replay'; }

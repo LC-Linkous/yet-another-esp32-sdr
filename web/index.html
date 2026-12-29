@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.41.0">
+<link rel="stylesheet" href="css/style.css?v=1.43.0">
 </head>
 <body>
 <div class="wrap">
@@ -52,6 +52,8 @@
 <div id="rack" class="rack" hidden>
   <span class="barlabel" id="rackLabel">Boards</span>
   <div id="rackList" class="racklist" role="group" aria-labelledby="rackLabel"></div>
+  <label class="inline" title="Tune every board in one step for a common job. Nothing changes until you choose one."><select id="rackPreset" aria-label="Set up the boards"><option value="">Set up boards…</option></select></label>
+  <button id="rackShow" class="small" title="Open the Boards view: every board's spectrum at once, a row each or all on one frequency axis.">Show all</button>
   <button id="rackOff" class="small" title="Disconnect every board.">Disconnect all</button>
 </div>
 
@@ -317,6 +319,16 @@
     <canvas id="heardView" title="A tick for each decoded packet of each traced device, and how long ago it was last heard"></canvas>
     <div class="spechint" id="heardreadout"></div>
   </div>
+  <div class="viewblock" data-view="boards" data-label="Boards">
+    <div class="viewtools">
+      <span role="group" aria-label="How the boards are drawn">
+        <button id="bdRows" class="small" aria-pressed="true" title="A row per board, each on its own frequency axis">One row each</button>
+        <button id="bdMerged" class="small" aria-pressed="false" title="Every board on one frequency axis, each trace where its board is tuned. Tune the boards next to each other (Set up boards… → Side by side) and this is one wide spectrum.">One spectrum</button>
+      </span>
+    </div>
+    <canvas id="boardsView" role="img" aria-label="The spectrum of every connected board" title="Click a board to put the views and controls on it"></canvas>
+    <div class="spechint" id="boardsReadout">With one board this shows that board. Connect another with + Board to see them together.</div>
+  </div>
   <div class="viewblock" data-view="track" data-label="Track">
     <div class="viewtools">
       <label class="inline" title="How far back the track looks">Last <select id="trackWindow"><option value="60">60 s</option><option value="300" selected>5 min</option><option value="1800">30 min</option><option value="0">everything</option></select></label>
@@ -362,6 +374,7 @@
   </div>
   <div id="dockBody">
     <div id="decCounters" class="spechint"></div>
+    <div id="pktCoverage" class="spechint" hidden title="With several boards: how many packets each decoded, how many only it decoded, and how many more than one did. A packet counts once however many boards have it."></div>
     <p id="decNote" class="hint decnote" hidden></p>
     <div class="pkttools">
       <input type="search" id="pktFilter" placeholder="Filter: plain words, or  proto == ble && rssi > -70" aria-label="Filter packets: plain words, or an expression" aria-describedby="pktFilterError" spellcheck="false" autocomplete="off">
@@ -384,8 +397,8 @@
     <div id="dockPackets" role="tabpanel" aria-labelledby="dockTabPackets">
     <p id="pktEmpty" class="hint">No packets yet. Pick a decoder (or a <em>Decode…</em> preset above), then hold a phone near a live board, or use <em>Open recording…</em> with <code>fixtures/ble_adv_15db.sigmf</code> from the repo. Only CRC-valid packets are listed (truncated ones are marked); the counters keep the honest totals. Click a row to select it: the Selection views follow it, and the row opens to show its fields, bytes and the trace, hold and save buttons.</p>
     <div class="pktwrap">
-      <table class="pkttable">
-        <thead><tr><th>t</th><th>ch</th><th>type</th><th>address</th><th title="Received signal strength of the packet — relative dBFS, or dBm when calibrated">RSSI</th><th title="In-packet signal-to-noise ratio, dB">SNR</th><th>info</th><th>len</th><th>CRC</th></tr></thead>
+      <table class="pkttable" id="pktTable">
+        <thead><tr><th>t</th><th data-field="board" title="With several boards: which of them decoded the packet. A packet more than one board decoded is listed once, with every board that has it.">board</th><th>ch</th><th>type</th><th>address</th><th title="Received signal strength of the packet — relative dBFS, or dBm when calibrated">RSSI</th><th title="In-packet signal-to-noise ratio, dB">SNR</th><th>info</th><th>len</th><th>CRC</th></tr></thead>
         <tbody id="pktBody"></tbody>
       </table>
     </div>
@@ -559,6 +572,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.41.0"></script>
+<script type="module" src="js/app.js?v=1.43.0"></script>
 </body>
 </html>

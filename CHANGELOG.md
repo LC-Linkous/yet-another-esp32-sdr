@@ -2,6 +2,42 @@
 
 ## [Unreleased] — task-first layout
 
+### Seeing and setting up several boards
+
+- **Boards view**: every board's spectrum at once, as a row each or on one
+  frequency axis. Boards tuned side by side make one wide spectrum; boards
+  far apart get a stretch of axis each. Click a board to select it. **Show
+  all** in the board list opens it.
+- **Set up boards…**: five presets that tune every board in one step. BLE
+  37/38/39, Wi-Fi 1/6/11, all on one frequency, side by side, and 2.4/5 GHz
+  by chip. No board is sent where its chip has not been seen to receive.
+- Selecting another board no longer empties the census: it is of every
+  board now.
+
+### One packet list across boards
+
+- **Every board is decoded.** With a decoder on, packets from all connected
+  boards go into the one list, with a **board** column that appears from the
+  second board on.
+- **A packet more than one board decoded is listed once**, with each
+  board's letter, and in the opened row each board's level and the time
+  difference. Same bytes, good checksum, same channel, different boards,
+  times that agree within the clocks. Follow, the census and the log count
+  it once.
+- **Coverage line** under the counters: per board, how many it decoded and
+  how many only it did; how many were shared; with two boards, an estimate
+  of how many were sent.
+- **Filter fields** `board` and `boards`.
+- **A common time for every packet** (`tc`, `tcUnc`). On this project's
+  receiver build the board's clock is read a few times at the start and
+  every ten seconds after, and captures are placed from the board time they
+  carry; after twenty seconds the crystal's rate is fitted too. Stock
+  firmware and the simulator are timed by arrival, ±25 ms.
+- Only the selected board's captures are kept: bursts, I/Q views and Track
+  measurements are for its packets. Auto tune and Optimize rate act on it.
+- Not checked on hardware yet: two real boards at once, and the clock
+  reading on each chip.
+
 ### Several boards on one page
 
 - **+ Board connects one more board and keeps the others**, up to ten.
@@ -16,8 +52,6 @@
   board whose link fails is dropped without stopping the others. The
   self-test pauses the other boards while it times the link.
 - With one board the page is as before, apart from the two small buttons.
-- Not yet: packets from the boards that are not selected. One packet list
-  across all boards is the next stage.
 
 ### BLE advertisements that say something, and groundwork for several boards
 

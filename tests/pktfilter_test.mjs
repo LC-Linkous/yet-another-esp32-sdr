@@ -47,7 +47,7 @@ for (const [text, says] of [['rssi >', /value is missing/], ['rssi > loud', /is 
 }
 // every field is documented and reachable
 for (const [k, f] of Object.entries(FIELDS)) { assert.ok(f.help && ['number', 'text', 'flag'].includes(f.kind), k); assert.ok(compile(f.kind === 'number' ? `${k} >= 0` : f.kind === 'flag' ? k : `${k} contains a`).ok, k); n++; }
-assert.equal(COLUMN_FIELDS.length, 9); assert.ok(COLUMN_FIELDS.every(k => FIELDS[k]));
+assert.equal(COLUMN_FIELDS.length, 10); assert.ok(COLUMN_FIELDS.every(k => FIELDS[k]));
 
 // the cell menu: a condition for a cell, and joining it to what is there
 const c = { t0: 100 };

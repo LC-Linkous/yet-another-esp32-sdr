@@ -21,6 +21,6 @@ self.onmessage = ev => {
     } catch (e) {
       r = { packets: [], detections: 0, crcFails: 0, interesting: false, error: String(e.message || e) };
     }
-    self.postMessage({ type: 'result', seq: m.seq, ...r });
+    self.postMessage({ type: 'result', seq: m.seq, meta: m.meta, ...r });   // meta: which board and when, handed back untouched
   }
 };

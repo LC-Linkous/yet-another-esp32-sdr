@@ -298,7 +298,9 @@ body.presenter #iq { aspect-ratio: auto; height: calc(56vh + 6px); max-height: n
 .pkttable { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12.5px; }
 .pkttable th { position: sticky; top: 0; background: var(--panel); text-align: left; padding: 6px 10px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--grid); }
 .pkttable td { padding: 4px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
-.pkttable td:nth-child(5) { white-space: normal; }
+.pkttable td:nth-child(6) { white-space: normal; }
+.pkttable [data-field="board"] { display: none; }                 /* one board: nothing to tell apart */
+.pkttable.multi [data-field="board"] { display: table-cell; color: var(--cyan); font-weight: 600; }
 .pkttable tr.pkt-bad td { color: var(--yellow); }
 .diagpanel { margin-top: 16px; }
 
@@ -762,6 +764,9 @@ tr.hwhit td:first-child { font-weight: 600; }
 .followbar label.off { opacity: .55; }
 
 /* the track view */
+#boardsView { display: block; width: 100%; height: 260px; cursor: pointer; }
+.pane #boardsView { height: calc(var(--pane-h) - 62px); }
+#rackPreset { padding: 3px 8px; font-size: 12px; }
 #trackView { display: block; width: 100%; height: 260px; cursor: crosshair; }
 .pane #trackView { height: calc(var(--pane-h) - 62px); }
 #trackView:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

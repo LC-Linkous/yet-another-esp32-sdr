@@ -11,6 +11,7 @@
 
 import { $ } from '../plot/dom.js';
 import { compile, conditionFor, combine, FIELDS, COLUMN_FIELDS } from './pktfilter.js';
+import { Matcher, Coverage, placeInTime } from './correlate.js';
 import { Cal } from '../plot/cal.js';
 import { toJson, toPcap } from '../decode/export.js';
 import { ADV_CHANNELS } from '../decode/ble.js';
@@ -72,7 +73,7 @@ export function preferredRate(decoder, rates) {
 
 const NO_BURSTS = { has: () => false, hold: () => false, release() {}, save() {}, clear() {}, held: () => null };
 
-export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {}, bursts = NO_BURSTS, onPacket = () => {}, onSelect = () => {}, follow = { note: () => {}, owns: () => true, active: () => false }, traceOf = () => null, extraActions = () => [] }) {
+export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {}, bursts = NO_BURSTS, onPacket = () => {}, onSelect = () => {}, follow = { note: () => {}, owns: () => true, active: () => false }, traceOf = () => null, extraActions = () => [], boardCount = () => 1, onHeard = () => {} }) {
   // RSSI is a relative dBFS level; Cal shows it as dBm when calibrated.
   const fmtLevel = v => Cal.format(v);
   const ui = {
@@ -81,13 +82,14 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     filter: $('#pktFilter'), shown: $('#pktShown'), filterError: $('#pktFilterError'), saved: $('#pktSaved'), save: $('#pktSave'), help: $('#pktFilterHelp'),
     clear: $('#pktClear'), format: $('#pktFormat'), export: $('#pktExport'), pause: $('#pktPause'),
     holdNext: $('#pktHoldNext'), note: $('#decNote'), freq: $('#freq'),
-    selection: $('#pktSelection'), follow: $('#pktFollow'),
+    selection: $('#pktSelection'), follow: $('#pktFollow'), coverage: $('#pktCoverage'), table: $('#pktTable'),
   };
   const state = {
     decoder: 'off', packets: [], shown: 0, paused: false,
     bursts: 0, detections: 0, valid: 0, crcFails: 0, truncated: 0,
     busy: false, pending: null, seq: 0, t0: null,
     hopI: 0, lastHop: 0, airByRate: new Map(), filter: '', open: 0, heldPacket: null, holdNext: false, autoPaused: false,
+    multi: false,          // more than one board has been in use: the Board column and the coverage line are shown
     selected: null,        // the packet the Selection views stay on; null = follow the newest that passes the filter
   };
 
@@ -98,24 +100,84 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     state.busy = false;
     if (m.error) log('⚠ decoder: ' + m.error);
     state.detections += m.detections; state.crcFails += m.crcFails;
-    for (const p of m.packets) { p.burst = m.seq; addPacket(p); }   // burst: which capture it was decoded from
+    for (const p of m.packets) { p.burst = m.seq; arrive(p, m.meta); }   // burst: which capture it was decoded from
     if ((state.filter || follow.active()) && m.packets.length && !state.paused) shownNote();
     counters();
     onResult({ seq: m.seq, interesting: !!m.interesting, packets: m.packets.length });   // record-on-decode, burst memory
     if (state.pending) { const f = state.pending; state.pending = null; submit(f); }
   };
 
-  function submit(frame) {
-    state.busy = true;
-    worker.postMessage({ type: 'frame', seq: frame.seq, iq: frame.iq, rateHz: frame.rateHz, centerHz: frame.centerHz, t: frame.t }, [frame.iq.buffer]);
+  const post = (w, frame) => w.postMessage({ type: 'frame', seq: frame.seq, iq: frame.iq, rateHz: frame.rateHz, centerHz: frame.centerHz, t: frame.t, meta: frame.meta }, [frame.iq.buffer]);
+  function submit(frame) { state.busy = true; post(worker, frame); }
+  // which board took the capture, and when on the computer's clock (app.js works that out from the board's own clock)
+  const frameOf = cap => ({ seq: cap.seq, iq: cap.iq, rateHz: cap.rate, centerHz: cap.frequency * 1e6, t: cap.t ?? Date.now() / 1000,
+    meta: { board: cap.board ?? null, tc: cap.tc ?? cap.t ?? Date.now() / 1000, tcUnc: cap.tcUnc ?? null, durMs: cap.iq.length / 2 / cap.rate * 1000 } });
+
+  // ---- several boards ----
+  // The selected board's captures go through push() below and keep everything they always had (burst memory, hold,
+  // record-on-decode, auto tune). Every other board has a decoder of its own here: its packets join the same list,
+  // marked with its letter, but its captures are not kept, so those packets have no burst to show.
+  // A packet two boards both decoded is one transmission: it stays one row, and the second board is added to it.
+  const sides = new Map(), matcher = new Matcher(), coverage = new Coverage();
+  function sideFor(id) {
+    let s = sides.get(id); if (s) return s;
+    s = { worker: new Worker(new URL('../decode/worker.js', import.meta.url), { type: 'module' }), busy: false, pending: null };
+    s.worker.postMessage({ type: 'config', decoder: state.decoder });
+    s.worker.onmessage = ev => {
+      const m = ev.data; if (m.type !== 'result') return;
+      s.busy = false;
+      if (m.error) log(`⚠ decoder (board ${id}): ${m.error}`);
+      state.detections += m.detections; state.crcFails += m.crcFails;      // the counters are for every board together
+      for (const p of m.packets) { p.burst = null; arrive(p, m.meta); }
+      if ((state.filter || follow.active()) && m.packets.length && !state.paused) shownNote();
+      counters();
+      if (s.pending) { const f = s.pending; s.pending = null; s.busy = true; post(s.worker, f); }
+    };
+    sides.set(id, s); return s;
   }
+  /** A capture from a board that is not the selected one; iq's buffer is taken over. */
+  function pushOther(cap) {
+    if (state.decoder === 'off' || cap.board == null) return;
+    setMulti(true); state.bursts++;
+    const s = sideFor(cap.board), frame = frameOf(cap);
+    if (s.busy) { s.pending = frame; return; }          // newest wins, as for the selected board
+    s.busy = true; post(s.worker, frame);
+  }
+  /** A board was disconnected: its decoder goes with it. Its packets stay in the list. */
+  function dropBoard(id) { const s = sides.get(id); if (s) { s.worker.terminate(); sides.delete(id); } }
+  function setMulti(on) {
+    if (state.multi === on) return;
+    state.multi = on; ui.table.classList.toggle('multi', on); ui.coverage.hidden = !on; if (on) coverageNote(); rebuild();
+  }
+  let coverageDue = 0;
+  function coverageNote(force) {
+    if (!state.multi) return;
+    const now = performance.now(); if (!force && now - coverageDue < 400) return; coverageDue = now;
+    ui.coverage.textContent = coverage.text() || 'Several boards: packets from all of them are listed here, each once. Figures appear once two boards have decoded something.';
+  }
+  /** Every decoded packet comes through here, whichever board it was. */
+  function arrive(p, meta) {
+    placeInTime(p, meta, state.decoder);
+    Object.defineProperty(p, '_decoder', { value: state.decoder, enumerable: false });   // for the filter's proto and source fields, and for matching; kept out of exports
+    const first = matcher.take(p);
+    if (first) {                                        // another board had this transmission already
+      coverage.again(first, p.board); coverageNote();
+      onHeard(first, first.heard[first.heard.length - 1]);
+      if (!state.paused) { const tr = [...ui.body.children].find(r => r._packet === first); if (tr) tr.children[1].textContent = boardsOf(first); }
+      return;
+    }
+    coverage.fresh(p); coverageNote();
+    addPacket(p);
+  }
+  const boardsOf = p => (state.multi ? (p.heard ? p.heard.map(h => h.board) : [p.board]).filter(b => b != null).join(' ') : '');
 
   /** The capture loop hands every frame here; iq's buffer is taken over. */
   function push(cap) {
     if (state.decoder === 'off') return;
     state.bursts++;
     hopTick();
-    const frame = { seq: cap.seq, iq: cap.iq, rateHz: cap.rate, centerHz: cap.frequency * 1e6, t: cap.t ?? Date.now() / 1000 };
+    if (boardCount() > 1) setMulti(true);
+    const frame = frameOf(cap);
     if (state.busy) {
       // newest frame wins; the one it replaces is dropped and will get no
       // decode result, so tell record-on-decode to stop waiting on it.
@@ -133,7 +195,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
       : f.summary != null ? f.summary                                     // 802.15.4: MAC/NWK/6LoWPAN summary
       : [f.name && `“${f.name}”`, f.payload ? f.payload.text : f.company, f.txPower != null && `${f.txPower} dBm`].filter(Boolean).join(' · ');   // a payload that was read says more than the maker's name
     return [
-      (p.t - state.t0).toFixed(1) + ' s', String(p.channel ?? ''), p.type || '',
+      (p.t - state.t0).toFixed(1) + ' s', boardsOf(p), String(p.channel ?? ''), p.type || '',
       p.addr || '—',
       p.rssiDbfs != null ? fmtLevel(p.rssiDbfs) : '—',
       p.snrDb != null ? p.snrDb.toFixed(0) : '—',
@@ -160,7 +222,8 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
       add('payload', v.text);                                 // what the advertisement says (decode/bleadv.js), then each reading on its own line
       for (const [name, value] of Object.entries(v.values || {})) add(`· ${name}`, Array.isArray(value) ? value.join(', ') : value);
     }
-    for (const [k, v] of Object.entries(p)) if (k !== 'fields' && v != null && typeof v === 'object') add(k, v);
+    for (const [k, v] of Object.entries(p)) if (k !== 'fields' && k !== 'heard' && v != null && typeof v === 'object') add(k, v);
+    if (p.heard && (p.heard.length > 1 || state.multi)) add('heard by', p.heard.map((h, i) => `${h.board ?? '—'}${h.rssiDbfs != null ? ' ' + fmtLevel(h.rssiDbfs) : ''}${i && Number.isFinite(h.tc) && Number.isFinite(p.tc) ? ` (${((h.tc - p.tc) * 1000).toFixed(1)} ms against ${p.heard[0].board})` : ''}`).join(' · '));
     add('bytes', p.raw ? p.raw.replace(/(..)(?=.)/g, '$1 ') : 'none (truncated or CRC failed)');
 
     // The burst this packet was decoded from: show it in the views, or save its I/Q.
@@ -180,7 +243,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     button('Save burst I/Q (.sigmf)', () => bursts.save(p.burst, p));
     if (!there && !isHeld) {
       const note = document.createElement('span'); note.className = 'hint';
-      note.textContent = 'This burst is no longer in memory; the page keeps the most recent ones that decoded.';
+      note.textContent = p.burst == null ? `Board ${p.board} was not the selected board when it decoded this: only the selected board's captures are kept. Select board ${p.board} to hold its bursts.` : 'This burst is no longer in memory; the page keeps the most recent ones that decoded.';
       actions.appendChild(note);
     }
     wrap.append(actions, dl);
@@ -279,7 +342,6 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (p.truncated) state.truncated++; else state.valid++;
     if (p.airtimeUs && p.rateMbps) state.airByRate.set(p.rateMbps, (state.airByRate.get(p.rateMbps) || 0) + p.airtimeUs);
     if (state.t0 == null) state.t0 = p.t;
-    Object.defineProperty(p, '_decoder', { value: state.decoder, enumerable: false });   // for the filter's proto and source fields; kept out of exports
     state.packets.push(p);
     if (state.packets.length > MAX_KEPT) state.packets.shift();
     follow.note(p);                     // before it is judged: this packet may be what moves a follow to a changed address
@@ -299,7 +361,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
 
   function counters() {
     if (state.decoder === 'off') { ui.counters.textContent = ''; ui.counters.classList.remove('warn'); return; }
-    let s = `${state.bursts} bursts · ${state.detections} detections · ${state.valid} valid · ${state.truncated} truncated · ${state.crcFails} CRC fail`;
+    let s = `${state.multi ? 'all boards: ' : ''}${state.bursts} bursts · ${state.detections} detections · ${state.valid} valid · ${state.truncated} truncated · ${state.crcFails} CRC fail`;
     // Airtime by rate: the point of the OFDM decoder — who is using the air,
     // at what rate. Summed captured airtime per PHY rate, fastest first.
     if (state.decoder === 'wifi-ofdm' && state.airByRate.size) {
@@ -351,6 +413,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   ui.decoder.addEventListener('change', () => {
     state.decoder = ui.decoder.value;
     worker.postMessage({ type: 'config', decoder: state.decoder });
+    for (const s of sides.values()) { s.pending = null; s.worker.postMessage({ type: 'config', decoder: state.decoder }); }
     ui.note.textContent = DECODER_NOTE[state.decoder] || ''; ui.note.hidden = !DECODER_NOTE[state.decoder];
     state.lastHop = 0;
     counters();
@@ -370,6 +433,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     state.crcFails = 0; state.truncated = 0; state.t0 = null; state.airByRate.clear();
     state.open = 0; ui.body.replaceChildren(); ui.empty.hidden = false; shownNote(); counters();
     armHoldNext(false); bursts.release(); bursts.clear(); select(null);
+    matcher.clear(); coverage.clear(); if (boardCount() < 2) setMulti(false); else coverageNote(true);
   });
   ui.follow.addEventListener('click', () => select(null));
 
@@ -467,5 +531,5 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   /** The newest packet that passes the table filter and whose burst is still in memory, or null. */
   const latestMatching = () => latestWhere(p => matches(cellsFor(p), p));
 
-  return { push, refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, where: ok => state.packets.filter(ok), filterText: () => flt.mode === 'text' ? flt.source : '', hold, count: () => state.packets.length, t0: () => state.t0 };
+  return { push, pushOther, dropBoard, coverage: () => coverage.summary(), refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, where: ok => state.packets.filter(ok), filterText: () => flt.mode === 'text' ? flt.source : '', hold, count: () => state.packets.length, t0: () => state.t0 };
 }

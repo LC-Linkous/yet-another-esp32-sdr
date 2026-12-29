@@ -230,6 +230,19 @@ export class EspSdr {
 
   async _cmd(s) { await this.writer.write(new TextEncoder().encode(s + '\n')); }
 
+  /**
+   * The board's clock once more, between captures: { boardUs, hostMs (the middle of the exchange, epoch ms),
+   * roundTripMs }, or null on firmware without capture details. See device/clock.js for what is made of it.
+   */
+  readClock() {
+    if (!this.xwMeta) return Promise.resolve(null);
+    return this._exclusive(async () => {
+      const t0 = performance.now(); await this._cmd('XW_TIME?');
+      const m = /^XW_TIME (\d+)$/.exec(await this._line()), t1 = performance.now();
+      return m ? { boardUs: Number(m[1]), hostMs: performance.timeOrigin + (t0 + t1) / 2, roundTripMs: +(t1 - t0).toFixed(2) } : null;
+    });
+  }
+
   // One conversation with the board at a time. The capture loop, the Beacon
   // button (GPIO) and the serial log's send box all run on the same port; if
   // two of them write before reading, each can read the other's reply.
@@ -449,7 +462,7 @@ export class EspSdr {
           // the board's clock against this computer's, good to about the USB round trip (a few ms)
           const t0 = performance.now(); await this._cmd('XW_TIME?');
           const m = /^XW_TIME (\d+)$/.exec(await this._line()), t1 = performance.now();
-          if (m) this.clock = { boardUs: Number(m[1]), hostMs: Date.now() - (t1 - t0) / 2, roundTripMs: +(t1 - t0).toFixed(2) };
+          if (m) this.clock = { boardUs: Number(m[1]), hostMs: performance.timeOrigin + (t0 + t1) / 2, roundTripMs: +(t1 - t0).toFixed(2) };
           this.onLog('← capture details on (XW_META): gain used and board time come with each capture');
         }
       } catch { /* capture details are optional: the board still works without them */ }

@@ -60,16 +60,106 @@ level of its last capture.
   recorder, the console, Board health and the self-test all belong to it.
   Click another entry to move them there.
 - **The others keep capturing**, each with the settings it had when it was
-  left. The list shows that they are alive and at what rate. Their captures
-  are not decoded yet: one packet list across all boards is the next step.
+  left. The list shows that they are alive and at what rate, and their
+  packets join the packet list (below).
 - **Selecting a board starts the views again** and sets the controls to
   what that board was running with. A recording in progress stops, since a
-  recording is of one board. Follow and the census start again too.
+  recording is of one board, and so does a Follow. The packet list and the
+  census are of every board, and carry on.
 - **Pause, Interrupt and Reset act on the selected board.** The self-test
   pauses the other boards while it runs, because it times the USB link.
 - **Disconnect** (or the × on an entry) removes one board; if it was the
   selected one, the page moves to its neighbour. *Disconnect all* removes
   them all. Opening a recording replaces every board.
+
+#### One packet list
+
+With a decoder on, every board's captures are decoded, and all the packets
+go into the one list. A **board** column appears, with the letter of the
+board that decoded each packet.
+
+- **A packet two boards both decoded is listed once.** The second board's
+  letter is added to the row ("A B"), and the opened row says at what level
+  each heard it and how far apart their clocks put it. The level in the
+  table is the first board's. Follow, the census, the log and the counters
+  see that packet once.
+- **What counts as the same packet:** the same bytes with a good checksum,
+  on the same channel, from different boards, at times that agree within
+  what the two clocks can tell. The same bytes again from the same board is
+  a new transmission.
+- **The line under the counters** says how many packets each board decoded,
+  how many only it decoded, and how many more than one did. With exactly
+  two boards on the same channel it also estimates how many were sent
+  (first × second ÷ shared). That estimate holds when the boards capture at
+  unrelated moments, which two free-running boards do.
+- **Filter fields:** `board == b` shows packets board B decoded (alone or
+  not), `boards > 1` shows those more than one board has.
+- **Only the selected board's captures are kept**, so *Show this burst*,
+  *Save burst I/Q*, the I/Q views and the Track measurements work for its
+  packets. A packet from another board has its bytes, level and time; select
+  that board to hold its bursts.
+- **Auto tune and Optimize rate act on the selected board.** Set each of the
+  others to its channel before leaving it.
+
+#### One clock for several boards
+
+Each packet has a time on this computer's clock (`tc`, in the opened row
+and in exports) and how well that is known (`tcUnc`, ms).
+
+- **This project's receiver build** reports board time with every capture.
+  The page asks the board for its clock a few times after connecting and
+  then every ten seconds, keeps the quickest exchanges, and places board
+  time on the computer's clock from them. A quick exchange takes 1–4 ms, so
+  times are good to about a millisecond or two. After twenty seconds the
+  page also knows how fast the board's crystal runs against the computer.
+- **Stock ESP-SDR and the simulator** report no board time. Their captures
+  are timed by when they reached the page, taken as ±25 ms.
+- Hover a board in the list to see which applies and what its clock rests on.
+
+#### Seeing every board: the Boards view
+
+**Show all** in the board list opens the **Boards** view in a window (it is
+also in every window's row of views). It draws each board's newest
+spectrum, in that board's colour.
+
+- **One row each:** a row per board with its chip, frequency, sample rate
+  and captures a second, each on its own frequency axis. All rows share one
+  level scale. A paused board, or one that has stopped delivering, is dimmed.
+- **One spectrum:** every board on one frequency axis, each trace where its
+  board is tuned. Boards tuned next to each other make one wide spectrum.
+  Boards far apart (2.4 GHz and 5 GHz) get a stretch of axis each, with ⋯
+  where the axis skips. Boards differ in gain, so compare shapes rather
+  than heights where two traces meet.
+- **Click a row or a trace** to put the page on that board.
+
+The other views (spectrum, waterfall, time domain, I/Q, occupancy) remain
+the selected board's.
+
+#### Setting the boards up in one step
+
+**Set up boards…** in the board list tunes every board for a common job.
+The log says where each board went.
+
+| Preset | What it does |
+|---|---|
+| BLE: one advertising channel each | Boards go to channels 37, 38, 39 in turn (a fourth starts again at 37), each at the lowest sample rate the decoder takes. Turns the BLE decoder on. |
+| Wi-Fi: channels 1, 6 and 11 | The same for Wi-Fi channels 1, 6, 11 and the 802.11b decoder. |
+| All on the selected board's frequency | Every board joins the selected one. More packets from one channel, and the coverage line's estimate of how many were sent. |
+| Side by side, upward from the selected board | Each board is tuned next to the one before, spans overlapping by a fifth. With *One spectrum* this is a wide view: three boards at 80 MS/s show about 200 MHz. |
+| 2.4 GHz and 5 GHz by chip | Boards that receive 5 GHz (ESP32-C5) go to channels 36, 40, 44, 48; the rest spread over 2.4 GHz channels 1, 6, 11. |
+
+- Presets that turn a decoder on also turn **Auto tune** and **Optimize
+  rate** off, because each board now has a channel and a rate of its own.
+  Turn them back on for single-board use.
+- A board is never sent where its chip has not been seen to receive; it
+  stays where it is and the log says so.
+- A preset is a starting point. Select a board and change anything
+  afterwards; the others keep what they were given.
+
+This is the first of three steps. It is enough to tell that two boards
+heard the same packet. It is not enough to compare arrival times between
+boards: that needs packets both boards heard as the reference, which is a
+later stage.
 - Every board added opens the browser's port picker, where all boards look
   alike. A name stored on the board (Check hardware, on the Firmware page)
   is what tells them apart in the list.
