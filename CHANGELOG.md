@@ -17,6 +17,8 @@
   *Hide controls* in the top bar.
 - With the Firmware link and that button gone, the top bar fits on one row
   at 1500 px wide.
+- **The sidebar is not shown on the Firmware tab**, nor its button: none of
+  its controls act there. It comes back, as it was left, on the other tabs.
 - `node tools/serve.mjs --page firmware` opens the tab.
 
 ### Look: tone, contrast, colours, text size

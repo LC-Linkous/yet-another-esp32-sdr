@@ -1039,7 +1039,7 @@ and is safe to share.
 
 ## The Firmware tab
 
-The firmware tools are the **Firmware** tab of the main area. They were a page of their own until 29 December 2026; a link to the old page, `firmware.html`, lands on the tab. The tool's own connection (the top bar) and the connections these tabs make are separate, so the tool can hold a receiver while a tab here drives a signal source or a sniffer on another port. To flash a board the tool is connected to, disconnect it in the top bar first.
+The firmware tools are the **Firmware** tab of the main area. The sidebar is not shown on this tab, because none of its controls act here. They were a page of their own until 29 December 2026; a link to the old page, `firmware.html`, lands on the tab. The tool's own connection (the top bar) and the connections these tabs make are separate, so the tool can hold a receiver while a tab here drives a signal source or a sniffer on another port. To flash a board the tool is connected to, disconnect it in the top bar first.
 
 ![Flash a board: one tab per firmware image](../media/firmware-flash.png)
 

@@ -1053,3 +1053,8 @@ tr.hwhit td:first-child { font-weight: 600; }
 .fwpage { font-size: 16px; line-height: 1.6; max-width: 1100px; }
 .fwpage > .panel, .fwpage > details.panel { margin-top: 14px; padding: 18px 22px; }
 .fwpage > .linkstrip { margin-top: 14px; }
+/* nothing in the sidebar acts on the Firmware tab, so it is not shown there, and neither is its button */
+.shell:has(.mainarea[data-tab="firmware"]) { grid-template-columns: minmax(0, 1fr); }
+.shell:has(.mainarea[data-tab="firmware"]) .sidebar { display: none; }
+body:has(.mainarea[data-tab="firmware"]) .sidetoggle { visibility: hidden; }
+.mainarea[data-tab="firmware"] .fwpage { max-width: 1240px; }

@@ -38,6 +38,10 @@ assert.ok(!/href="firmware\.html"/.test(html), 'no link to the old page');
 { const old = readFileSync(new URL('../web/firmware.html', import.meta.url), 'utf8'); assert.ok(old.includes("location.replace('./#' + (location.hash.slice(1) || 'firmware'))") && !old.includes('<main') && old.length < 1500, 'firmware.html forwards old links to the tab'); }
 assert.ok(html.indexOf('id="sidebar"') < html.indexOf('id="stripBody"') && html.indexOf('id="stripBody"') < html.indexOf('id="mainArea"'), 'the controls are in the sidebar');
 
+// the sidebar is not shown on the Firmware tab
+{ const css = readFileSync(new URL('../web/css/style.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.shell:has(.mainarea[data-tab="firmware"]) .sidebar { display: none; }') && css.includes('body:has(.mainarea[data-tab="firmware"]) .sidetoggle { visibility: hidden; }')); }
+
 // ---- behaviour, on a small stand-in document ----
 function fakeDoc() {
   const mk = (id, extra = {}) => { const cls = new Set(extra.cls || []); return { id, dataset: extra.dataset || {}, attrs: {}, tabIndex: 0, checked: extra.checked ?? false, listeners: {}, style: { setProperty() {} }, offsetHeight: 50,
