@@ -104,7 +104,7 @@ export function judge(run, published = () => null) {
     return { image: null, findings: f };
   }
   if (id.kind === 'unknown') { add('fail', `The board answers, but INFO said "${id.said}", which is not ESP-SDR or one of this project's images.`); return { image: null, findings: f }; }
-  add('ok', `${IMAGES[id.kind]}${image === 'sdr-xw' ? ', espsdr-web build' : image === 'sdr-stock' ? ', stock build' : ''} on an ${id.chip}, protocol ${id.protocol}.`);
+  add('ok', `${IMAGES[id.kind]}${image === 'sdr-xw' ? ', ya-esp32-sdr build' : image === 'sdr-stock' ? ', stock build' : ''} on an ${id.chip}, protocol ${id.protocol}.`);
   if (!sync?.reply) add('warn', 'It did not echo SYNC. The main tool resyncs with SYNC when it connects, so it could not connect to this board.');
   else if (sync.reply !== 'SYNC ' + run.nonce) add('warn', `SYNC came back changed ("${sync.reply.slice(0, 40)}"): old text was waiting on the port.`);
   if (run.answeredAfterMs > 2000) add('info', `It first answered ${(run.answeredAfterMs / 1000).toFixed(1)} s after the port was opened: it was restarting (opening the port does that on many boards).`);
@@ -146,8 +146,8 @@ export function judge(run, published = () => null) {
       if ((run.caps || []).includes('XW_HEALTH')) {
         const h = json(step('XW_HEALTH?')?.reply, 'XW_HEALTH');
         if (!h) add('fail', 'CAPS lists XW_HEALTH but XW_HEALTH? was not answered properly.'); else for (const f of healthFindings(h)) add(f.level, f.text);
-      } else add('info', 'This build is from before board health (XW_HEALTH): flash the current espsdr-web build to see restart cause, temperature and memory.');
-    } else add('info', 'Stock build: no capture details (gain used, board time). The espsdr-web build of the receiver adds them.');
+      } else add('info', 'This build is from before board health (XW_HEALTH): flash the current ya-esp32-sdr build to see restart cause, temperature and memory.');
+    } else add('info', 'Stock build: no capture details (gain used, board time). The ya-esp32-sdr build of the receiver adds them.');
     add('info', 'To test capturing itself, run the self-test in the main tool\'s Diagnostics tab.');
   }
   if (id.kind === 'sigsrc') {

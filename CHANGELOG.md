@@ -2,6 +2,26 @@
 
 ## [Unreleased] — task-first layout
 
+### A new name: yet-another-esp32-sdr
+
+- **The project is renamed from espsdr-web to yet-another-esp32-sdr**
+  (short form ya-esp32-sdr), so that it is not taken for ESPARGOS's own
+  browser viewer, ESP-WebSDR. Repository and site move to
+  `LC-Linkous/yet-another-esp32-sdr` and
+  `lc-linkous.github.io/yet-another-esp32-sdr/`. The entries below keep the
+  name the project had when they were written.
+- **Nothing you saved is lost.** What the browser remembered (theme,
+  layout, settings, saved filters, baselines) is copied to the new name on
+  the first visit. Settings files and baselines exported under the old
+  name still load. Reports already in `hardware-log/` are left as written.
+- New files are named `ya-esp32-sdr-…`, reports say
+  `"tool": "yet-another-esp32-sdr"`, and the receiver image with the added
+  commands is the "ya-esp32-sdr build". The `XW_` commands, the image ids
+  and the `espsdr:` fields inside recordings are unchanged, so boards
+  already flashed and recordings already made keep working.
+- The local server's settings are `YA_ESP32_SDR_PORT` and so on; the
+  `ESPSDR_` names of the day before are still read.
+
 ### A local option
 
 - **`node tools/serve.mjs` runs the site from your own copy of the

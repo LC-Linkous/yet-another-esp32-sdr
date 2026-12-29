@@ -64,7 +64,7 @@ export class Watcher {
   /** Take a baseline from the last RECENT packets. Returns it, or null when there are too few. */
   freeze(name, meta = {}) {
     if (this.points.length < MIN_PACKETS) return null;
-    const b = { format: ANOMALY_FORMAT, kind: 'espsdr-baseline', name: String(name || `baseline ${this.baselines.length + 1}`).slice(0, 40), taken: new Date().toISOString(), packets: Math.min(this.points.length, RECENT), ...meta, lanes: summarize(this.points.slice(-RECENT)) };
+    const b = { format: ANOMALY_FORMAT, kind: 'ya-esp32-sdr-baseline', name: String(name || `baseline ${this.baselines.length + 1}`).slice(0, 40), taken: new Date().toISOString(), packets: Math.min(this.points.length, RECENT), ...meta, lanes: summarize(this.points.slice(-RECENT)) };
     this.baselines = [...this.baselines.filter(x => x.name !== b.name), b]; this.use(b.name);
     return b;
   }
@@ -73,11 +73,11 @@ export class Watcher {
   remove(name) { this.baselines = this.baselines.filter(b => b.name !== name); if (this.inUse?.name === name) this.use(null); }
   /** Add a baseline that was exported earlier. Throws with a reason when it is not one. */
   load(obj) {
-    if (!obj || obj.kind !== 'espsdr-baseline' || obj.format !== ANOMALY_FORMAT || typeof obj.lanes !== 'object' || !obj.lanes) throw new Error('This file is not a baseline exported by this page.');
+    if (!obj || !['ya-esp32-sdr-baseline', 'espsdr-baseline'].includes(obj.kind) || obj.format !== ANOMALY_FORMAT || typeof obj.lanes !== 'object' || !obj.lanes) throw new Error('This file is not a baseline exported by this page.');
     const lanes = {};
     for (const l of WATCHED) { const x = obj.lanes[l.key]; lanes[l.key] = x && Number.isFinite(x.median) && Number.isFinite(x.spread) ? { median: x.median, spread: Math.max(x.spread, l.floor), n: Number(x.n) || 0 } : null; }
     lanes.gapS = obj.lanes.gapS && Number.isFinite(obj.lanes.gapS.median) ? { median: obj.lanes.gapS.median, n: Number(obj.lanes.gapS.n) || 0 } : null;
-    const b = { format: ANOMALY_FORMAT, kind: 'espsdr-baseline', name: String(obj.name || 'imported').slice(0, 40), taken: String(obj.taken || ''), packets: Number(obj.packets) || 0, device: obj.device ? String(obj.device).slice(0, 60) : undefined, lanes };
+    const b = { format: ANOMALY_FORMAT, kind: 'ya-esp32-sdr-baseline', name: String(obj.name || 'imported').slice(0, 40), taken: String(obj.taken || ''), packets: Number(obj.packets) || 0, device: obj.device ? String(obj.device).slice(0, 60) : undefined, lanes };
     this.baselines = [...this.baselines.filter(x => x.name !== b.name), b];
     return b;
   }

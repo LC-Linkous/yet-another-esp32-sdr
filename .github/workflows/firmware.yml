@@ -314,7 +314,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: firmware-sigsrc
         run: |
-          notes="espsdr-web signal source, built from firmware/sigsrc at $GITHUB_SHA for the chips firmware/index.json lists for this image. Licence: GPL-3.0-only. It transmits: read the Firmware page before flashing. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
+          notes="yet-another-esp32-sdr signal source, built from firmware/sigsrc at $GITHUB_SHA for the chips firmware/index.json lists for this image. Licence: GPL-3.0-only. It transmits: read the Firmware page before flashing. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" firmware-sigsrc.tar.gz firmware-sigsrc.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
@@ -450,7 +450,7 @@ jobs:
             gh release upload "$TAG" firmware-sdr-xw.tar.gz firmware-sdr-xw.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" firmware-sdr-xw.tar.gz firmware-sdr-xw.tar.gz.sha256 --title "Firmware: espsdr-web build of ESP-SDR at ${COMMIT:0:7}" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" firmware-sdr-xw.tar.gz firmware-sdr-xw.tar.gz.sha256 --title "Firmware: ya-esp32-sdr build of ESP-SDR at ${COMMIT:0:7}" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
           fi
       - name: Wait until the public download serves the new file
         env:
@@ -564,7 +564,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: firmware-sniffer
         run: |
-          notes="espsdr-web sniffer, built from firmware/sniffer at $GITHUB_SHA for the chips firmware/index.json lists for this image. Licence: GPL-3.0-only. It only receives. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
+          notes="yet-another-esp32-sdr sniffer, built from firmware/sniffer at $GITHUB_SHA for the chips firmware/index.json lists for this image. Licence: GPL-3.0-only. It only receives. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" firmware-sniffer.tar.gz firmware-sniffer.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
@@ -683,7 +683,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: firmware-tone
         run: |
-          notes="espsdr-web test tone, built from firmware/tone at $GITHUB_SHA for the chips firmware/index.json lists for this image. Licence: GPL-3.0-only. It transmits an unmodulated carrier on command: read the Firmware page before using it. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
+          notes="yet-another-esp32-sdr test tone, built from firmware/tone at $GITHUB_SHA for the chips firmware/index.json lists for this image. Licence: GPL-3.0-only. It transmits an unmodulated carrier on command: read the Firmware page before using it. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" firmware-tone.tar.gz firmware-tone.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"

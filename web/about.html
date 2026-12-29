@@ -3,28 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>About espsdr-web</title>
-<meta name="description" content="What espsdr-web is, how to put firmware on a board, which boards are tested, what a burst-capture SDR can and cannot do, and where the firmware comes from.">
+<title>About yet-another-esp32-sdr</title>
+<meta name="description" content="What yet-another-esp32-sdr is, how to put firmware on a board, which boards are tested, what a burst-capture SDR can and cannot do, and where the firmware comes from.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="js/moved.js"></script>
 <script>
   // Apply the remembered theme before the stylesheet paints.
-  try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+  try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.37.0">
+<link rel="stylesheet" href="css/style.css?v=1.38.0">
 </head>
 <body>
 <div class="wrap">
 
 <header>
-  <h1><a class="plainlink" href="./">espsdr-web</a></h1>
+  <h1><a class="plainlink" href="./">yet-another-esp32-sdr</a></h1>
   <p class="tag">About: what it is, setting up, boards, limits and firmware.</p>
   <nav aria-label="Page">
     <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
     <a href="./">Back to the tool</a>
     <a href="firmware.html">Firmware</a>
-    <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
+    <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr">Source</a>
   </nav>
 </header>
 
@@ -42,7 +43,10 @@
 
 <section class="panel" id="what">
   <h2>What this is</h2>
-  <p>espsdr-web turns an ordinary ESP32 board into a small receive-only radio bench in a browser tab. The board runs
+  <p class="hint">Yet another ESP32 SDR platform. It is an independent project, not affiliated with ESPARGOS, whose firmware it runs on and whose own browser viewer is
+    <a href="https://espargos.net/espsdr/app/">ESP-WebSDR</a>. Until 28 December 2026 it was called espsdr-web, and was renamed so that it would not be taken for theirs.
+    Settings your browser remembered under the old name carry over; files saved under it still open.</p>
+  <p>yet-another-esp32-sdr turns an ordinary ESP32 board into a small receive-only radio bench in a browser tab. The board runs
     <a href="https://github.com/ESPARGOS/esp-sdr">ESP-SDR</a> firmware, which captures raw I/Q samples from the chip's own
     Wi-Fi/Bluetooth receiver; the tool talks to it over USB with Web Serial and shows what it hears.</p>
   <ul>
@@ -56,14 +60,14 @@
   </ul>
   <p>Nothing is installed, and the samples never leave the tab. The site is static files; the only outside request is for its web fonts, and the firmware it flashes is served from this same site.</p>
   <p class="hint">Radio is shared air. Recordings, packet exports and logs kept with real addresses hold the addresses of other people's devices: keep them to yourself.
-    The <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/docs/manual.md">manual</a> covers every part of the site and says which files are safe to share.</p>
+    The <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/docs/manual.md">manual</a> covers every part of the site and says which files are safe to share.</p>
 </section>
 
 <section class="panel" id="setup">
   <h2>Set up a board</h2>
   <ol class="setupsteps">
     <li><strong>Put the firmware on it.</strong> Open the <a href="firmware.html">Firmware page</a> in Chrome or Edge on a laptop or desktop and flash one of the two
-      <em>SDR receiver</em> images. The stock one is ESPARGOS's ESP-SDR built without change. The espsdr-web build is the same firmware with a few added commands:
+      <em>SDR receiver</em> images. The stock one is ESPARGOS's ESP-SDR built without change. The ya-esp32-sdr build is the same firmware with a few added commands:
       details of each capture, board health, a name for the board, and waiting on the board for a signal. The chip is detected and each file is checked before it is written.
       <strong>Flashing replaces whatever firmware is on the board.</strong> If the board cannot be reached, hold its BOOT button while connecting.</li>
     <li><strong>Reset the board</strong> if it stays silent: press its reset button or unplug and replug it. A board that was held in its download mode to flash it,
@@ -85,7 +89,7 @@
     time and bandwidth that covers. The page fills its Span and Analog filter menus from what the board reports.</p>
   <div class="tablewrap">
     <table class="facts-table">
-      <thead><tr><th>Board</th><th>Burst rates (MS/s)</th><th>Longest capture</th><th>Stock ESP-SDR against the protocol baseline</th><th>espsdr-web build</th></tr></thead>
+      <thead><tr><th>Board</th><th>Burst rates (MS/s)</th><th>Longest capture</th><th>Stock ESP-SDR against the protocol baseline</th><th>ya-esp32-sdr build</th></tr></thead>
       <tbody>
         <tr><td>ESP32-S3 (XIAO ESP32-S3)</td><td>80, 40, 16</td><td>1.02 ms at 16 MS/s</td><td>5 December 2026: all steps matched</td><td>28 December 2026: every added command answered; hardware check run</td></tr>
         <tr><td>ESP32-C5 (XIAO ESP32-C5)</td><td>80, 40, 20, 10, 8, 4</td><td>4.10 ms at 4 MS/s; also tunes 5 GHz</td><td>5 December 2026: all steps matched</td><td>28 December 2026: every added command answered; hardware check run</td></tr>
@@ -95,7 +99,7 @@
     </table>
   </div>
   <p class="hint">"Matched" means the board answered every command the tool relies on, in the form the tool expects: a wire-level check, not a statement about radio performance.
-    The runs, and what each showed, are kept in the repository's <a href="https://github.com/LC-Linkous/espsdr-web/tree/main/hardware-log">hardware log</a>.
+    The runs, and what each showed, are kept in the repository's <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/tree/main/hardware-log">hardware log</a>.
     The tool's own self-test (Diagnostics tab) and <em>Check hardware</em> on the Firmware page tell you about the board in front of you.</p>
 </section>
 
@@ -105,7 +109,7 @@
   <ul>
     <li><strong>It samples the air; it does not hear everything.</strong> A capture is a window of a fifth of a millisecond to four milliseconds, followed by a gap of about 43 ms
       while the samples travel to the computer. The <em>% duty</em> readout shows the share of time the radio was listening: from 0.4 % at 80 MS/s to 8 % at 4 MS/s on a C5.
-      With the espsdr-web build the board can wait for a signal itself and send only captures that hold one, which raises the share while it waits; how far has not been measured on a board yet.</li>
+      With the ya-esp32-sdr build the board can wait for a signal itself and send only captures that hold one, which raises the share while it waits; how far has not been measured on a board yet.</li>
     <li><strong>The tool is receive-only.</strong> It never transmits, and neither receiver image does. Two other images on the Firmware page, the signal source and the test tone,
       exist to transmit known signals for testing a receiver: they are separate firmware that you flash on purpose, and each says what it sends.</li>
     <li><strong>No continuous audio and no real-time wideband monitoring.</strong> AM, FM and SSB demodulation need an unbroken stream.</li>
@@ -130,7 +134,7 @@
   <p>This repository builds five images, each from the source named on its tab of the <a href="firmware.html">Firmware page</a>:</p>
   <ul>
     <li><strong>SDR receiver, stock ESP-SDR:</strong> the pinned commit, built without any change.</li>
-    <li><strong>SDR receiver, espsdr-web build:</strong> the same commit with a few added commands. Every one starts with <code>XW_</code>, and the tool uses one only when the board lists it,
+    <li><strong>SDR receiver, ya-esp32-sdr build:</strong> the same commit with a few added commands. Every one starts with <code>XW_</code>, and the tool uses one only when the board lists it,
       so a stock board works as before and another client is not disturbed.</li>
     <li><strong>Signal source:</strong> transmits short, known test packets on a schedule, to give the decoders something certain to find.</li>
     <li><strong>Test tone:</strong> a steady carrier at a chosen frequency, for measuring a receiver. Not built for the C6.</li>
@@ -138,8 +142,8 @@
   </ul>
   <ul>
     <li>The <em>Board</em> tab shows the protocol number and firmware build your board reports, and says so if they differ from what the tool is tested against.</li>
-    <li><a href="https://github.com/LC-Linkous/espsdr-web/blob/main/PROTOCOL.md">PROTOCOL.md</a> lists every command the tool relies on, the added ones included, and what happens when upstream changes one.</li>
-    <li><a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">PROVENANCE.md</a> says where each image's source comes from.</li>
+    <li><a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/PROTOCOL.md">PROTOCOL.md</a> lists every command the tool relies on, the added ones included, and what happens when upstream changes one.</li>
+    <li><a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/firmware/PROVENANCE.md">PROVENANCE.md</a> says where each image's source comes from.</li>
     <li>A monthly check compares upstream's protocol files with the pinned versions and opens an issue if they move. Nothing updates by itself.</li>
   </ul>
 </section>
@@ -163,12 +167,12 @@
     <div>
       <h3 class="subhead">This project</h3>
       <ul>
-        <li><a href="https://github.com/LC-Linkous/espsdr-web/blob/main/docs/manual.md">The manual</a>: every part of the site and its settings, and what the hardware was measured to do.</li>
+        <li><a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/docs/manual.md">The manual</a>: every part of the site and its settings, and what the hardware was measured to do.</li>
         <li><a href="firmware.html">Firmware page</a>: flash a board and check it.</li>
-        <li><a href="https://github.com/LC-Linkous/espsdr-web">Source on GitHub</a></li>
-        <li><a href="https://github.com/LC-Linkous/espsdr-web/tree/main/hardware-log">Hardware log</a>: every run on a real board.</li>
-        <li><a href="https://github.com/LC-Linkous/espsdr-web/issues/new/choose">Report a problem, a hardware result or an idea</a></li>
-        <li><a href="https://github.com/LC-Linkous/espsdr-web/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="https://github.com/LC-Linkous/yet-another-esp32-sdr">Source on GitHub</a></li>
+        <li><a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/tree/main/hardware-log">Hardware log</a>: every run on a real board.</li>
+        <li><a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/issues/new/choose">Report a problem, a hardware result or an idea</a></li>
+        <li><a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/CHANGELOG.md">Changelog</a></li>
         <li><a href="classic/">The earlier layout of this page</a></li>
       </ul>
     </div>
@@ -187,13 +191,13 @@
   <p>ESP-SDR, the firmware and the discovery that makes it possible, is the work of <a href="https://espargos.net/espsdr/">ESPARGOS</a>
     and is licensed GPL-3.0-or-later. The receiver images built here are that firmware and keep that licence. The tool's serial client (<code>web/js/device/espsdr.js</code>) is adapted from their browser viewer and keeps that licence.</p>
   <p>Everything else is © 2026 LC Linkous, licensed <strong>GPL-3.0-only</strong>. The repository's
-    <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">LICENSES.md</a> has the details and the history, and each firmware image names its licence on its tab.</p>
+    <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/LICENSES.md">LICENSES.md</a> has the details and the history, and each firmware image names its licence on its tab.</p>
 </section>
 
 </main>
 
 <footer>
-  espsdr-web, build <span class="build" data-build title="The commit this copy of the site was built from. 'dev' means a local copy.">dev</span> · <a href="./">Back to the tool</a> · <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
+  yet-another-esp32-sdr, build <span class="build" data-build title="The commit this copy of the site was built from. 'dev' means a local copy.">dev</span> · <a href="./">Back to the tool</a> · <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr">Source</a>
 </footer>
 
 </div>

@@ -27,7 +27,7 @@ was handed over. `hex` is cut to the `SNAP` length.
 
 When the air is busier than the USB link (about 730 kB/s), frames are
 counted as dropped, not delayed. `FILTER XW` reports only packets from an
-espsdr-web signal source, which always fits.
+yet-another-esp32-sdr signal source, which always fits.
 
 ## Serial commands
 

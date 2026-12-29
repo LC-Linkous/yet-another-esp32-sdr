@@ -155,7 +155,7 @@ try {
     return tab;
   }));
   byId('fwCards').replaceChildren(...panes);
-  initToolTabs(byId('flash'), { key: 'espsdr.fwimage', busy: 'progress.fwbar' });
+  initToolTabs(byId('flash'), { key: 'ya-esp32-sdr.fwimage', busy: 'progress.fwbar' });
   byId('fwStatus').textContent = `${index.images.length} image${index.images.length === 1 ? '' : 's'} available, ${(index.planned || []).length} planned.`;
 } catch (e) {
   byId('fwStatus').textContent = 'The list of images is not on this copy of the site (firmware/index.json did not load). On a local copy, run "node tools/firmware_fetch.mjs" once; on the published site it is added when the site is deployed.';
@@ -241,4 +241,4 @@ initDiagPanel({ canSerial: canFlash, loadPublished: () => (publishedOnce ??= (as
   return publishedFrom(index, manifests);
 })()) });
 
-initToolTabs(byId('tools'), { key: 'espsdr.fwtool', busy: 'button[id$="Disconnect"]' });
+initToolTabs(byId('tools'), { key: 'ya-esp32-sdr.fwtool', busy: 'button[id$="Disconnect"]' });

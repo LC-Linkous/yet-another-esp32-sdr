@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 LC Linkous
 //
-// espsdr-web signal source: a board that transmits short, known packets on a
+// yet-another-esp32-sdr signal source: a board that transmits short, known packets on a
 // schedule so a receiver has something certain to look for. BLE advertising
 // on every chip; 802.15.4 where the chip has that radio (ESP32-C5, C6, H2);
 // raw Wi-Fi frames, experimental and off by default.

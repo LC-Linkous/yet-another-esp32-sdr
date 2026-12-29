@@ -81,7 +81,7 @@ export function sourceLinks(image, build) {
     const at = /@([0-9a-f]{40})$/.exec(build?.built_by || '')?.[1];                 // the commit that built it, when known
     links.push({ text: `${image.source.repo}/${image.source.path}` + (at ? ` at ${at.slice(0, 7)}` : ''), href: `https://github.com/${image.source.repo}/tree/${at || 'main'}/${image.source.path}` });
   }
-  if (image.source?.patches) links.push({ text: 'with the patches in ' + image.source.patches, href: `https://github.com/LC-Linkous/espsdr-web/tree/${/@([0-9a-f]{40})$/.exec(build?.built_by || '')?.[1] || 'main'}/${image.source.patches}` });
+  if (image.source?.patches) links.push({ text: 'with the patches in ' + image.source.patches, href: `https://github.com/LC-Linkous/yet-another-esp32-sdr/tree/${/@([0-9a-f]{40})$/.exec(build?.built_by || '')?.[1] || 'main'}/${image.source.patches}` });
   for (const ref of new Set(Object.values(build?.idf || {}))) links.push({ text: `ESP-IDF at ${String(ref).slice(0, 7)}`, href: `https://github.com/espressif/esp-idf/tree/${ref}` });
   if (build?.run_url) links.push({ text: 'the build that made it', href: build.run_url });
   return links;

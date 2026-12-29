@@ -120,7 +120,7 @@ export function packetExport(frame, p, { version = 'dev' } = {}) {
   const c0 = Math.max(0, Math.floor(first * up) - 64), c1 = Math.min(frame.iq.length / 2, Math.ceil((last + 1) * up) + 64);
   const pair = (I, Q, a, b) => { const o = []; for (let k = a; k < b; k++) o.push(r6(I[k]), r6(Q[k])); return o; };
   const out = {
-    tool: 'espsdr-web', kind: 'packet-samples', format: 1, version, exported: new Date().toISOString(),
+    tool: 'yet-another-esp32-sdr', kind: 'packet-samples', format: 1, version, exported: new Date().toISOString(),
     note: 'Nothing here is normalised. Each stage is the data as measured; scale factors and corrections are listed beside the stage they were applied after. Complex series are interleaved [re, im, ...].',
     packet: Object.fromEntries(Object.entries(p).filter(([k, v]) => k !== 'raw' && typeof v !== 'function')),
     capture: { seq: frame.seq ?? p.burst ?? null, sampleRateHz: frame.rate, centreMHz: frame.center, bits: frame.bits ?? null, gain: frame.gain ?? null, fullScale: 1,

@@ -95,8 +95,8 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
   assert.equal(report.steps.decode5.ch, 44); assert.equal(report.steps.decode5.frames, 0); assert.ok(report.steps.decode5.captures > 0);
   // recordings: one bundle, each entry a .sigmf archive that parses
   const inside = untar(recording.bytes);
-  assert.deepEqual(inside.map(f => f.name), ['espsdr-selftest-5ghz-ch44-xiao-esp32-s3.sigmf', 'espsdr-selftest-ble-xiao-esp32-s3.sigmf', 'espsdr-selftest-wifi-b-xiao-esp32-s3.sigmf', 'espsdr-selftest-802154-xiao-esp32-s3.sigmf']);
-  assert.deepEqual(report.recordings, inside.map(f => f.name)); assert.match(recording.name, /^espsdr-selftest-recordings-xiao-esp32-s3-.*\.tar$/);
+  assert.deepEqual(inside.map(f => f.name), ['ya-esp32-sdr-selftest-5ghz-ch44-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-ble-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-wifi-b-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-802154-xiao-esp32-s3.sigmf']);
+  assert.deepEqual(report.recordings, inside.map(f => f.name)); assert.match(recording.name, /^ya-esp32-sdr-selftest-recordings-xiao-esp32-s3-.*\.tar$/);
   for (const f of inside) assert.ok(parseRecording([f]).bursts.length >= 1);
   // decoder check: the fixtures played back by the fake radio are decoded for real
   const dc = report.steps.decoders;

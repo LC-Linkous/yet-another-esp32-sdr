@@ -13,13 +13,13 @@
  * Settings come from, in order: the flags above, the environment, a `.env`
  * file in the repository root (see .env.example), and the defaults:
  *
- *   ESPSDR_PORT      8000; if it is taken, the next free one
- *   ESPSDR_HOST      127.0.0.1, so only this computer can open the page.
+ *   YA_ESP32_SDR_PORT      8000; if it is taken, the next free one
+ *   YA_ESP32_SDR_HOST      127.0.0.1, so only this computer can open the page.
  *                    0.0.0.0 lets other devices on your network open it too.
- *   ESPSDR_BROWSER   empty: the system's default browser. edge, chrome or
+ *   YA_ESP32_SDR_BROWSER   empty: the system's default browser. edge, chrome or
  *                    firefox, or the path of a program. none: only print the address.
- *   ESPSDR_PAGE      tool (default), firmware or about: the page that opens
- *   ESPSDR_FIRMWARE  empty: the Firmware page shows whatever is in web/firmware/.
+ *   YA_ESP32_SDR_PAGE      tool (default), firmware or about: the page that opens
+ *   YA_ESP32_SDR_FIRMWARE  empty: the Firmware page shows whatever is in web/firmware/.
  *                    fetch: download the published builds into it first.
  *                    a folder: serve that folder as /firmware/ (your own builds).
  *
@@ -58,7 +58,9 @@ export function settings(argv = [], env = {}, file = {}) {
     if (!m) throw new Error(`unknown option ${argv[i]}; the options are --port --host --browser --page --firmware`);
     flags[m[1]] = m[2] ?? argv[++i]; if (flags[m[1]] === undefined) throw new Error(`--${m[1]} needs a value`);
   }
-  const pick = k => flags[k] ?? env['ESPSDR_' + k.toUpperCase()] ?? file['ESPSDR_' + k.toUpperCase()] ?? DEFAULTS[k];
+  // ESPSDR_…: the names these settings had for a day, before the project was renamed. Still read, after the new ones.
+  const named = (src, k) => src['YA_ESP32_SDR_' + k.toUpperCase()] ?? src['ESPSDR_' + k.toUpperCase()];
+  const pick = k => flags[k] ?? named(env, k) ?? named(file, k) ?? DEFAULTS[k];
   const s = { port: Number(pick('port')), host: String(pick('host')).trim(), browser: String(pick('browser')).trim(), page: String(pick('page')).trim().toLowerCase(), firmware: String(pick('firmware')).trim() };
   if (!Number.isInteger(s.port) || s.port < 1 || s.port > 65535) throw new Error(`the port must be a whole number from 1 to 65535, not "${pick('port')}"`);
   if (!(s.page in PAGES)) throw new Error(`the page must be tool, firmware or about, not "${s.page}"`);
@@ -132,7 +134,7 @@ async function main() {
   const server = makeServer(web, firmwareDir);
   let port; try { port = await listen(server, s.port, s.host); } catch (e) { console.error(`serve: cannot listen on ${s.host}:${s.port}: ${e.message}`); process.exit(1); }
   const local = s.host === '0.0.0.0' || s.host === '::' ? 'localhost' : s.host === '127.0.0.1' ? 'localhost' : s.host, url = `http://${local}:${port}/${PAGES[s.page]}`;
-  console.log(`\nespsdr-web, from ${web}\n\n  ${url}\n`);
+  console.log(`\nyet-another-esp32-sdr, from ${web}\n\n  ${url}\n`);
   if (port !== s.port) console.log(`  (port ${s.port} was taken)`);
   console.log(`  Firmware page: ${firmwareDir ? 'your folder ' + firmwareDir : existsSync(join(web, 'firmware', 'index.json')) ? 'the builds in web/firmware/' : 'no builds here; start with --firmware fetch to download the published ones'}`);
   if (s.host === '0.0.0.0' || s.host === '::') {

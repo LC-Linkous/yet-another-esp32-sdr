@@ -13,7 +13,7 @@ import { LABEL_RE } from '../device/espsdr.js';
 
 const byId = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const STORE = 'espsdr.hwbands';
+const STORE = 'ya-esp32-sdr.hwbands';
 const STATE_NAME = { a: 'antenna in place', b: 'after the change', board: 'antenna on the board' };
 const KIND_TEXT = { follows: 'follows the change', likely: 'follows so far', slight: 'follows, but only slightly', unsteady: 'large, but not every time', none: 'does not follow', quiet: 'no signal here to test with' };
 const bar = (db, full = 30) => { const b = el('span', 'hwbar'); const f = el('i'); f.style.width = Math.max(0, Math.min(100, db / full * 100)) + '%'; b.append(f); return b; };
@@ -103,10 +103,10 @@ export function initHwPanel({ canSerial, open }) {
   const holder = registerHolder({ tab: 'Check hardware', holding: () => !!dev, board: () => (dev && info?.device) || null, release: why => letGo('Disconnected' + why + (readings.length || survey.length ? ' The readings are kept.' : '')) });
   ui.Stop.addEventListener('click', () => { stop = true; });
 
-  // ---- board health and the label (espsdr-web build of the receiver) ----
+  // ---- board health and the label (ya-esp32-sdr build of the receiver) ----
   function drawHealth(items) { ui.Health.replaceChildren(...items.map(x => { const li = el('li', 'diag-' + x.level); li.append(el('span', 'mark', MARK[x.level]), ' ' + x.text); return li; })); }
   async function askHealth() {
-    if (!dev.hasHealth) { drawHealth([{ level: 'info', text: 'This firmware does not report board health (restart cause, temperature, memory). The SDR receiver, espsdr-web build does, from the build that adds XW_HEALTH.' }]); return; }
+    if (!dev.hasHealth) { drawHealth([{ level: 'info', text: 'This firmware does not report board health (restart cause, temperature, memory). The SDR receiver, ya-esp32-sdr build does, from the build that adds XW_HEALTH.' }]); return; }
     try { const h = await dev.boardHealth(); health.push({ at: new Date().toISOString(), ...h }); drawHealth([...(dev.label ? [{ level: 'info', text: `This board is labelled ${dev.label}.` }] : []), ...healthFindings(h)]); }
     catch (e) { drawHealth([{ level: 'fail', text: 'The board lists XW_HEALTH but did not answer it properly: ' + e.message }]); }
     setOn(!!dev);
@@ -235,14 +235,14 @@ export function initHwPanel({ canSerial, open }) {
 
   ui.Download.addEventListener('click', () => {
     const a = antenna(), now = new Date().toISOString();
-    const report = { tool: 'espsdr-web', kind: 'hardware-check', format: HW_FORMAT, generated: now, page: location.href.split('?')[0], browser: navigator.userAgent,
+    const report = { tool: 'yet-another-esp32-sdr', kind: 'hardware-check', format: HW_FORMAT, generated: now, page: location.href.split('?')[0], browser: navigator.userAgent,
       board: info && { identity: info.identity, label: dev?.label ?? info.label ?? null, family: info.family, device: info.device, protocol: info.protocol, build: info.build, caps: dev?.caps ?? null, capture_details: info.capture_details, gain_range: dev?.hasGain ? [dev.gainMin, dev.gainMax] : null },
       settings: { rate, fft: FFT, samples_per_capture: SAMPLES, captures_per_tuning: CAPTURES_PER_TUNING, captures_per_survey_point: SURVEY_CAPTURES, scale: 'dB on the receiver\'s own scale at the gain given, not dBm' },
       readings: readings.map(r => ({ state: r.state, what: STATE_NAME[r.state], at: r.at, seconds: r.seconds ?? null, antenna_switch: r.switch, bands: r.bands.map(({ linear, ...b }) => b) })),
       antenna: { overall: a.overall, bands: a.rows.filter(r => r.verdict).map(r => ({ name: r.band.name, first: r.band.first, last: r.band.last, mhz: r.band.first + r.verdict.cell, ...r.verdict })) },
       survey, health };
     const link = el('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 1) + '\n'], { type: 'application/json' }));
-    link.download = `espsdr-hardware-check-${((dev?.label ? dev.label + '-' : '') + (info?.device || 'board')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${now.replace(/[:T]/g, '-').slice(0, 19)}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    link.download = `ya-esp32-sdr-hardware-check-${((dev?.label ? dev.label + '-' : '') + (info?.device || 'board')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${now.replace(/[:T]/g, '-').slice(0, 19)}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
 
   ui.Connect.disabled = !canSerial; bands = load(null); drawBands(); drawResults(); drawSurvey(); setOn(false);

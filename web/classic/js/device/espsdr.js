@@ -15,7 +15,7 @@
  *
  * No network, no server. Everything runs against the serial port.
  *
- * License note (LICENSES.md): this file came to espsdr-web from espsdr-demo's
+ * License note (LICENSES.md): this file came to yet-another-esp32-sdr from espsdr-demo's
  * radio.js and contains portions adapted from ESPARGOS/esp-web-sdr,
  * GPL-3.0-or-later; it keeps that license whatever the rest of the repo uses.
  */

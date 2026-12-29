@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The espsdr-web sniffer firmware, seen from the page: reading its frame
+ * The yet-another-esp32-sdr sniffer firmware, seen from the page: reading its frame
  * lines, and keeping the tallies the Firmware page shows.
  *
  * The firmware (firmware/sniffer/main/main.c) prints one line per frame its
@@ -39,7 +39,7 @@ const BLE_EVENTS = ['ADV_IND', 'ADV_DIRECT_IND', 'ADV_SCAN_IND', 'ADV_NONCONN_IN
 /** A short description and the sender, for the table. Addresses are other people's devices: shown, never stored by the page. */
 export function describe(f) {
   const b = f.bytes;
-  if (f.source) return { what: `signal source ${f.source.id}, packet ${f.source.seq}`, from: 'espsdr-web source' };
+  if (f.source) return { what: `signal source ${f.source.id}, packet ${f.source.seq}`, from: 'yet-another-esp32-sdr source' };
   if (f.kind === 'W') {
     const type = (b[0] >> 2) & 3, sub = b[0] >> 4;
     const name = type === 2 ? (sub & 8 ? 'QoS data' : 'data') : (WIFI_TYPES[type]?.[sub] || `type ${type} subtype ${sub}`);

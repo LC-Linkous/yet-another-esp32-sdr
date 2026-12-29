@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * app.js — espsdr-web glue. Runs a capture loop against either a real
+ * app.js — yet-another-esp32-sdr glue. Runs a capture loop against either a real
  * ESP-SDR board (Web Serial) or the SimSdr and hands each capture to the
  * views. The modules:
  *
@@ -242,7 +242,7 @@ const stamp = () => new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
 $('#specCsv').addEventListener('click', () => {
   const csv = spectrum.traceCsv();
   if (!csv) { log('⚠ no trace yet'); return; }
-  download(new Blob([csv], { type: 'text/csv' }), `espsdr-spectrum-${stamp()}.csv`);
+  download(new Blob([csv], { type: 'text/csv' }), `ya-esp32-sdr-spectrum-${stamp()}.csv`);
   log('[export] spectrum CSV');
 });
 $('#specPng').addEventListener('click', () => {
@@ -252,7 +252,7 @@ $('#specPng').addEventListener('click', () => {
   const c = out.getContext('2d');
   c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--panel').trim() || '#0b0e13';
   c.fillRect(0, 0, out.width, out.height); c.drawImage(src, 0, 0);
-  out.toBlob(b => { download(b, `espsdr-spectrum-${stamp()}.png`); log('[export] spectrum PNG'); });
+  out.toBlob(b => { download(b, `ya-esp32-sdr-spectrum-${stamp()}.png`); log('[export] spectrum PNG'); });
 });
 
 // ---- amplitude calibration ----

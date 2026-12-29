@@ -20,7 +20,7 @@
 
 export function toJson(packets) {
   return JSON.stringify({
-    generator: 'espsdr-web',
+    generator: 'yet-another-esp32-sdr',
     exported: new Date().toISOString(),
     count: packets.length,
     packets,

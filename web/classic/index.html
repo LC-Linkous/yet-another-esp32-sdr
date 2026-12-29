@@ -3,26 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>espsdr-web</title>
+<title>yet-another-esp32-sdr</title>
 <meta name="description" content="A browser SDR for ESP32 boards running ESP-SDR: live spectrum, waterfall, time domain and raw I/Q over Web Serial — and, in later phases, packet decoding.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css?v=0.1.0">
+<script src="../js/moved.js"></script>
 </head>
 <body>
 <div class="wrap">
 
 <header>
   <p class="eyebrow">Software-defined radio · browser tool</p>
-  <h1>espsdr-web</h1>
+  <h1>yet-another-esp32-sdr</h1>
   <p class="tag"><strong>Receive-only.</strong> A browser SDR for ESP32 boards running <a href="https://github.com/ESPARGOS/esp-sdr">ESP-SDR</a> —
     spectrum, waterfall, time domain, raw I/Q and packet decoding over Web Serial. XIAO ESP32-S3 is the default board;
     the C5 and C3 also work. Decoders so far: BLE advertising; 802.15.4/Zigbee/Thread, Wi-Fi and ESP-NOW are next.
     Captures are short bursts with gaps between them, so there's no continuous audio demod and no wideband monitoring —
     the <em>% duty</em> readout keeps that honest.</p>
   <nav aria-label="Page">
-    <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
+    <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr">Source</a>
     <a href="https://github.com/LC-Linkous/hackrf-web">hackrf-web</a>
   </nav>
 </header>
@@ -207,7 +208,7 @@
   <h2>Diagnostics</h2>
   <p class="hint" style="margin:0 0 10px">Records the board’s raw replies to a fixed set of commands (with timing) plus three timed test
     captures, alongside browser and session details. Changes nothing on the board. Attach the JSON to a
-    <a href="https://github.com/LC-Linkous/espsdr-web/issues">bug report</a>.</p>
+    <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/issues">bug report</a>.</p>
   <div class="logrow">
     <button id="diagCollect" class="small" disabled>Collect sample</button>
     <button id="diagDownload" class="small" disabled>Download JSON</button>
@@ -216,12 +217,12 @@
 </div>
 
 <footer>
-  espsdr-web v1.0.0 ·
+  yet-another-esp32-sdr v1.0.0 ·
   Sibling of <a href="https://github.com/LC-Linkous/hackrf-web">hackrf-web</a>.
   Works in Chrome and Edge via Web Serial.
   Receiver firmware: <a href="https://github.com/ESPARGOS/esp-sdr">ESPARGOS ESP-SDR</a> (GPL-3.0);
   flash it with their <a href="https://espargos.net/espsdr/app/flash.html">browser installer</a>.
-  Licensing: see <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">LICENSES.md</a>.
+  Licensing: see <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/LICENSES.md">LICENSES.md</a>.
   Maintained by <a href="https://github.com/LC-Linkous">LC Linkous</a>.
 </footer>
 

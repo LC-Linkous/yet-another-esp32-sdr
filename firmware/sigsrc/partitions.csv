@@ -1,4 +1,4 @@
-# espsdr-web signal source. xwcfg holds the settings (firmware/sigsrc/main/xw_proto.h);
+# yet-another-esp32-sdr signal source. xwcfg holds the settings (firmware/sigsrc/main/xw_proto.h);
 # the Firmware page writes it when flashing and the SAVE command rewrites it.
 # Its offset is also in firmware/index.json: keep the two the same.
 # Name,   Type, SubType, Offset,   Size

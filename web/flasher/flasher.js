@@ -1,8 +1,8 @@
 // flasher.js — write an ESP-IDF build (bootloader, partition table, application) to an ESP32-family
 // board from the browser.
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 Lauren Linkous. Part of the espsdr-web flasher component, licensed separately
-// from the rest of espsdr-web (see LICENSE and NOTICE in this directory). Adapted from fox-bench's
+// Copyright (C) 2026 Lauren Linkous. Part of the yet-another-esp32-sdr flasher component, licensed separately
+// from the rest of yet-another-esp32-sdr (see LICENSE and NOTICE in this directory). Adapted from fox-bench's
 // flasher by the same author.
 //
 // Wraps Espressif's esptool-js (Apache-2.0), vendored in vendor/esptool-js/ and loaded the first

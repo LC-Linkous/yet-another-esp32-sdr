@@ -69,10 +69,10 @@ for (const sens of ['low', 'medium', 'high']) ok(caught({ kind: 'spike', lane: '
   ok(away.length >= 1 && away[0].i >= 130 && away[0].i < 145 && away[0].baseline === 'near' && /below the baseline "near"/.test(away[0].text), JSON.stringify(away[0]));
   ok(back.length >= 1 && back.at(-1).i >= 200 && /back within the baseline "near"/.test(back.at(-1).text), 'and back when the level returned');
   // export and load: the same numbers, in another watcher
-  const file = JSON.parse(JSON.stringify(w.baselines[0])); eq([file.format, file.kind, file.name, file.device, file.packets], [ANOMALY_FORMAT, 'espsdr-baseline', 'near', 'aa:bb', 40]); ok(!isNaN(Date.parse(file.taken)));
+  const file = JSON.parse(JSON.stringify(w.baselines[0])); eq([file.format, file.kind, file.name, file.device, file.packets], [ANOMALY_FORMAT, 'ya-esp32-sdr-baseline', 'near', 'aa:bb', 40]); ok(!isNaN(Date.parse(file.taken)));
   const w2 = new Watcher(), b = w2.load(file); eq(b.lanes, w.baselines[0].lanes); ok(w2.use('near') && w2.inUse.name === 'near');
-  for (const bad of [null, {}, { kind: 'espsdr-baseline', format: 99, lanes: {} }, { kind: 'self-test', format: 1, lanes: {} }, { kind: 'espsdr-baseline', format: 1 }]) assert.throws(() => w2.load(bad), /not a baseline/), n++;
-  eq(w2.load({ kind: 'espsdr-baseline', format: 1, name: 'x', lanes: { level: { median: 'a' }, offsetKHz: { median: 5, spread: 0.1, n: 3 } } }).lanes, { level: null, offsetKHz: { median: 5, spread: 3, n: 3 }, errDb: null, gapS: null }, 'a damaged lane is dropped; a spread below the floor is raised to it');
+  for (const bad of [null, {}, { kind: 'ya-esp32-sdr-baseline', format: 99, lanes: {} }, { kind: 'self-test', format: 1, lanes: {} }, { kind: 'ya-esp32-sdr-baseline', format: 1 }]) assert.throws(() => w2.load(bad), /not a baseline/), n++;
+  eq(w2.load({ kind: 'ya-esp32-sdr-baseline', format: 1, name: 'x', lanes: { level: { median: 'a' }, offsetKHz: { median: 5, spread: 0.1, n: 3 } } }).lanes, { level: null, offsetKHz: { median: 5, spread: 3, n: 3 }, errDb: null, gapS: null }, 'a damaged lane is dropped; a spread below the floor is raised to it');
   w2.remove('near'); eq(w2.inUse, null); w.freeze('near'); eq(w.baselines.map(b => b.name), ['far', 'near'], 'freezing under a name again replaces it');
   w.reset(); eq([w.points.length, w.flags.length, w.baselines.length], [0, 0, 2], 'a new device starts afresh; the baselines are kept');
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 LC Linkous
 //
-// espsdr-web test tone: a steady, unmodulated carrier at a known frequency and
+// yet-another-esp32-sdr test tone: a steady, unmodulated carrier at a known frequency and
 // a known step of attenuation, for measuring a receiver (its gain table, its
 // frequency error, its filters). It can also send a continuous run of Wi-Fi or
 // BLE test packets at a chosen rate.

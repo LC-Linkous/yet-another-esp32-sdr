@@ -36,7 +36,7 @@ export function markersCsv(markers, refId, choice) {
   return rows.join('\n') + '\n';
 }
 
-const KEY = 'espsdr-web.markers';
+const KEY = 'ya-esp32-sdr.markers';
 
 export function initMarkers({ spectrum, log, tune, bands, redraw = () => {} }) {
   const ui = { body: $('#mkBody'), empty: $('#mkEmpty'), wrap: $('#mkWrap'), count: $('#mkCount'), peak: $('#mkPeak'), centre: $('#mkCentre'), clear: $('#mkClear'), csv: $('#mkCsv') };
@@ -118,7 +118,7 @@ export function initMarkers({ spectrum, log, tune, bands, redraw = () => {} }) {
   ui.csv.addEventListener('click', () => {
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(new Blob([markersCsv(spectrum.markers, refId, bands())], { type: 'text/csv' }));
-    const a = document.createElement('a'); a.href = url; a.download = `espsdr-markers-${new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)}.csv`;
+    const a = document.createElement('a'); a.href = url; a.download = `ya-esp32-sdr-markers-${new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)}.csv`;
     document.body.appendChild(a); a.click(); a.remove(); log(`[markers] ${a.download}`);
   });
 

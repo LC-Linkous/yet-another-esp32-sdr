@@ -66,7 +66,7 @@ assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 's
   const c5 = { SYNC: echo, INFO: 'C5SDR 6 burst 16380', CAPS: 'CAPS XW_META VERSION GPIO GAIN HWAGC IQ8', 'VERSION?': `VERSION {"revision":"${'b'.repeat(40)}-dirty","build_date":"2026-12-16","build_timestamp":"2026-12-16T00:59:17Z","profile":"esp32c5"}`,
     'LIMITS?': 'LIMITS {"gain":[0,80,1],"bandwidth":[11,48,1,0],"rates":[80000000,40000000,20000000,10000000,8000000,4000000],"bits":[8,10]}', 'GAIN?': 'GAIN HARDWARE -1 0 80 0', 'XW_META?': 'XW_META 0 1', 'XW_TIME?': 'XW_TIME 13999433' };
   let b = board(c5), v = judge(await runDiagnostics(b, quick), published);
-  assert.equal(v.image, 'sdr-xw'); assert.match(text(v), /espsdr-web build on an ESP32-C5/); assert.match(text(v), /currently published/); assert.match(text(v), /rates 80, 40, 20, 10, 8, 4 MS\/s/);
+  assert.equal(v.image, 'sdr-xw'); assert.match(text(v), /ya-esp32-sdr build on an ESP32-C5/); assert.match(text(v), /currently published/); assert.match(text(v), /rates 80, 40, 20, 10, 8, 4 MS\/s/);
   assert.match(text(v), /version 1, which reports the gain 128 too high/); assert.ok(!levels(v).includes('fail'));
   assert.ok(!b.asked.some(c => /^(CAP\d|CAP |RX|FREQ|GAIN [A-Z])/.test(c)), 'nothing that changes the receiver is sent');
   v = judge(await runDiagnostics(board({ ...c5, 'XW_META?': 'XW_META 0 2' }), quick), published); assert.match(text(v), /Capture details: version 2/); assert.ok(!levels(v).includes('warn'));

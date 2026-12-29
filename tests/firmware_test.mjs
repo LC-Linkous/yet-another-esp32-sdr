@@ -30,7 +30,7 @@ assert.ok(readFileSync(new URL('../.github/workflows/upstream-watch.yml', import
   assert.ok(row, 'the settings partition exists'); assert.equal(Number(row[3]), src.settings.offset); assert.equal(Number(row[4]), src.settings.size);
   const app = csv.split('\n').map(l => l.split(',').map(x => x.trim())).find(r => r[0] === 'factory');
   assert.ok(src.settings.offset + src.settings.size <= Number(app[3]) && src.settings.offset >= 0x9000, 'settings sit between the partition table and the application');
-  assert.equal(sourceLinks(src, { built_by: 'LC-Linkous/espsdr-web@' + 'b'.repeat(40) })[0].href, 'https://github.com/LC-Linkous/espsdr-web/tree/' + 'b'.repeat(40) + '/firmware/sigsrc');
+  assert.equal(sourceLinks(src, { built_by: 'LC-Linkous/yet-another-esp32-sdr@' + 'b'.repeat(40) })[0].href, 'https://github.com/LC-Linkous/yet-another-esp32-sdr/tree/' + 'b'.repeat(40) + '/firmware/sigsrc');
   assert.ok(!index.planned.some(p => p.name === 'Signal source'));
 }
 

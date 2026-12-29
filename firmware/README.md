@@ -1,6 +1,6 @@
 # firmware/
 
-The firmware side of espsdr-web: the images the project builds, where they
+The firmware side of yet-another-esp32-sdr: the images the project builds, where they
 come from, and the source of the ones written here.
 
 | File | What |

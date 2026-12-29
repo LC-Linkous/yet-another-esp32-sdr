@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * Gated capture (XW_GATE of the espsdr-web receiver build): the board captures
+ * Gated capture (XW_GATE of the ya-esp32-sdr receiver build): the board captures
  * again and again without sending and sends the first capture that holds a
  * signal, so the slow part, the USB transfer, is spent only on captures worth
  * having. This file is the page's side of choosing the test; the firmware's

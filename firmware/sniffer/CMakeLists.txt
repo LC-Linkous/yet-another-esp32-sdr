@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# espsdr-web sniffer. Build with the ESP-IDF commit named in
+# yet-another-esp32-sdr sniffer. Build with the ESP-IDF commit named in
 # firmware/index.json for this image:
 #   idf.py -B build-esp32c5 -DIDF_TARGET=esp32c5 -DSDKCONFIG=build-esp32c5/sdkconfig build
 cmake_minimum_required(VERSION 3.16)

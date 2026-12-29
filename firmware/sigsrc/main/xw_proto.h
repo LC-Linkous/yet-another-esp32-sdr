@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 LC Linkous
 //
-// espsdr-web signal source: what goes on the air and what is stored in flash.
+// yet-another-esp32-sdr signal source: what goes on the air and what is stored in flash.
 // Plain C with no ESP-IDF in it, so the same file is compiled into the
 // firmware and into a test program on a PC (firmware/sigsrc/test/). The page
 // has its own implementation (web/js/decode/xwsource.js); the two are held

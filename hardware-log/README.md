@@ -1,5 +1,9 @@
 # Hardware log
 
+The project was called espsdr-web until 28 December 2026. Files and rows from
+before then carry that name, in `tool`, in `page` and in "espsdr-web build"
+(now "ya-esp32-sdr build"); they are left as they were written.
+
 What was checked on a real board, when, and with which firmware. One file per
 run of `tools/hw_baseline.py`, saved here by the script:
 

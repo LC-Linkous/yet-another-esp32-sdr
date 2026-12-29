@@ -25,7 +25,7 @@
   },
   {
    "id": "sdr-xw",
-   "name": "SDR receiver, espsdr-web build",
+   "name": "SDR receiver, ya-esp32-sdr build",
    "kind": "sdr",
    "summary": "ESP-SDR at the same pinned commit with one small addition: when the page asks, each capture also reports the gain index it was taken at and the board's clock. Everything else, and everything another client sees, is the stock protocol.",
    "licence": "GPL-3.0-or-later",
@@ -53,7 +53,7 @@
    "licence": "GPL-3.0-only",
    "derived": false,
    "source": {
-    "repo": "LC-Linkous/espsdr-web",
+    "repo": "LC-Linkous/yet-another-esp32-sdr",
     "path": "firmware/sigsrc",
     "modified": false
    },
@@ -80,7 +80,7 @@
    "licence": "GPL-3.0-only",
    "derived": false,
    "source": {
-    "repo": "LC-Linkous/espsdr-web",
+    "repo": "LC-Linkous/yet-another-esp32-sdr",
     "path": "firmware/sniffer",
     "modified": false
    },
@@ -101,7 +101,7 @@
    "licence": "GPL-3.0-only",
    "derived": false,
    "source": {
-    "repo": "LC-Linkous/espsdr-web",
+    "repo": "LC-Linkous/yet-another-esp32-sdr",
     "path": "firmware/tone",
     "modified": false
    },

@@ -1,4 +1,6 @@
-# espsdr-web
+# yet-another-esp32-sdr
+
+> Yet another ESP32 SDR platform: an independent project, not affiliated with ESPARGOS, whose firmware it runs on and whose own browser viewer is [ESP-WebSDR](https://espargos.net/espsdr/app/). Until 28 December 2026 this project was called espsdr-web; it was renamed so that it would not be taken for theirs.
 
 A browser SDR for ESP32 boards running [ESP-SDR](https://github.com/ESPARGOS/esp-sdr)
 burst firmware: live spectrum, waterfall, time domain and raw I/Q over Web
@@ -105,7 +107,7 @@ metadata. To work on it yourself:
 
 ```python
 import json, tarfile, numpy as np
-t = tarfile.open("espsdr-burst-32-adv-nonconn-ind.sigmf")
+t = tarfile.open("ya-esp32-sdr-burst-32-adv-nonconn-ind.sigmf")
 meta = json.load(t.extractfile(next(n for n in t.getnames() if n.endswith("-meta"))))
 raw = t.extractfile(next(n for n in t.getnames() if n.endswith("-data"))).read()
 dtype = np.int8 if meta["global"]["core:datatype"] == "ci8" else "<i2"
@@ -228,7 +230,7 @@ audio demod** (AM/FM/SSB) and **no real-time wideband monitoring** — the
 | Where | What |
 |---|---|
 | `web/` | The page; GitHub Pages deploys this directory as the site root. No build step, no framework. |
-| `web/js/device/` | `espsdr.js` (Web Serial client for ESP-SDR), `sim.js` (simulated S3). |
+| `web/js/device/` | `ya-esp32-sdr.js` (Web Serial client for ESP-SDR), `sim.js` (simulated S3). |
 | `web/js/plot/` | One module per view: `spectrum`, `waterfall`, `iq`, `timeview`, `occupancy`, `stats`, plus `bands.js` (channel tables) and `dom.js` (helpers). |
 | `web/js/record/` | `sigmf.js`: the SigMF writer/parser (plus the tiny tar). |
 | `web/js/decode/` | `worker.js` (the Web Worker), `pipeline.js` (registry, imported directly by tests), `dsp.js` (channelizer, FM discriminator), `ble.js`, `ieee802154.js` (O-QPSK/DSSS) with `zigbee.js` + `thread.js`, `ieee80211.js` (Wi-Fi DSSS) with `espnow.js`, `ieee80211g.js` (Wi-Fi OFDM L-SIG), `export.js` (JSON/pcap). |
@@ -261,7 +263,7 @@ audio demod** (AM/FM/SSB) and **no real-time wideband monitoring** — the
 
 ## Running locally
 
-The live site at <https://lc-linkous.github.io/espsdr-web/> is the whole
+The live site at <https://lc-linkous.github.io/yet-another-esp32-sdr/> is the whole
 tool and needs nothing below. This is for running the same pages from your
 own copy of the repository: to try a change before pushing it, or to work
 without the hosted site. It needs [Node](https://nodejs.org) 22 or newer
@@ -290,11 +292,11 @@ need, or give the same thing as a flag, which wins over the file.
 
 | In `.env` | Flag | What it does | Default |
 |---|---|---|---|
-| `ESPSDR_PORT` | `--port` | The port. If it is taken, the next free one is used and printed. | `8000` |
-| `ESPSDR_BROWSER` | `--browser` | `edge`, `chrome` or `firefox`, the full path of a program, or `none` to only print the address. | your system's default browser |
-| `ESPSDR_PAGE` | `--page` | The page that opens: `tool`, `firmware` or `about`. | `tool` |
-| `ESPSDR_FIRMWARE` | `--firmware` | What the Firmware page offers: `fetch` downloads the published builds into `web/firmware/` first; a folder serves your own builds from it. | whatever is in `web/firmware/` |
-| `ESPSDR_HOST` | `--host` | Who can open the page. See below. | `127.0.0.1` |
+| `YA_ESP32_SDR_PORT` | `--port` | The port. If it is taken, the next free one is used and printed. | `8000` |
+| `YA_ESP32_SDR_BROWSER` | `--browser` | `edge`, `chrome` or `firefox`, the full path of a program, or `none` to only print the address. | your system's default browser |
+| `YA_ESP32_SDR_PAGE` | `--page` | The page that opens: `tool`, `firmware` or `about`. | `tool` |
+| `YA_ESP32_SDR_FIRMWARE` | `--firmware` | What the Firmware page offers: `fetch` downloads the published builds into `web/firmware/` first; a folder serves your own builds from it. | whatever is in `web/firmware/` |
+| `YA_ESP32_SDR_HOST` | `--host` | Who can open the page. See below. | `127.0.0.1` |
 
 ```bash
 node tools/serve.mjs --browser edge --page firmware --firmware fetch

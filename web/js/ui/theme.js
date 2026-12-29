@@ -4,7 +4,7 @@
  * Dark is the default; the choice is remembered. The page's <head> applies a
  * remembered light theme before first paint, so this only wires the button.
  */
-const KEY = 'espsdr-web.theme';
+const KEY = 'ya-esp32-sdr.theme';
 
 export function initTheme(btn) {
   const root = document.documentElement;

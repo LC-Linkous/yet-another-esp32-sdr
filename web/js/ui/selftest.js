@@ -23,7 +23,7 @@ import { preferredRate, hopPlan, hopOffset } from './packets.js';
 import { sourceOf, sequenceStats } from '../decode/xwsource.js';
 
 export const SELFTEST_FORMAT = 9;      // 9: waiting for a signal on the board (XW_GATE), where the firmware has it.
-// (was 8)      // 6: signal source packets counted by sequence number. 7: gain used per step, on the espsdr-web receiver build.
+// (was 8)      // 6: signal source packets counted by sequence number. 7: gain used per step, on the ya-esp32-sdr receiver build.
 // 8: gain index is 7 bits (format 7 reported values 128 too high on flagged samples); flaggedCaptures added      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
 const REFERENCE_24 = [{ ch: 1, mhz: 2412 }, { ch: 6, mhz: 2437 }, { ch: 11, mhz: 2462 }];
@@ -71,7 +71,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   const family = radio.family ?? null, base = settings(), live = typeof radio.send === 'function';
   const has5 = supports5GHz(family);
   const report = {
-    tool: 'espsdr-web', kind: 'self-test', format: SELFTEST_FORMAT, version,
+    tool: 'yet-another-esp32-sdr', kind: 'self-test', format: SELFTEST_FORMAT, version,
     generated: new Date().toISOString(), label: opt.label || null, scope: opt.only === 'decoders' ? 'decoder check only' : 'full',
     page: typeof location !== 'undefined' ? location.href : null,
     browser: typeof navigator !== 'undefined' ? { userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency ?? null } : null,
@@ -83,7 +83,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   };
   const steps = report.steps, say = s => { report.summary.push(s); progress(s); };
   const stop = () => { if (cancelled()) { report.cancelled = true; return true; } return false; };
-  // On the espsdr-web receiver build every capture says which gain indices it was taken at; each step that
+  // On the ya-esp32-sdr receiver build every capture says which gain indices it was taken at; each step that
   // sets gainLog to a list gets them summarised beside its levels, so level and gain are logged together.
   let gainLog = null;
   const capture = async over => { const cap = await radio.capture({ ...base, ...over }); if (cap.gainUsed && gainLog) gainLog.push(cap.gainUsed); return cap; };
@@ -136,7 +136,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     else say('Capture rate: no capture succeeded.');
   }
 
-  // ---- 2b. waiting for a signal on the board (XW_GATE, espsdr-web receiver build) ----
+  // ---- 2b. waiting for a signal on the board (XW_GATE, ya-esp32-sdr receiver build) ----
   // Two measurements per rate. "idle": a gate nothing can pass, so the board only loops; its time per look against the length
   // of one capture is the share of the time the radio listens while it waits. "live": the real gate (the chip's signal flag,
   // automatic gain), which shows how many looks and how long a capture with a signal in it costs here and now.
@@ -254,8 +254,8 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     say(`Decode on 5 GHz channel ${want.ch}: ${d.frames} OFDM frame header${d.frames === 1 ? '' : 's'} in ${d.captures} captures` + (d.frames ? ` (rates ${Object.keys(d.byRateMbps).join(', ')} Mbit/s).` : '.'));
     if (rec.count) {
       try {
-        const recording = rec.toArchive(`espsdr-selftest-5ghz-ch${want.ch}-${who}`,
-          { 'core:description': `espsdr-web self-test: ${rec.count} bursts on 5 GHz channel ${want.ch} (${want.mhz} MHz)`, 'espsdr:selftest': { family, frames: d.frames } });
+        const recording = rec.toArchive(`ya-esp32-sdr-selftest-5ghz-ch${want.ch}-${who}`,
+          { 'core:description': `yet-another-esp32-sdr self-test: ${rec.count} bursts on 5 GHz channel ${want.ch} (${want.mhz} MHz)`, 'espsdr:selftest': { family, frames: d.frames } });
         recordings.push(recording); d.recording = { name: recording.name, captures: rec.count };
       } catch (e) { d.recordingError = message(e); }
     }
@@ -321,7 +321,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
       if (caps.length) {
         try {
           const rec = new SigmfRecorder(); rec.start(); for (const c of caps) rec.push(c);
-          const a = rec.toArchive(`espsdr-selftest-${plan.file}-${who}`, { 'core:description': `espsdr-web self-test: ${plan.name}, ${keptHit.length} captures that held something and ${caps.length - keptHit.length} that did not`, 'espsdr:selftest': { family, decoder: plan.id, good: d.good, bad: d.bad } });
+          const a = rec.toArchive(`ya-esp32-sdr-selftest-${plan.file}-${who}`, { 'core:description': `yet-another-esp32-sdr self-test: ${plan.name}, ${keptHit.length} captures that held something and ${caps.length - keptHit.length} that did not`, 'espsdr:selftest': { family, decoder: plan.id, good: d.good, bad: d.bad } });
           recordings.push(a); d.recording = { name: a.name, captures: caps.length, withSignal: keptHit.length };
         } catch (e) { d.recordingError = message(e); }
       }
@@ -366,7 +366,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   report.health = radio.health ? { ...radio.health } : null;
   if (report.cancelled) say('Cancelled before the end; the steps above are complete as far as they go.');
   // One file to hand over: a .tar holding each recording as its own .sigmf archive (extract one to replay it in the page).
-  const recording = recordings.length ? { name: `espsdr-selftest-recordings-${who}-${report.generated.replace(/[:T]/g, '-').slice(0, 19)}.tar`, bytes: tar(recordings.map(r => ({ name: r.name, bytes: r.bytes }))), files: recordings.map(r => r.name) } : null;
+  const recording = recordings.length ? { name: `ya-esp32-sdr-selftest-recordings-${who}-${report.generated.replace(/[:T]/g, '-').slice(0, 19)}.tar`, bytes: tar(recordings.map(r => ({ name: r.name, bytes: r.bytes }))), files: recordings.map(r => r.name) } : null;
   report.recordings = recording ? recording.files : [];
   return { report, recording };
 }
@@ -405,7 +405,7 @@ export function initSelfTest({ log, session, run }) {
   ui.json.addEventListener('click', () => {
     if (!result) return;
     const r = result.report, who = (r.label || r.board.family || 'board').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    download(`espsdr-selftest-${r.scope === 'full' ? '' : 'decoders-'}${who}-${r.generated.replace(/[:T]/g, '-').slice(0, 19)}.json`, JSON.stringify(r, null, 1), 'application/json');
+    download(`ya-esp32-sdr-selftest-${r.scope === 'full' ? '' : 'decoders-'}${who}-${r.generated.replace(/[:T]/g, '-').slice(0, 19)}.json`, JSON.stringify(r, null, 1), 'application/json');
   });
   ui.rec.addEventListener('click', () => { if (result?.recording) download(result.recording.name, result.recording.bytes, 'application/x-tar'); });
   refresh();

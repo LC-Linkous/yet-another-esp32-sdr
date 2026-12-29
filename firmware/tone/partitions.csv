@@ -1,4 +1,4 @@
-# espsdr-web test tone. xwcfg holds the 24-byte settings block (see main.c);
+# yet-another-esp32-sdr test tone. xwcfg holds the 24-byte settings block (see main.c);
 # the Firmware page writes it when flashing, SAVE rewrites it.
 # Name,   Type, SubType, Offset,   Size
 nvs,      data, nvs,     0x9000,   0x5000,

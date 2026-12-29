@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 LC Linkous
 //
-// espsdr-web sniffer: the chip's own Wi-Fi, BLE and 802.15.4 receivers
+// yet-another-esp32-sdr sniffer: the chip's own Wi-Fi, BLE and 802.15.4 receivers
 // reporting the frames they hear, one text line each, so the SDR decoders can
 // be checked against a receiver that is known to work.
 //

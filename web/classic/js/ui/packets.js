@@ -210,11 +210,11 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (pcap) {
       const { bytes, skipped } = toPcap(state.packets, state.decoder);
       blob = new Blob([bytes], { type: 'application/vnd.tcpdump.pcap' });
-      name = `espsdr-${stamp}.pcap`;
+      name = `ya-esp32-sdr-${stamp}.pcap`;
       if (skipped) log(`[export] ${skipped} truncated packet(s) have no bytes and stay out of the pcap`);
     } else {
       blob = new Blob([toJson(state.packets)], { type: 'application/json' });
-      name = `espsdr-${stamp}.json`;
+      name = `ya-esp32-sdr-${stamp}.json`;
     }
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     lastUrl = URL.createObjectURL(blob);

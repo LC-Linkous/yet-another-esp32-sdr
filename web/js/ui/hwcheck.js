@@ -237,7 +237,7 @@ export const SWITCH_STATES = {
 };
 export const hasXiaoC6Switch = (family, gpioPins) => family === 'C6' && [XIAO_C6_SWITCH.enable, XIAO_C6_SWITCH.select].every(p => gpioPins.some(g => g.pin === p));
 
-// ---- board health (XW_HEALTH? of the espsdr-web receiver build) ----
+// ---- board health (XW_HEALTH? of the ya-esp32-sdr receiver build) ----
 /** Restarts that mean something went wrong, and what to do about each. */
 export const BAD_RESETS = {
   crash: 'the firmware crashed',

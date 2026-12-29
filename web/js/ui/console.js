@@ -47,9 +47,9 @@ export function initConsole({ send, describe = () => [] }) {
     hide: $('#logHide'), body: $('#consoleBody'), stamps: $('#logStamps'),
   };
   const entries = [];
-  let mode = MODES[store.get('espsdr-web.logmode')] ? store.get('espsdr-web.logmode') : 'all';
+  let mode = MODES[store.get('ya-esp32-sdr.logmode')] ? store.get('ya-esp32-sdr.logmode') : 'all';
   ui.mode.value = mode;
-  ui.stamps.checked = store.get('espsdr-web.logstamps', true) !== false;
+  ui.stamps.checked = store.get('ya-esp32-sdr.logstamps', true) !== false;
   const shownText = e => formatLine(e, ui.stamps.checked) + '\n';
   const shown = e => MODES[mode].includes(e.kind);
 
@@ -70,18 +70,18 @@ export function initConsole({ send, describe = () => [] }) {
     if (follow) ui.log.scrollTop = ui.log.scrollHeight;
   }
 
-  ui.mode.addEventListener('change', () => { mode = ui.mode.value; store.set('espsdr-web.logmode', mode); render(); });
-  ui.stamps.addEventListener('change', () => { store.set('espsdr-web.logstamps', ui.stamps.checked); render(); });
+  ui.mode.addEventListener('change', () => { mode = ui.mode.value; store.set('ya-esp32-sdr.logmode', mode); render(); });
+  ui.stamps.addEventListener('change', () => { store.set('ya-esp32-sdr.logstamps', ui.stamps.checked); render(); });
   ui.clear.addEventListener('click', () => { entries.length = 0; render(); });
 
   // The log area has a drag handle (CSS resize); its height is remembered.
-  const h = Number(store.get('espsdr-web.logheight'));
+  const h = Number(store.get('ya-esp32-sdr.logheight'));
   if (h >= 100 && h <= 2000) ui.log.style.height = h + 'px';
   if (typeof ResizeObserver === 'function') {
     let t = null;
     new ResizeObserver(() => {
       clearTimeout(t);
-      t = setTimeout(() => { if (ui.log.clientHeight >= 100) store.set('espsdr-web.logheight', ui.log.offsetHeight); }, 300);
+      t = setTimeout(() => { if (ui.log.clientHeight >= 100) store.set('ya-esp32-sdr.logheight', ui.log.offsetHeight); }, 300);
     }).observe(ui.log);
   }
 
@@ -89,7 +89,7 @@ export function initConsole({ send, describe = () => [] }) {
   let lastUrl = null;
   ui.download.addEventListener('click', () => {
     const d = new Date();
-    const name = `espsdr-console-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.txt`;
+    const name = `ya-esp32-sdr-console-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.txt`;
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     lastUrl = URL.createObjectURL(new Blob([fileText()], { type: 'text/plain' }));
     const a = document.createElement('a'); a.href = lastUrl; a.download = name; a.click();
@@ -106,16 +106,16 @@ export function initConsole({ send, describe = () => [] }) {
     ui.hide.textContent = hidden ? 'Show' : 'Hide';
     ui.hide.setAttribute('aria-expanded', String(!hidden));
   }
-  ui.hide.addEventListener('click', () => { setHidden(!ui.body.hidden); store.set('espsdr-web.consolehidden', ui.body.hidden); });
-  setHidden(store.get('espsdr-web.consolehidden', false) === true);
+  ui.hide.addEventListener('click', () => { setHidden(!ui.body.hidden); store.set('ya-esp32-sdr.consolehidden', ui.body.hidden); });
+  setHidden(store.get('ya-esp32-sdr.consolehidden', false) === true);
 
   // ---- command box: Enter sends, ↑ / ↓ walk the history ----
-  const history = store.get('espsdr-web.cmdhistory', []).filter(c => typeof c === 'string').slice(-MAX_HISTORY);
+  const history = store.get('ya-esp32-sdr.cmdhistory', []).filter(c => typeof c === 'string').slice(-MAX_HISTORY);
   let at = history.length, draft = '';
   async function submit() {
     const cmd = ui.cmd.value.trim();
     if (!cmd) return;
-    if (history[history.length - 1] !== cmd) { history.push(cmd); if (history.length > MAX_HISTORY) history.shift(); store.set('espsdr-web.cmdhistory', history); }
+    if (history[history.length - 1] !== cmd) { history.push(cmd); if (history.length > MAX_HISTORY) history.shift(); store.set('ya-esp32-sdr.cmdhistory', history); }
     at = history.length; draft = '';
     if (await send(cmd)) ui.cmd.value = '';
   }

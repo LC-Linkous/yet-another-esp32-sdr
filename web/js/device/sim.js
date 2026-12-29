@@ -44,7 +44,7 @@ export class SimSdr {
     return { identity: 'S3SDR 6 burst 16380', family: 'S3', device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins, simulated: true };
   }
   async disconnect() {}
-  // what the espsdr-web receiver build reports about itself, made up: a board that has been up since the page loaded
+  // what the ya-esp32-sdr receiver build reports about itself, made up: a board that has been up since the page loaded
   hasHealth = true; hasLabel = true; label = null; _sent = 0; _since = Date.now();
   async boardHealth() { return { v: 1, reset: 'power-on', reset_code: 1, uptime_ms: Date.now() - this._since, temp_c: 41.5 + Math.round(Math.random() * 10) / 10, heap_free: 262144, heap_min: 251904, captures_sent: this._sent, send_failures: 0, label: this.label || '' }; }
   async setLabel(text) { this.label = text || null; }

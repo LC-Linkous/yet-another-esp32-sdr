@@ -5,7 +5,7 @@
  * is remembered in the browser. Nothing inside a folded panel stops working:
  * captures, decoding and recording go on, it is only not shown.
  */
-const KEY = 'espsdr.minimised';
+const KEY = 'ya-esp32-sdr.minimised';
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch { return []; } };
 const write = list => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* not remembered */ } };
 

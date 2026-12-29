@@ -27,7 +27,7 @@ import { manifestProblems } from '../web/js/ui/firmware.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const i = process.argv.indexOf('--repo');
-const repo = i > 0 ? process.argv[i + 1] : process.env.GITHUB_REPOSITORY || 'LC-Linkous/espsdr-web';
+const repo = i > 0 ? process.argv[i + 1] : process.env.GITHUB_REPOSITORY || 'LC-Linkous/yet-another-esp32-sdr';
 const index = JSON.parse(readFileSync(join(ROOT, 'firmware/index.json'), 'utf8'));
 const out = join(ROOT, 'web/firmware');
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
@@ -44,7 +44,7 @@ for (const image of index.images) {
     if (token) {
       // through the API, by asset id; if the API will not answer (a token without access, a rate limit), fall back to the public address
       try {
-        const api = { Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'espsdr-web-firmware-fetch' };
+        const api = { Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'ya-esp32-sdr-firmware-fetch' };
         const rel = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${image.release_tag}`, { headers: { ...api, Accept: 'application/vnd.github+json' } });
         if (rel.status === 404) { console.log(`${image.id}: no release ${image.release_tag} yet, skipped`); continue; }
         if (!rel.ok) throw new Error(`release lookup: HTTP ${rel.status}`);

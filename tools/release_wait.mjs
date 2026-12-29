@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 
 const args = process.argv.slice(2), opt = name => { const i = args.indexOf('--' + name); return i >= 0 ? args.splice(i, 2)[1] : null; };
-const repo = opt('repo') || process.env.GITHUB_REPOSITORY || 'LC-Linkous/espsdr-web', minutes = Number(opt('minutes') || 6);
+const repo = opt('repo') || process.env.GITHUB_REPOSITORY || 'LC-Linkous/yet-another-esp32-sdr', minutes = Number(opt('minutes') || 6);
 const [tag, file] = args;
 if (!tag || !file) { console.error('usage: release_wait.mjs <tag> <file> [--repo owner/name] [--minutes n]'); process.exit(2); }
 const sha = b => createHash('sha256').update(b).digest('hex');

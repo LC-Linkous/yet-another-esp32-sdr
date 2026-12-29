@@ -401,7 +401,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 
   // ---- saved filters: chips under the box ----
-  const SAVED_KEY = 'espsdr.pktfilters', STARTERS = [{ name: 'my source', text: 'source' }, { name: 'BLE', text: 'proto == ble' }, { name: 'good checksum', text: 'crc' }];
+  const SAVED_KEY = 'ya-esp32-sdr.pktfilters', STARTERS = [{ name: 'my source', text: 'source' }, { name: 'BLE', text: 'proto == ble' }, { name: 'good checksum', text: 'crc' }];
   let saved = STARTERS; try { const s = JSON.parse(localStorage.getItem(SAVED_KEY)); if (Array.isArray(s)) saved = s.filter(x => x && typeof x.name === 'string' && typeof x.text === 'string').slice(0, 12); } catch { /* the starters */ }
   const storeSaved = () => { try { localStorage.setItem(SAVED_KEY, JSON.stringify(saved)); } catch { /* not remembered */ } };
   function drawSaved() {
@@ -438,11 +438,11 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (pcap) {
       const { bytes, skipped } = toPcap(state.packets, state.decoder);
       blob = new Blob([bytes], { type: 'application/vnd.tcpdump.pcap' });
-      name = `espsdr-${stamp}.pcap`;
+      name = `ya-esp32-sdr-${stamp}.pcap`;
       if (skipped) log(`[export] ${skipped} truncated packet(s) have no bytes and stay out of the pcap`);
     } else {
       blob = new Blob([toJson(state.packets)], { type: 'application/json' });
-      name = `espsdr-${stamp}.json`;
+      name = `ya-esp32-sdr-${stamp}.json`;
     }
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     lastUrl = URL.createObjectURL(blob);

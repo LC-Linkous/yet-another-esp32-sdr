@@ -1,4 +1,4 @@
-# SDR receiver, espsdr-web build (`sdr-xw`)
+# SDR receiver, ya-esp32-sdr build (`sdr-xw`)
 
 ESPARGOS's ESP-SDR at the commit this project is pinned to, with the patches
 in `patches/` applied. Licence GPL-3.0-or-later, as ESP-SDR's. No ESP-SDR

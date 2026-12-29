@@ -14,9 +14,9 @@ const entries = ['Connected: ESP32-S3', '→ INFO', '← S3SDR 1 burst 16380', '
   .map(text => ({ t, kind: kindOf(text), text }));
 assert.equal(formatLine(entries[1]), '[09:04:07] → INFO');
 
-const body = (mode) => buildLogFile(entries, mode, ['espsdr-web v1 console log']).split('\n');
+const body = (mode) => buildLogFile(entries, mode, ['yet-another-esp32-sdr v1 console log']).split('\n');
 const all = body('all'), io = body('io'), cmd = body('cmd');
-assert.equal(all[0], '# espsdr-web v1 console log', 'header lines are marked with #');
+assert.equal(all[0], '# yet-another-esp32-sdr v1 console log', 'header lines are marked with #');
 assert.equal(all[1], '# log: everything (6 lines)');
 assert.equal(all[2], '', 'blank line between header and log');
 assert.equal(all.filter(l => l.startsWith('[')).length, 6);

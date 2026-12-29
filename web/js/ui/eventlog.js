@@ -43,7 +43,7 @@ export class EventLog {
   /** @param o.real true to write addresses and names as they are; @param o.meta extra fields for the first line */
   constructor({ real = false, meta = {}, now = () => Date.now() } = {}) {
     this.real = real; this.now = now; this.ids = new StandIns(); this.lines = []; this.pending = []; this.count = 0; this.sink = null; this.failed = null;
-    this._line({ tool: 'espsdr-web', kind: 'espsdr-event-log', format: LOG_FORMAT, started: new Date(now()).toISOString(),
+    this._line({ tool: 'yet-another-esp32-sdr', kind: 'ya-esp32-sdr-event-log', format: LOG_FORMAT, started: new Date(now()).toISOString(),
       addresses: real ? 'real' : 'stand-ins', note: real ? 'This log holds real device addresses and names: keep it private.' : 'Addresses are stand-ins, the same one for the same device within this log only; advertised names are left out.', ...meta });
   }
   _line(obj) { const s = JSON.stringify(obj); this.lines.push(s); this.pending.push(s); return s; }

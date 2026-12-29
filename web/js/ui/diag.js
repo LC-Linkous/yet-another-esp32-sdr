@@ -21,7 +21,7 @@ export const DIAG_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'TRANSPORT?', 'LIMITS?
 /** Everything below is plain data collection — the UI wraps it. */
 export async function collectDiagnostics({ radio, session, settings, version = 'dev' }) {
   const out = {
-    tool: 'espsdr-web', version,
+    tool: 'yet-another-esp32-sdr', version,
     generated: new Date().toISOString(),
     page: typeof location !== 'undefined' ? location.href : null,
     note: 'Collected by the Diagnostics card. Nothing on the board was changed. Command timings include waiting for any capture in flight.',
@@ -108,7 +108,7 @@ export function initDiag({ log, session, settings, version }) {
     if (!result) return;
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     lastUrl = URL.createObjectURL(new Blob([JSON.stringify(result, null, 1)], { type: 'application/json' }));
-    const name = `espsdr-diag-${result.generated.replace(/[:T]/g, '-').slice(0, 19)}.json`;
+    const name = `ya-esp32-sdr-diag-${result.generated.replace(/[:T]/g, '-').slice(0, 19)}.json`;
     const a = document.createElement('a'); a.href = lastUrl; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     log(`[diag] ${name}`);

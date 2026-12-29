@@ -16,7 +16,7 @@ for (const bad of [null, 'text', 7, [1, 2]]) assert.deepEqual(sanitize(bad, kind
 // ---- settings file round trip ----
 const file = buildFile({ freq: '2412', agc: false }, '1.0.0');
 assert.deepEqual(parseFile(file), { freq: '2412', agc: false });
-assert.equal(JSON.parse(file).app, 'espsdr-web');
+assert.equal(JSON.parse(file).app, 'yet-another-esp32-sdr');
 assert.deepEqual(parseFile('{"freq":"2480"}'), { freq: '2480' }, 'a bare { id: value } object is accepted');
 assert.throws(() => parseFile('{"app":"nanovna-web","settings":{}}'), /nanovna-web/);
 assert.throws(() => parseFile('not json'));

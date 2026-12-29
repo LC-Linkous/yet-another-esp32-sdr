@@ -1,4 +1,4 @@
-# espsdr-web sniffer: nothing of its own is stored in flash.
+# yet-another-esp32-sdr sniffer: nothing of its own is stored in flash.
 # Name,   Type, SubType, Offset,   Size
 nvs,      data, nvs,     0x9000,   0x6000,
 phy_init, data, phy,     0xf000,   0x1000,

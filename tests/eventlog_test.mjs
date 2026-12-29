@@ -24,7 +24,7 @@ const A = 'C0:2D:7F:E1:98:5E', B = 'd0:11:15:9c:a6:eb';
   clock += 2000; log.add('carry', { from: A, to: B, why: `same advertising data (25 bytes), ${A} silent for 3.5 s, ${B} never heard before that` });
   const lines = log.text().trimEnd().split('\n').map(l => JSON.parse(l));
   eq(lines.length, 4); ok(log.text().endsWith('\n') && !log.text().includes('\n\n'));
-  eq([lines[0].tool, lines[0].kind, lines[0].format, lines[0].addresses, lines[0].started, lines[0].page, lines[0].board], ['espsdr-web', 'espsdr-event-log', LOG_FORMAT, 'stand-ins', '2026-12-27T20:00:00.000Z', '1.30.0', 'ESP32-C5']);
+  eq([lines[0].tool, lines[0].kind, lines[0].format, lines[0].addresses, lines[0].started, lines[0].page, lines[0].board], ['yet-another-esp32-sdr', 'ya-esp32-sdr-event-log', LOG_FORMAT, 'stand-ins', '2026-12-27T20:00:00.000Z', '1.30.0', 'ESP32-C5']);
   ok(/stand-ins/.test(lines[0].note));
   eq(lines[1], { t: clock / 1000 - 6, at: '2026-12-27T20:00:01.500Z', kind: 'follow', device: 'device-1', type: 'ADV_IND', carry: false });
   eq(lines[2].device, 'device-1'); eq(lines[2].delta, -9.1);
@@ -51,5 +51,5 @@ const A = 'C0:2D:7F:E1:98:5E', B = 'd0:11:15:9c:a6:eb';
   const broken = new EventLog(); await broken.toFile({ async createWritable() { throw new Error('The file was moved.'); } }); eq(broken.failed, 'The file was moved.'); broken.add('flag', {}); await broken.flush(); ok(broken.text().includes('"flag"') && broken.pending.length >= 1);
 }
 // ---- memory is bounded; the first line stays ----
-{ const log = new EventLog(); for (let i = 0; i < 20500; i++) log.add('flag', { i }); ok(log.lines.length <= 20001 && JSON.parse(log.lines[0]).kind === 'espsdr-event-log' && JSON.parse(log.lines.at(-1)).i === 20499); }
+{ const log = new EventLog(); for (let i = 0; i < 20500; i++) log.add('flag', { i }); ok(log.lines.length <= 20001 && JSON.parse(log.lines[0]).kind === 'ya-esp32-sdr-event-log' && JSON.parse(log.lines.at(-1)).i === 20499); }
 console.log(`eventlog_test: ${n} checks passed`);

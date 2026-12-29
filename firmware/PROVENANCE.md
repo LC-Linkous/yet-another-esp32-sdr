@@ -20,7 +20,7 @@ The build stamps the upstream revision into the image; the board reports it
 in answer to `VERSION?`. `tools/firmware_check.mjs` refuses to publish a
 build whose stamped revision is not the pinned commit or is marked dirty.
 
-## sdr-xw: SDR receiver, espsdr-web build
+## sdr-xw: SDR receiver, ya-esp32-sdr build
 
 | | |
 |---|---|

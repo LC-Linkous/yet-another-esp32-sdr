@@ -43,7 +43,7 @@ cannot collide with a name upstream introduces later. The page only uses an
 `XW_` command when the board lists it in `CAPS`, which keeps it working with
 stock ESP-SDR.
 
-**`XW_META`** (the espsdr-web build of the receiver, `firmware/sdr-xw/`). When
+**`XW_META`** (the ya-esp32-sdr build of the receiver, `firmware/sdr-xw/`). When
 `CAPS` lists it the page sends `XW_META ON` after the stock negotiation and
 `XW_TIME?` once. Each capture's header line then reads
 `DATA <n> <crc32> <us> XW2 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes> <flagged>`:
@@ -133,7 +133,7 @@ A recording is a `.sigmf` archive: a tar of `<name>.sigmf-meta` (JSON) and
 record → replay is bit-identical. Bursts have gaps, which SigMF carries as one
 `captures[]` entry per burst: `core:sample_start`, per-burst `core:frequency`
 and `core:datetime`, plus `espsdr:gain_mode`, `espsdr:gain_index`,
-`espsdr:filter_mhz` and `espsdr:capture_us`, and with the espsdr-web receiver
+`espsdr:filter_mhz` and `espsdr:capture_us`, and with the ya-esp32-sdr receiver
 build `espsdr:gain_used` (`{first, min, max, changes}`) and
 `espsdr:board_time_us`. The sample rate is global, so a
 recording holds one rate; the recorder stops itself if it changes.

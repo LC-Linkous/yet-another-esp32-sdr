@@ -17,7 +17,7 @@ export const SETTING_IDS = [
   'occband', 'occthr', 'occwin', 'tdmode', 'tdwin', 'wfSize', 'wfRow', 'iqMode', 'specSize', 'tdSource', 'cmpWindow',
   'recMode', 'pktFormat', 'decAuto', 'decOptRate', 'decDecoder',
 ];
-const KEY = 'espsdr-web.settings', KEY_REMEMBER = 'espsdr-web.remember';
+const KEY = 'ya-esp32-sdr.settings', KEY_REMEMBER = 'ya-esp32-sdr.remember';
 
 /**
  * Keep only known ids with the right type of value. `kinds` maps id →
@@ -37,11 +37,11 @@ export function sanitize(raw, kinds) {
 }
 
 /** The settings file. `parseFile` accepts it back, or a bare { id: value } object. */
-export const buildFile = (settings, version) => JSON.stringify({ app: 'espsdr-web', kind: 'settings', version, saved: new Date().toISOString(), settings }, null, 2) + '\n';
+export const buildFile = (settings, version) => JSON.stringify({ app: 'yet-another-esp32-sdr', kind: 'settings', version, saved: new Date().toISOString(), settings }, null, 2) + '\n';
 export function parseFile(text) {
   const data = JSON.parse(text);
   if (data && typeof data === 'object' && data.settings && typeof data.settings === 'object') {
-    if (data.app && data.app !== 'espsdr-web') throw new Error(`this file is for ${data.app}, not espsdr-web`);
+    if (data.app && !['yet-another-esp32-sdr', 'espsdr-web'].includes(data.app)) throw new Error(`this file is for ${data.app}, not yet-another-esp32-sdr`);   // espsdr-web: this project's name until 28 December 2026
     return data.settings;
   }
   return data;
@@ -111,8 +111,8 @@ export function initSettings({ log, version }) {
   ui.exportBtn.addEventListener('click', () => {
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     lastUrl = URL.createObjectURL(new Blob([buildFile(read(), version)], { type: 'application/json' }));
-    const a = document.createElement('a'); a.href = lastUrl; a.download = 'espsdr-web-settings.json'; a.click();
-    say('Saved espsdr-web-settings.json.');
+    const a = document.createElement('a'); a.href = lastUrl; a.download = 'ya-esp32-sdr-settings.json'; a.click();
+    say('Saved ya-esp32-sdr-settings.json.');
   });
   ui.importBtn.addEventListener('click', () => ui.file.click());
   ui.file.addEventListener('change', async () => {

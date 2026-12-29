@@ -6,12 +6,12 @@ index f2749d3..89a522e 100644
  - Continuous decimated I/Q on the S3 (`IQS`): [iq-stream.md](iq-stream.md)
  - Continuous I/Q over Ethernet/USB on the S31 (separate firmware): [s31-streaming.md](s31-streaming.md)
  
--## espsdr-web additions (XW_META)
-+## espsdr-web additions (XW_META, XW_HEALTH, XW_LABEL)
+-## ya-esp32-sdr additions (XW_META)
++## ya-esp32-sdr additions (XW_META, XW_HEALTH, XW_LABEL)
  
--This build is ESP-SDR with one optional addition, made by the espsdr-web
-+This build is ESP-SDR with a few optional additions, made by the espsdr-web
- project (https://github.com/LC-Linkous/espsdr-web). Its names start with
+-This build is ESP-SDR with one optional addition, made by the yet-another-esp32-sdr
++This build is ESP-SDR with a few optional additions, made by the yet-another-esp32-sdr
+ project (https://github.com/LC-Linkous/yet-another-esp32-sdr). Its names start with
 -`XW_` so they cannot collide with a later upstream name. With it off, which
 -is the state after power-up and after every `INFO`, the protocol is unchanged
 -apart from the extra word `XW_META` in the `CAPS` reply of the ESP32-C3,
@@ -67,7 +67,7 @@ index 3a12ef6..b80fba6 100644
  #include "esp_timer.h"
  #define XW_META_VERSION 2
  static bool xw_meta;
-+/* espsdr-web addition (XW_HEALTH?): how many captures went out whole, and how many did not. */
++/* ya-esp32-sdr addition (XW_HEALTH?): how many captures went out whole, and how many did not. */
 +static unsigned long xw_captures_sent, xw_send_failures;
  
  /* Pack n captured samples and send "DATA <n> <crc32> <us>" plus the payload. */
@@ -101,7 +101,7 @@ index 749a886..2c5d888 100644
          snprintf(answer, sizeof(answer), "XW_TIME %" PRId64 "\n", esp_timer_get_time());
          reply(answer);
 +    } else if (!strcmp(line, "XW_HEALTH?")) {
-+        /* espsdr-web addition: the board's own state. Does not touch the receiver. */
++        /* ya-esp32-sdr addition: the board's own state. Does not touch the receiver. */
 +        static char answer[352]; /* static: the command task's stack is small */
 +        xw_health_line(answer, sizeof(answer), xw_captures_sent, xw_send_failures);
 +        reply(answer);
@@ -125,7 +125,7 @@ index 0000000..ff77e7c
 --- /dev/null
 +++ b/main/common/xw_health.c
 @@ -0,0 +1,122 @@
-+/* espsdr-web additions (not part of upstream ESP-SDR).
++/* ya-esp32-sdr additions (not part of upstream ESP-SDR).
 + *
 + * XW_HEALTH?  one line about the board itself: why it last restarted, how long
 + *             it has been up, the chip temperature, free memory and how many
@@ -254,8 +254,8 @@ index 0000000..957755f
 +++ b/main/common/xw_health.h
 @@ -0,0 +1,18 @@
 +#pragma once
-+/* espsdr-web additions (not part of upstream ESP-SDR): XW_HEALTH? and XW_LABEL.
-+ * See docs/protocol.md, "espsdr-web additions". */
++/* ya-esp32-sdr additions (not part of upstream ESP-SDR): XW_HEALTH? and XW_LABEL.
++ * See docs/protocol.md, "ya-esp32-sdr additions". */
 +#include <stdbool.h>
 +#include <stddef.h>
 +

@@ -3,30 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>espsdr-web</title>
+<title>yet-another-esp32-sdr</title>
 <meta name="description" content="A browser SDR for ESP32 boards running ESP-SDR: live spectrum, waterfall, time domain and raw I/Q over Web Serial — and, in later phases, packet decoding.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="js/moved.js"></script>
 <script>
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
-  try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+  try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.37.0">
+<link rel="stylesheet" href="css/style.css?v=1.38.0">
 </head>
 <body>
 <div class="wrap">
 
 <header>
   <p class="eyebrow">Software-defined radio · browser tool</p>
-  <h1>espsdr-web</h1>
+  <h1>yet-another-esp32-sdr</h1>
   <p class="tag"><strong>Receive-only.</strong> A browser SDR for ESP32 boards running <a href="https://github.com/ESPARGOS/esp-sdr">ESP-SDR</a>:
     spectrum, waterfall and packet decoding over Web Serial.</p>
   <nav aria-label="Page">
     <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
     <a href="firmware.html">Firmware</a>
     <a href="about.html">About</a>
-    <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
+    <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr">Source</a>
   </nav>
 </header>
 
@@ -38,7 +39,7 @@
   <input type="file" id="replayFile" accept=".sigmf,.sigmf-meta,.sigmf-data" multiple hidden>
   <button id="disconnect" hidden>Disconnect</button>
   <span id="status">Not connected</span>
-  <button id="boardChip" class="small boardchip" hidden aria-expanded="false" aria-controls="boardHealth" title="The board's own state: why it last restarted, its temperature, memory, and captures sent. Needs the espsdr-web build of the receiver firmware.">Board health</button>
+  <button id="boardChip" class="small boardchip" hidden aria-expanded="false" aria-controls="boardHealth" title="The board's own state: why it last restarted, its temperature, memory, and captures sent. Needs the ya-esp32-sdr build of the receiver firmware.">Board health</button>
   <span id="recStatus" class="recstatus">Connect or start the simulator, then record.</span>
   <span class="recgroup">
     <button id="recStart" class="small" disabled>● Record</button>
@@ -115,7 +116,7 @@
     <input type="range" id="gain" min="0" max="60" value="40" disabled>
   </div>
   <div>
-    <label for="gate" title="Needs the espsdr-web build of the receiver firmware. The board then captures again and again without sending, and sends only a capture that holds a signal, so far less of the air time is missed while a capture travels to the computer. With hardware AGC the test is the chip's own signal flag; with manual gain it is the size of the samples, measured against a few plain captures taken first.">Send</label>
+    <label for="gate" title="Needs the ya-esp32-sdr build of the receiver firmware. The board then captures again and again without sending, and sends only a capture that holds a signal, so far less of the air time is missed while a capture travels to the computer. With hardware AGC the test is the chip's own signal flag; with manual gain it is the size of the samples, measured against a few plain captures taken first.">Send</label>
     <select id="gate" disabled>
       <option value="all" selected>every capture</option>
       <option value="signal">only captures with a signal</option>
@@ -176,7 +177,7 @@
     <span><strong>Following</strong> <span id="followText" role="status"></span></span>
     <span class="paneltools">
       <label class="inline" id="followCarryLabel" title="Some devices change their address every few minutes so that they cannot be tracked. Ticked, the follow moves to a new address when its advertising data is identical, the old address has fallen silent and the new one was never heard before; each time it does, the log says why. It can be wrong: two identical devices swapping places would fool it. Unticked, the follow stays on the one address."><input type="checkbox" id="followCarry"> carry over when its address changes</label>
-      <button id="followTune" class="small" title="Tune to the frequency it was last heard on and stop the decoder hopping between channels. On the espsdr-web build of the receiver, also send only captures where a signal starts.">Tune to it</button>
+      <button id="followTune" class="small" title="Tune to the frequency it was last heard on and stop the decoder hopping between channels. On the ya-esp32-sdr build of the receiver, also send only captures where a signal starts.">Tune to it</button>
       <button id="followViews" class="small" title="Set the I/Q scatter and the time domain to Selection, so they show this device's packets instead of every capture. Change them back in each view.">Show its packets in the views</button>
       <button id="followStop" class="small primary">Stop following</button>
     </span>
@@ -235,7 +236,7 @@
   <div><div class="n" id="rbw">—</div><div class="k">kHz / bin</div></div>
   <div><div class="n" id="peak">—</div><div class="k">peak MHz</div></div>
   <div><div class="n" id="peakdb">—</div><div class="k" id="peakUnit">peak dBFS</div></div>
-  <div title="The receiver gain index the last capture was actually taken at, reported by the board (a range when automatic gain moved during the capture). Needs the espsdr-web build of the receiver firmware; the stock build does not report it."><div class="n" id="gainUsed">—</div><div class="k">gain used</div></div>
+  <div title="The receiver gain index the last capture was actually taken at, reported by the board (a range when automatic gain moved during the capture). Needs the ya-esp32-sdr build of the receiver firmware; the stock build does not report it."><div class="n" id="gainUsed">—</div><div class="k">gain used</div></div>
   <div><div class="n" id="retries">—</div><div class="k">retries</div></div>
 </div>
     <details class="help">
@@ -479,7 +480,7 @@
   <div role="tabpanel" id="spanel-diag" aria-labelledby="stab-diag" hidden>
   <p class="hint" style="margin:0 0 10px">Records the board’s raw replies to a fixed set of commands (with timing) plus three timed test
     captures, alongside browser and session details. Changes nothing on the board. Attach the JSON to a
-    <a href="https://github.com/LC-Linkous/espsdr-web/issues">bug report</a>.</p>
+    <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/issues">bug report</a>.</p>
   <div class="logrow">
     <button id="diagCollect" class="small" disabled>Collect sample</button>
     <button id="diagDownload" class="small" disabled>Download JSON</button>
@@ -540,17 +541,17 @@
 </div>
 
 <footer>
-  espsdr-web, build <span class="build" data-build title="The commit this copy of the site was built from. 'dev' means a local copy.">dev</span> ·
+  yet-another-esp32-sdr, build <span class="build" data-build title="The commit this copy of the site was built from. 'dev' means a local copy.">dev</span> ·
   Sibling of <a href="https://github.com/LC-Linkous/hackrf-web">hackrf-web</a>.
   Works in Chrome and Edge via Web Serial.
   Receiver firmware: <a href="https://github.com/ESPARGOS/esp-sdr">ESPARGOS ESP-SDR</a> (GPL-3.0);
   flash it with their <a href="https://espargos.net/espsdr/app/flash.html">browser installer</a>.
-  Licensing: see <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">LICENSES.md</a>.
+  Licensing: see <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/LICENSES.md">LICENSES.md</a>.
   Prefer the old layout? <a href="classic/">Classic UI</a>.
   Maintained by <a href="https://github.com/LC-Linkous">LC Linkous</a>.
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.37.0"></script>
+<script type="module" src="js/app.js?v=1.38.0"></script>
 </body>
 </html>

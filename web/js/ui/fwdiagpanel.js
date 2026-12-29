@@ -45,7 +45,7 @@ export function initDiagPanel({ canSerial, loadPublished }) {
     ui.Findings.replaceChildren(...verdict.findings.map(x => { const li = el('li', 'diag-' + x.level); li.append(el('span', 'mark', MARK[x.level]), ' ' + x.text); return li; }));
     const fails = verdict.findings.filter(x => x.level === 'fail').length, warns = verdict.findings.filter(x => x.level === 'warn').length;
     ui.State.textContent = fails ? `${fails} problem${fails > 1 ? 's' : ''} found.` : warns ? `Working, with ${warns} thing${warns > 1 ? 's' : ''} to look at.` : 'Everything asked was answered as expected.';
-    report = { tool: 'espsdr-web', kind: 'firmware-diagnostics', generated: new Date().toISOString(), page: location.href.split('?')[0], browser: navigator.userAgent, ...result, image: verdict.image, findings: verdict.findings };
+    report = { tool: 'yet-another-esp32-sdr', kind: 'firmware-diagnostics', generated: new Date().toISOString(), page: location.href.split('?')[0], browser: navigator.userAgent, ...result, image: verdict.image, findings: verdict.findings };
     ui.Download.disabled = false; busy = false; await release();
   }
   ui.Run.addEventListener('click', async () => {
@@ -67,7 +67,7 @@ export function initDiagPanel({ canSerial, loadPublished }) {
   ui.Send.addEventListener('click', send); ui.Cmd.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
   ui.Download.addEventListener('click', () => {
     const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 1) + '\n'], { type: 'application/json' }));
-    a.download = `espsdr-firmware-diagnostics-${report.identity.target || 'board'}-${report.image || 'unknown'}-${report.generated.replace(/[:T]/g, '-').slice(0, 19)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    a.download = `ya-esp32-sdr-firmware-diagnostics-${report.identity.target || 'board'}-${report.image || 'unknown'}-${report.generated.replace(/[:T]/g, '-').slice(0, 19)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   setOn(false);
 }

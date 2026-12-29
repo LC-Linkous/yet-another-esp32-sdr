@@ -16,7 +16,9 @@
  * recorder stops itself if the rate or bit depth changes mid-recording.
  *
  * espsdr:* fields are this project's extension namespace (gain, filter,
- * capture time). The same files open in any SigMF-aware tool; siglang tools
+ * capture time). It is named for the ESP-SDR firmware whose capture settings
+ * it records, and was kept through the project's rename so that earlier
+ * recordings still open. The same files open in any SigMF-aware tool; siglang tools
  * that only read a plain .sigmf-data + .sigmf-meta pair can untar the archive.
  */
 
@@ -150,8 +152,8 @@ export class SigmfRecorder {
         'core:datatype': this.bits === 8 ? 'ci8' : 'ci16_le',
         'core:sample_rate': this.rate,
         'core:version': SIGMF_VERSION,
-        'core:recorder': 'espsdr-web',
-        'core:description': `espsdr-web burst recording: ${this.count} bursts of 16380 samples with gaps between them (one SigMF capture entry per burst)`,
+        'core:recorder': 'yet-another-esp32-sdr',
+        'core:description': `yet-another-esp32-sdr burst recording: ${this.count} bursts of 16380 samples with gaps between them (one SigMF capture entry per burst)`,
         'espsdr:bits': this.bits,
         ...extra,
       },
@@ -163,7 +165,7 @@ export class SigmfRecorder {
   /** → {name, bytes}: the .sigmf archive (tar of -meta + -data). `extra` adds fields to the global metadata. */
   toArchive(base = null, extra = {}) {
     if (!this.count) throw new Error('nothing recorded');
-    base = base || 'espsdr-' + new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+    base = base || 'ya-esp32-sdr-' + new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
     const data = new Uint8Array(this.bytes);
     let off = 0;
     for (const c of this.chunks) {

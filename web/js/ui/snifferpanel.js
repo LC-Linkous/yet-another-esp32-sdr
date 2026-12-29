@@ -115,8 +115,8 @@ export function initSnifferPanel({ canSerial }) {
   ui.Clear.addEventListener('click', wipe);
   const save = (name, text, type) => { const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   const stamp = () => new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
-  ui.Summary.addEventListener('click', () => save(`espsdr-sniffer-summary-${board?.chip || 'board'}-${stamp()}.json`,
-    JSON.stringify({ tool: 'espsdr-web', kind: 'sniffer-summary', format: 1, generated: new Date().toISOString(), board, listening: status && { mode: status.mode, channel: status.channel, filter: status.filter, snap: status.snap }, counters: status && { seen: status.seen, reported: status.reported, dropped: status.dropped, filtered: status.filtered }, ...tally.summary() }, null, 1) + '\n', 'application/json'));
-  ui.Log.addEventListener('click', () => save(`espsdr-sniffer-frames-${board?.chip || 'board'}-${stamp()}.txt`, log.join('\n') + '\n', 'text/plain'));
+  ui.Summary.addEventListener('click', () => save(`ya-esp32-sdr-sniffer-summary-${board?.chip || 'board'}-${stamp()}.json`,
+    JSON.stringify({ tool: 'yet-another-esp32-sdr', kind: 'sniffer-summary', format: 1, generated: new Date().toISOString(), board, listening: status && { mode: status.mode, channel: status.channel, filter: status.filter, snap: status.snap }, counters: status && { seen: status.seen, reported: status.reported, dropped: status.dropped, filtered: status.filtered }, ...tally.summary() }, null, 1) + '\n', 'application/json'));
+  ui.Log.addEventListener('click', () => save(`ya-esp32-sdr-sniffer-frames-${board?.chip || 'board'}-${stamp()}.txt`, log.join('\n') + '\n', 'text/plain'));
   ui.Connect.disabled = !canSerial; setOn(false);
 }

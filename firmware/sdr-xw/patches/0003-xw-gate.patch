@@ -6,11 +6,11 @@ index 89a522e..57598fa 100644
  - Continuous decimated I/Q on the S3 (`IQS`): [iq-stream.md](iq-stream.md)
  - Continuous I/Q over Ethernet/USB on the S31 (separate firmware): [s31-streaming.md](s31-streaming.md)
  
--## espsdr-web additions (XW_META, XW_HEALTH, XW_LABEL)
-+## espsdr-web additions (XW_META, XW_HEALTH, XW_LABEL, XW_GATE)
+-## ya-esp32-sdr additions (XW_META, XW_HEALTH, XW_LABEL)
++## ya-esp32-sdr additions (XW_META, XW_HEALTH, XW_LABEL, XW_GATE)
  
- This build is ESP-SDR with a few optional additions, made by the espsdr-web
- project (https://github.com/LC-Linkous/espsdr-web). Its names start with
+ This build is ESP-SDR with a few optional additions, made by the yet-another-esp32-sdr
+ project (https://github.com/LC-Linkous/yet-another-esp32-sdr). Its names start with
  `XW_` so they cannot collide with a later upstream name. With `XW_META` off,
  which is the state after power-up and after every `INFO`, the protocol is
 -unchanged apart from the extra words `XW_META XW_HEALTH XW_LABEL` in the
@@ -62,10 +62,10 @@ index b80fba6..dbcfd12 100644
 --- a/main/common/burst_capture.h
 +++ b/main/common/burst_capture.h
 @@ -52,8 +52,54 @@ static bool xw_meta;
- /* espsdr-web addition (XW_HEALTH?): how many captures went out whole, and how many did not. */
+ /* ya-esp32-sdr addition (XW_HEALTH?): how many captures went out whole, and how many did not. */
  static unsigned long xw_captures_sent, xw_send_failures;
  
-+/* espsdr-web addition (XW_GATE): while a gate is running, a capture is looked
++/* ya-esp32-sdr addition (XW_GATE): while a gate is running, a capture is looked
 + * at here and only sent if it holds a signal; the command in burst_commands.h
 + * then simply captures again. Every fourth sample is looked at: a packet
 + * lasts thousands of samples, and the look has to cost less than the capture.
@@ -125,7 +125,7 @@ index 2c5d888..16cb35b 100644
          snprintf(answer, sizeof(answer), "XW_TIME %" PRId64 "\n", esp_timer_get_time());
          reply(answer);
 +    } else if (!strncmp(line, "XW_GATE ", 8)) {
-+        /* espsdr-web addition: capture again and again without sending, and send
++        /* ya-esp32-sdr addition: capture again and again without sending, and send
 +         * the first capture that holds a signal. Ends on that capture, on the time
 +         * limit, or on any byte from the host. */
 +        unsigned ms, level, count;
@@ -170,7 +170,7 @@ index 2c5d888..16cb35b 100644
 +            }
 +        }
      } else if (!strcmp(line, "XW_HEALTH?")) {
-         /* espsdr-web addition: the board's own state. Does not touch the receiver. */
+         /* ya-esp32-sdr addition: the board's own state. Does not touch the receiver. */
          static char answer[352]; /* static: the command task's stack is small */
 diff --git a/main/families/c5_c6_c61/receiver.c b/main/families/c5_c6_c61/receiver.c
 index 9278f0c..f69bc31 100644

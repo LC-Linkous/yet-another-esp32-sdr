@@ -21,7 +21,7 @@ change the licence of the whole.
 ## How the two fit together
 
 GPL-3.0-or-later code may be used under GPL version 3, so the combination of
-`espsdr.js` with the rest of the project is a single work under **GPLv3**.
+`ya-esp32-sdr.js` with the rest of the project is a single work under **GPLv3**.
 There is no longer a split between incompatible licence versions: the project
 as a whole can be copied, modified and redistributed under the terms in
 `LICENSE`.
@@ -34,7 +34,7 @@ copies already released.
 ## History
 
 Through v1.0.0 (commit `bebb456`, 5 December 2026) the author's files were
-**GPL-2.0-only** while `espsdr.js` was GPL-3.0-or-later, an intentional and
+**GPL-2.0-only** while `ya-esp32-sdr.js` was GPL-3.0-or-later, an intentional and
 documented incompatibility that kept the combined work from being
 redistributed. The author's files were relicensed to GPL-3.0-only by the
 copyright holder in the change that introduced this version of the file.
@@ -45,7 +45,7 @@ published with.
 
 The receiver firmware is ESPARGOS's [ESP-SDR](https://github.com/ESPARGOS/esp-sdr)
 (GPL-3.0-or-later). The page talks to it over a serial port; none of its code
-is here apart from the adapted portions of `espsdr.js` noted above.
+is here apart from the adapted portions of `ya-esp32-sdr.js` noted above.
 [`PROTOCOL.md`](PROTOCOL.md) records which upstream commit the page's protocol
 baseline was taken from. The web fonts are loaded from Google Fonts at run
 time and are not redistributed.

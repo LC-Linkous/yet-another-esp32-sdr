@@ -1,4 +1,4 @@
-# espsdr-web manual
+# yet-another-esp32-sdr manual
 
 How to use the site: every part of the page, what each setting does, and what
 the hardware was measured to do. The board protocol is in `PROTOCOL.md`;
@@ -11,6 +11,8 @@ page, the page is older than the manual: reload it. Pictures are in
 recordings, so the addresses in them are made up.
 
 ![The main page on the simulated board: source bar, controls, spectrum and waterfall](../media/main-overview.png)
+
+> This project was called espsdr-web until 28 December 2026. Reports, recordings and settings files saved under that name still open, and what your browser remembered carries over. The short form of the name, used in file names and for the firmware build, is ya-esp32-sdr.
 
 ## Contents
 
@@ -48,7 +50,7 @@ browser tab, or in a tab of the Firmware page.
 
 Which firmware a board runs decides what is available:
 
-| | stock ESP-SDR | espsdr-web build |
+| | stock ESP-SDR | ya-esp32-sdr build |
 |---|---|---|
 | Spectrum, waterfall, decoding, recording | yes | yes |
 | Gain the capture was really taken at | no | yes |
@@ -59,7 +61,7 @@ Which firmware a board runs decides what is available:
 
 - **Source bar**: the ways in (board, simulator, recording), then the board's
   name once connected, with its stored label if it has one.
-- **Board health** (espsdr-web build): press it for why the board last
+- **Board health** (ya-esp32-sdr build): press it for why the board last
   restarted, its temperature, memory, and captures sent. The button then
   shows the temperature and *ok*, *look* or *problem*. Tick *keep reading
   every 30 s* to have it stay current; it is off until you tick it.
@@ -84,7 +86,7 @@ Which firmware a board runs decides what is available:
   says so.
 - **Hardware AGC / manual gain**: AGC follows the signal. Manual gain holds
   still, which is what level comparisons need.
-- **Send** (espsdr-web build): *every capture*, *only captures with a
+- **Send** (ya-esp32-sdr build): *every capture*, *only captures with a
   signal*, or *only captures where a signal starts*. With the last two the
   board keeps capturing by itself and sends only what passes, so far less air
   time is lost while a capture travels to the computer. The line under the
@@ -181,7 +183,7 @@ While a follow is on:
   changed. Follow adds a way of looking; nothing is taken away.
 
 *Tune to it* tunes to the frequency it was last heard on and stops the
-decoder hopping between channels. On the espsdr-web build of the receiver it
+decoder hopping between channels. On the ya-esp32-sdr build of the receiver it
 also sets *Send* to "only captures where a signal starts".
 
 **When the address changes.** Many BLE devices change their address every
@@ -454,7 +456,7 @@ band table from Check hardware, and the census and follow switches.
 
 The *Diagnostics* tab has the link's error counts and the hardware
 self-test, which measures capture rates, sweeps the bands, checks the
-decoders and, on the espsdr-web build, measures how much of the time the
+decoders and, on the ya-esp32-sdr build, measures how much of the time the
 radio listens while it waits for a signal. Its JSON report holds counts only
 and is safe to share.
 
@@ -589,7 +591,7 @@ Serial/JTAG). Later runs are listed in `hardware-log/README.md`.
 
 - With hardware AGC on, frames arrive at about -10 dBFS regardless of how
   strong they were on the air. Stock ESP-SDR does not report the gain it
-  used, so levels cannot be compared between captures. The espsdr-web build
+  used, so levels cannot be compared between captures. The ya-esp32-sdr build
   reports the gain index of every capture (an index into the chip's gain
   table, not dB), which makes a comparison possible once it is calibrated.
 
@@ -668,7 +670,7 @@ about 250 kS/s), which the page does not use yet.
 
 ### Gain
 
-The espsdr-web receiver build reports, with each capture, the gain index
+The ya-esp32-sdr receiver build reports, with each capture, the gain index
 it was taken at. The index is a position in the chip's gain table, not dB.
 Turning it into relative dB needs a steady signal at each index, which the
 test tone can supply: capture the same carrier at every index and note the

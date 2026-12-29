@@ -12,15 +12,15 @@ import { parseEnv, settings, fileFor, browserCommand, makeServer, listen, lanAdd
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // ---- .env ----
-assert.deepEqual(parseEnv('# a comment\nESPSDR_PORT=8080\n\nexport ESPSDR_BROWSER = "C:\\Program Files\\Edge\\msedge.exe"\nESPSDR_PAGE=firmware   # the page\nESPSDR_FIRMWARE=\nnot a line\r\nESPSDR_HOST=\'0.0.0.0\'\r\n'),
-  { ESPSDR_PORT: '8080', ESPSDR_BROWSER: 'C:\\Program Files\\Edge\\msedge.exe', ESPSDR_PAGE: 'firmware', ESPSDR_FIRMWARE: '', ESPSDR_HOST: '0.0.0.0' });
-assert.deepEqual(parseEnv(readFileSync(join(root, '.env.example'), 'utf8')), { ESPSDR_PORT: '8000', ESPSDR_HOST: '127.0.0.1', ESPSDR_BROWSER: '', ESPSDR_PAGE: 'tool', ESPSDR_FIRMWARE: '' }, 'the example file is the defaults');
+assert.deepEqual(parseEnv('# a comment\nYA_ESP32_SDR_PORT=8080\n\nexport YA_ESP32_SDR_BROWSER = "C:\\Program Files\\Edge\\msedge.exe"\nYA_ESP32_SDR_PAGE=firmware   # the page\nYA_ESP32_SDR_FIRMWARE=\nnot a line\r\nYA_ESP32_SDR_HOST=\'0.0.0.0\'\r\n'),
+  { YA_ESP32_SDR_PORT: '8080', YA_ESP32_SDR_BROWSER: 'C:\\Program Files\\Edge\\msedge.exe', YA_ESP32_SDR_PAGE: 'firmware', YA_ESP32_SDR_FIRMWARE: '', YA_ESP32_SDR_HOST: '0.0.0.0' });
+assert.deepEqual(parseEnv(readFileSync(join(root, '.env.example'), 'utf8')), { YA_ESP32_SDR_PORT: '8000', YA_ESP32_SDR_HOST: '127.0.0.1', YA_ESP32_SDR_BROWSER: '', YA_ESP32_SDR_PAGE: 'tool', YA_ESP32_SDR_FIRMWARE: '' }, 'the example file is the defaults');
 assert.deepEqual(settings([], {}, parseEnv(readFileSync(join(root, '.env.example'), 'utf8'))), DEFAULTS);
 
 // ---- settings: flags over environment over .env over defaults ----
 assert.deepEqual(settings(), DEFAULTS); assert.equal(DEFAULTS.host, '127.0.0.1', 'only this computer unless asked'); assert.equal(DEFAULTS.browser, '', 'the system browser unless asked');
-const file = { ESPSDR_PORT: '8001', ESPSDR_PAGE: 'about', ESPSDR_BROWSER: 'chrome' };
-assert.equal(settings([], {}, file).port, 8001); assert.equal(settings([], { ESPSDR_PORT: '8002' }, file).port, 8002); assert.equal(settings(['--port', '8003'], { ESPSDR_PORT: '8002' }, file).port, 8003);
+const file = { YA_ESP32_SDR_PORT: '8001', YA_ESP32_SDR_PAGE: 'about', YA_ESP32_SDR_BROWSER: 'chrome' };
+assert.equal(settings([], {}, file).port, 8001); assert.equal(settings([], { YA_ESP32_SDR_PORT: '8002' }, file).port, 8002); assert.equal(settings(['--port', '8003'], { YA_ESP32_SDR_PORT: '8002' }, file).port, 8003);
 assert.equal(settings(['--port=8004'], {}, file).port, 8004); assert.equal(settings(['--browser', 'none'], {}, file).browser, 'none'); assert.equal(settings([], {}, file).page, 'about');
 assert.equal(settings([], { PORT: '9', BROWSER: 'lynx', HOST: 'x' }, {}).port, 8000, "the system's own PORT and BROWSER variables are not read");
 assert.equal(settings([], { BROWSER: 'lynx' }, {}).browser, '');

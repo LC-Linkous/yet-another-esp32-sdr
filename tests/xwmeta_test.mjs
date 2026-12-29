@@ -1,4 +1,4 @@
-// Capture details from the espsdr-web build of the receiver (XW_META): the page
+// Capture details from the ya-esp32-sdr build of the receiver (XW_META): the page
 // asks for them, reads them off the DATA line, turns them back on after
 // something turned them off, and a stock board is unaffected.
 //   node tests/xwmeta_test.mjs
@@ -36,7 +36,7 @@ function board(r, { xw }) {
 }
 const ask = { frequency: 2442, rate: 80000000, bits: 8, fft: 2048, gainMode: 'HARDWARE', gain: 40, bandwidth: 'auto' };
 
-// ---- the espsdr-web build ----
+// ---- the ya-esp32-sdr build ----
 const r = new EspSdr(), b = board(r, { xw: true });
 await r._sync();
 const info = await r._negotiate();
@@ -81,7 +81,7 @@ assert.equal(cap.gainUsed, null); assert.equal(cap.boardUs, null);
 assert.equal(sb.sent.filter(c => c.startsWith('XW')).length, 0, 'a board that does not list XW_META in CAPS is never asked');
 await s.disconnect();
 assert.equal(await s.boardHealth(), null, 'a stock board has no health to give, and is not asked'); await assert.rejects(s.setLabel('a'), /cannot store a label/);
-assert.equal(r.hasHealth, false, 'the first espsdr-web build (capture details only) is not asked for health either'); assert.equal(await r.boardHealth(), null);
+assert.equal(r.hasHealth, false, 'the first ya-esp32-sdr build (capture details only) is not asked for health either'); assert.equal(await r.boardHealth(), null);
 
 // ---- the build with XW_HEALTH and XW_LABEL ----
 {

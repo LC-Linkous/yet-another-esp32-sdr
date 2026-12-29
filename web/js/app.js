@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * app.js — espsdr-web glue. Runs a capture loop against either a real
+ * app.js — yet-another-esp32-sdr glue. Runs a capture loop against either a real
  * ESP-SDR board (Web Serial) or the SimSdr and hands each capture to the
  * views. The modules:
  *
@@ -300,7 +300,7 @@ $('#iqExport').addEventListener('click', () => {
   if (iqExportUrl) URL.revokeObjectURL(iqExportUrl);
   iqExportUrl = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = iqExportUrl;
-  a.download = `espsdr-packet-${String(p.type || 'packet').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-capture${p.burst}-${data.exported.replace(/[:T]/g, '-').slice(0, 19)}.json`;
+  a.download = `ya-esp32-sdr-packet-${String(p.type || 'packet').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-capture${p.burst}-${data.exported.replace(/[:T]/g, '-').slice(0, 19)}.json`;
   document.body.appendChild(a); a.click(); a.remove();
   log(`[export] ${a.download}: capture samples, channel samples` + (data.ofdm ? `, ${data.ofdm.symbolsInCapture} OFDM symbols raw and equalised` : '') + ', nothing normalised');
 });
@@ -318,8 +318,8 @@ function saveBurst(seq, packet, frame = bursts.get(seq)) {
     const rec = new SigmfRecorder();
     rec.start(); rec.push({ ...frame.meta, iq: frame.iq });
     const slug = packet?.type ? '-' + String(packet.type).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
-    const { name, bytes } = rec.toArchive(`espsdr-burst-${seq}${slug}`, {
-      'core:description': `espsdr-web: one burst of ${frame.iq.length / 2} samples (capture #${seq})${packet ? ', kept because a packet was decoded from it' : ''}`,
+    const { name, bytes } = rec.toArchive(`ya-esp32-sdr-burst-${seq}${slug}`, {
+      'core:description': `yet-another-esp32-sdr: one burst of ${frame.iq.length / 2} samples (capture #${seq})${packet ? ', kept because a packet was decoded from it' : ''}`,
       ...(packet ? { 'espsdr:packet': packet } : {}),
     });
     if (burstUrl) URL.revokeObjectURL(burstUrl);
@@ -373,11 +373,11 @@ function applyLimits(info) {
   rate.value = rates.includes(keep) ? keep : rates[0];
   rate.dataset.single = rates.length < 2 ? '1' : '';
   savedSettings?.restore(['rate', 'bw']);   // the options just rebuilt may include what was remembered
-  // Sending only captures with a signal needs XW_GATE (the espsdr-web receiver build); elsewhere the control stays on "every capture".
+  // Sending only captures with a signal needs XW_GATE (the ya-esp32-sdr receiver build); elsewhere the control stays on "every capture".
   fillBands(); boardChipReset();
   const gate = $('#gate'), canGate = !!session.radio?.hasGate;
   gate.disabled = !canGate; if (!canGate) gate.value = 'all';
-  gateCal.key = null; showGate(canGate || session.simulated || session.replay ? '' : 'This firmware sends every capture. The espsdr-web build of the receiver can wait for a signal.');
+  gateCal.key = null; showGate(canGate || session.simulated || session.replay ? '' : 'This firmware sends every capture. The ya-esp32-sdr build of the receiver can wait for a signal.');
   updateTakeover();
   const bw = $('#bw'), keepBw = bw.value, lim = info.bandwidth;
   const steps = lim ? BW_STEPS.filter(m => m >= lim[0] && m <= lim[1]) : [];
@@ -635,7 +635,7 @@ initTheme($('#themeToggle'));
 // Each window shows one view; the choice and the layout are remembered.
 const winButtons = [...document.querySelectorAll('[data-layout]')];
 const panes = createPanes($('#panes'), $('#viewStore'), {
-  key: 'espsdr-web.windows2',
+  key: 'ya-esp32-sdr.windows2',
   defaults: ['time', 'iq', 'occ', 'level'], layout: 2,
   onChange: layout => { for (const b of winButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.layout) === layout)); redrawHeld(); requestAnimationFrame(() => { if (!held) refreshSelection(); tracePanel?.redraw(); }); },
 });
@@ -658,7 +658,7 @@ function setWorkspace(ws) {
     : 'Each window shows one view; on <em>Selection</em> a view follows the packet selected in the dock.';
   if (trace) { panes.park(); $('#traceCompare').append(panes.block('level'), panes.block('heard')); }
   else panes.refresh();
-  remember('espsdr-web.workspace', trace ? 'trace' : 'windows');
+  remember('ya-esp32-sdr.workspace', trace ? 'trace' : 'windows');
   requestAnimationFrame(() => { tracePanel.redraw(); if (!held) refreshSelection(); redrawHeld(); });
 }
 $('#wsWindows').addEventListener('click', () => setWorkspace('windows'));
@@ -670,14 +670,14 @@ function setDockTab(tab) {
   for (const [name, tabId, paneId] of [['packets', '#dockTabPackets', '#dockPackets'], ['devices', '#dockTabDevices', '#dockDevices'], ['census', '#dockTabCensus', '#dockCensus']]) {
     $(tabId).setAttribute('aria-selected', String(name === tab)); $(tabId).tabIndex = name === tab ? 0 : -1; $(paneId).hidden = name !== tab;
   }
-  remember('espsdr-web.docktab', tab);
+  remember('ya-esp32-sdr.docktab', tab);
   tracePanel.renderDevices(); drawCensus();
 }
 $('#dockTabCensus').addEventListener('click', () => setDockTab('census'));
 
 // ---- census (ui/census.js): who is in range, who arrived, who left ----
-census.join = recall('espsdr.censusJoin') === '1'; $('#censusJoin').checked = census.join;
-{ const w = recall('espsdr.censusWindow'); if ([...$('#censusWindow').options].some(o => o.value === w)) $('#censusWindow').value = w; census.windowS = Number($('#censusWindow').value); }
+census.join = recall('ya-esp32-sdr.censusJoin') === '1'; $('#censusJoin').checked = census.join;
+{ const w = recall('ya-esp32-sdr.censusWindow'); if ([...$('#censusWindow').options].some(o => o.value === w)) $('#censusWindow').value = w; census.windowS = Number($('#censusWindow').value); }
 const clock = t => new Date(t * 1000).toLocaleTimeString();
 function censusEvents(events) {
   for (const e of events) logEvent('census', { event: e.kind, device: e.key, from: e.from, to: e.to, why: e.why, after_s: e.after_s, stayed_s: e.stayed_s });
@@ -704,8 +704,8 @@ function drawCensus(force = false) {
     return li;
   }));
 }
-$('#censusJoin').addEventListener('change', () => { census.join = $('#censusJoin').checked; remember('espsdr.censusJoin', census.join ? '1' : '0'); log(`[census] joining changed addresses: ${census.join ? 'on, from now on' : 'off'}`); drawCensus(true); });
-$('#censusWindow').addEventListener('change', () => { census.windowS = Number($('#censusWindow').value); remember('espsdr.censusWindow', $('#censusWindow').value); drawCensus(true); });
+$('#censusJoin').addEventListener('change', () => { census.join = $('#censusJoin').checked; remember('ya-esp32-sdr.censusJoin', census.join ? '1' : '0'); log(`[census] joining changed addresses: ${census.join ? 'on, from now on' : 'off'}`); drawCensus(true); });
+$('#censusWindow').addEventListener('change', () => { census.windowS = Number($('#censusWindow').value); remember('ya-esp32-sdr.censusWindow', $('#censusWindow').value); drawCensus(true); });
 $('#censusClear').addEventListener('click', () => { census.clear(); census.refused.clear(); drawCensus(true); log('[census] started again'); });
 // Nobody leaves while the page is not listening: paused or disconnected, the count stands still, and after a pause every device
 // gets a full window to be heard again before it can be counted as gone.
@@ -716,12 +716,12 @@ $('#dockTabDevices').addEventListener('click', () => setDockTab('devices'));
 function setDockOpen(open) {
   $('#dockBody').hidden = !open;
   $('#dockCollapse').textContent = open ? 'Collapse' : 'Expand'; $('#dockCollapse').setAttribute('aria-expanded', String(open));
-  remember('espsdr-web.dock', open ? 'open' : 'closed');
+  remember('ya-esp32-sdr.dock', open ? 'open' : 'closed');
 }
 $('#dockCollapse').addEventListener('click', () => setDockOpen($('#dockBody').hidden));
-setDockTab(recall('espsdr-web.docktab') || 'packets');
-setDockOpen(recall('espsdr-web.dock') !== 'closed');
-setWorkspace(recall('espsdr-web.workspace') === 'trace' ? 'trace' : 'windows');
+setDockTab(recall('ya-esp32-sdr.docktab') || 'packets');
+setDockOpen(recall('ya-esp32-sdr.dock') !== 'closed');
+setWorkspace(recall('ya-esp32-sdr.workspace') === 'trace' ? 'trace' : 'windows');
 $('#rate').addEventListener('change', () => { spectrum.reset(); packets.refreshHint(); log(`span → ${Number($('#rate').value) / 1e6} MHz`); });
 $('#bw').addEventListener('change', () => log(`analog filter → ${$('#bw').value === 'auto' ? 'auto' : $('#bw').value + ' MHz'}`));
 $('#win').addEventListener('change', () => { spectrum.reset(); log(`FFT window → ${$('#win').selectedOptions[0].textContent}`); });
@@ -738,7 +738,7 @@ const stamp = () => new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
 $('#specCsv').addEventListener('click', () => {
   const csv = spectrum.traceCsv();
   if (!csv) { log('⚠ no trace yet'); return; }
-  download(new Blob([csv], { type: 'text/csv' }), `espsdr-spectrum-${stamp()}.csv`);
+  download(new Blob([csv], { type: 'text/csv' }), `ya-esp32-sdr-spectrum-${stamp()}.csv`);
   log('[export] spectrum CSV');
 });
 $('#specPng').addEventListener('click', () => {
@@ -748,7 +748,7 @@ $('#specPng').addEventListener('click', () => {
   const c = out.getContext('2d');
   c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--panel').trim() || '#0b0e13';
   c.fillRect(0, 0, out.width, out.height); c.drawImage(src, 0, 0);
-  out.toBlob(b => { download(b, `espsdr-spectrum-${stamp()}.png`); log('[export] spectrum PNG'); });
+  out.toBlob(b => { download(b, `ya-esp32-sdr-spectrum-${stamp()}.png`); log('[export] spectrum PNG'); });
 });
 
 // ---- amplitude calibration ----
@@ -775,12 +775,12 @@ function foldStrip(fold) {
   if (fold) $('#stripSummary').textContent = stripLine();
   dispatchEvent(new Event('resize'));
 }
-$('#stripToggle').addEventListener('click', () => { stripAuto = false; foldStrip(!stripFolded()); remember('espsdr.stripFolded', stripFolded() ? '1' : '0'); });
-if (recall('espsdr.stripFolded') === '1') foldStrip(true);
+$('#stripToggle').addEventListener('click', () => { stripAuto = false; foldStrip(!stripFolded()); remember('ya-esp32-sdr.stripFolded', stripFolded() ? '1' : '0'); });
+if (recall('ya-esp32-sdr.stripFolded') === '1') foldStrip(true);
 
 // ---- jump to a band: the presets, and the bands added under Check hardware on the Firmware page ----
 function fillBands() {
-  let mine = []; try { const v = JSON.parse(recall('espsdr.hwbands')); if (Array.isArray(v)) mine = v.filter(b => b && Number.isInteger(b.first) && Number.isInteger(b.last) && b.last > b.first); } catch { /* none */ }
+  let mine = []; try { const v = JSON.parse(recall('ya-esp32-sdr.hwbands')); if (Array.isArray(v)) mine = v.filter(b => b && Number.isInteger(b.first) && Number.isInteger(b.last) && b.last > b.first); } catch { /* none */ }
   const seen = new Set(), family = session.radio?.family, all = [...mine, ...BAND_PRESETS].filter(b => { const k = `${b.first}-${b.last}`; if (seen.has(k)) return false; seen.add(k); return true; });
   $('#bandJump').replaceChildren(new Option('Choose a band…', ''), ...all.map(b => {
     const mid = Math.round((b.first + b.last) / 2), known = family ? receives(family, mid) : null;
@@ -794,13 +794,13 @@ $('#bandJump').addEventListener('change', () => {
 });
 fillBands();
 
-// ---- board health, in the top bar (XW_HEALTH? of the espsdr-web receiver build) ----
+// ---- board health, in the top bar (XW_HEALTH? of the ya-esp32-sdr receiver build) ----
 // Read when asked. "Keep reading" asks every 30 s; it is off until ticked, because each reading uses the chip's temperature sensor.
 let healthTimer = null, healthBusy = false;
 function boardChipReset() {
   const can = !!session.radio?.hasHealth; clearInterval(healthTimer); healthTimer = null;
   $('#boardChip').hidden = !can; $('#boardChip').textContent = 'Board health'; $('#boardChip').className = 'small boardchip'; $('#boardHealth').hidden = true; $('#boardChip').setAttribute('aria-expanded', 'false');
-  $('#boardHealthPoll').checked = recall('espsdr.healthPoll') === '1';
+  $('#boardHealthPoll').checked = recall('ya-esp32-sdr.healthPoll') === '1';
   if (can && $('#boardHealthPoll').checked) { readBoardHealth(); healthTimer = setInterval(readBoardHealth, 30000); }
 }
 async function readBoardHealth() {
@@ -817,7 +817,7 @@ $('#boardChip').addEventListener('click', () => { const open = $('#boardHealth')
 $('#boardHealthRead').addEventListener('click', readBoardHealth);
 $('#boardHealthClose').addEventListener('click', () => { $('#boardHealth').hidden = true; $('#boardChip').setAttribute('aria-expanded', 'false'); });
 $('#boardHealthPoll').addEventListener('change', () => {
-  const on = $('#boardHealthPoll').checked; remember('espsdr.healthPoll', on ? '1' : '0'); clearInterval(healthTimer); healthTimer = on ? setInterval(readBoardHealth, 30000) : null; if (on) readBoardHealth();
+  const on = $('#boardHealthPoll').checked; remember('ya-esp32-sdr.healthPoll', on ? '1' : '0'); clearInterval(healthTimer); healthTimer = on ? setInterval(readBoardHealth, 30000) : null; if (on) readBoardHealth();
 });
 
 // ---- one line that says what the page is doing ----
@@ -906,7 +906,7 @@ $('#evlogOn').addEventListener('change', async () => {
   { const d = new Date(), pad = n => String(n).padStart(2, '0'); eventLog.stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`; }
   if (window.showSaveFilePicker) {
     try {
-      const handle = await window.showSaveFilePicker({ suggestedName: `espsdr-log-${eventLog.stamp}.jsonl`, types: [{ description: 'Event log (JSON Lines)', accept: { 'application/x-ndjson': ['.jsonl'] } }] });
+      const handle = await window.showSaveFilePicker({ suggestedName: `ya-esp32-sdr-log-${eventLog.stamp}.jsonl`, types: [{ description: 'Event log (JSON Lines)', accept: { 'application/x-ndjson': ['.jsonl'] } }] });
       await eventLog.toFile(handle);
     } catch (e) { if (e.name !== 'AbortError') log('⚠ [log] ' + e.message); log('[log] no file chosen: the log is kept in memory, download it before closing the page'); }
   }
@@ -916,7 +916,7 @@ $('#evlogOn').addEventListener('change', async () => {
 $('#evlogDownload').addEventListener('click', () => {
   if (!eventLog) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([eventLog.text()], { type: 'application/x-ndjson' }));
-  a.download = `espsdr-log-${eventLog.stamp}.jsonl`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.download = `ya-esp32-sdr-log-${eventLog.stamp}.jsonl`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 setInterval(() => { if (eventLog?.sink) eventLog.flush().then(() => { if (eventLog.failed) showLog(); }); }, 5000);
 addEventListener('pagehide', () => { eventLog?.flush(); });
@@ -946,12 +946,12 @@ function drawFlags() {
 function fillBaselines() {
   $('#anomBase').replaceChildren(new Option('recent only', ''), ...watcher.baselines.map(b => new Option(b.name, b.name)));
   $('#anomBase').value = watcher.inUse?.name || ''; $('#anomExport').disabled = !watcher.inUse;
-  remember('espsdr.baselines', JSON.stringify(watcher.baselines));
+  remember('ya-esp32-sdr.baselines', JSON.stringify(watcher.baselines));
 }
-try { for (const b of JSON.parse(recall('espsdr.baselines') || '[]')) watcher.load(b); } catch { /* none kept, or not readable */ }
-{ const s = recall('espsdr.anomSens'); if (['off', 'low', 'medium', 'high'].includes(s)) $('#anomSens').value = s; if (anomOn()) watcher.sensitivity = $('#anomSens').value; }
+try { for (const b of JSON.parse(recall('ya-esp32-sdr.baselines') || '[]')) watcher.load(b); } catch { /* none kept, or not readable */ }
+{ const s = recall('ya-esp32-sdr.anomSens'); if (['off', 'low', 'medium', 'high'].includes(s)) $('#anomSens').value = s; if (anomOn()) watcher.sensitivity = $('#anomSens').value; }
 fillBaselines();
-$('#anomSens').addEventListener('change', () => { remember('espsdr.anomSens', $('#anomSens').value); if (anomOn()) { watcher.sensitivity = $('#anomSens').value; if (!watcher.points.length) rewatch(); } else { watcher.reset(); drawFlags(); } log(`[flag] flags for interest: ${$('#anomSens').value}`); });
+$('#anomSens').addEventListener('change', () => { remember('ya-esp32-sdr.anomSens', $('#anomSens').value); if (anomOn()) { watcher.sensitivity = $('#anomSens').value; if (!watcher.points.length) rewatch(); } else { watcher.reset(); drawFlags(); } log(`[flag] flags for interest: ${$('#anomSens').value}`); });
 $('#anomFreeze').addEventListener('click', () => {
   if (!follower.active || !anomOn()) { log('[flag] follow a device, with Flags on, before freezing a baseline'); return; }
   const name = (prompt('A name for this baseline (what is normal for this device right now):', `baseline ${watcher.baselines.length + 1}`) || '').trim(); if (!name) return;
@@ -963,7 +963,7 @@ $('#anomBase').addEventListener('change', () => { watcher.use($('#anomBase').val
 $('#anomExport').addEventListener('click', () => {
   const b = watcher.inUse; if (!b) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(b, null, 1) + '\n'], { type: 'application/json' }));
-  a.download = `espsdr-baseline-${b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'baseline'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.download = `ya-esp32-sdr-baseline-${b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'baseline'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 $('#anomImport').addEventListener('click', () => $('#anomFile').click());
 $('#anomFile').addEventListener('change', async () => {
@@ -1009,7 +1009,7 @@ new ResizeObserver(drawTrack).observe($('#trackView'));
 // ---- Follow: one device singled out (ui/follow.js) ----
 // The packet table and the Selection views then show only its packets. The spectrum, the waterfall and the live views of
 // every capture are not touched: Follow adds a way of looking, it does not take one away.
-follower.carry = recall('espsdr.followCarry') === '1';
+follower.carry = recall('ya-esp32-sdr.followCarry') === '1';
 $('#followCarry').checked = follower.carry;
 function drawFollow() {
   const s = follower.summary(Date.now() / 1000);
@@ -1048,7 +1048,7 @@ function followAction(p) {
     : { text: 'Follow this device', run: () => startFollow(p), title: 'Show only this device in the packet table and the Selection views. The live views stay as they are.' };
 }
 $('#followStop').addEventListener('click', () => stopFollow());
-$('#followCarry').addEventListener('change', () => { follower.carry = $('#followCarry').checked; remember('espsdr.followCarry', follower.carry ? '1' : '0'); log(`[follow] carry over when the address changes: ${follower.carry ? 'on' : 'off'}`); drawFollow(); });
+$('#followCarry').addEventListener('change', () => { follower.carry = $('#followCarry').checked; remember('ya-esp32-sdr.followCarry', follower.carry ? '1' : '0'); log(`[follow] carry over when the address changes: ${follower.carry ? 'on' : 'off'}`); drawFollow(); });
 $('#followTune').addEventListener('click', () => {
   const s = follower.summary(Date.now() / 1000); if (!s || s.mhz == null) return;
   if ($('#decAuto').checked) { $('#decAuto').checked = false; $('#decAuto').dispatchEvent(new Event('change')); }
@@ -1087,7 +1087,7 @@ async function sendCommand(cmd) {
 function describeSession() {
   const radio = session.radio;
   return [
-    `espsdr-web v${VERSION} console log`,
+    `yet-another-esp32-sdr v${VERSION} console log`,
     `saved: ${new Date().toISOString()}`,
     `browser: ${navigator.userAgent}`,
     `source: ${!session.connected ? 'not connected' : session.replay ? 'recording' : session.simulated ? 'simulator' : 'board'} (${$('#status').textContent})`,

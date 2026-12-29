@@ -15,7 +15,7 @@
  *
  * No network, no server. Everything runs against the serial port.
  *
- * License note (LICENSES.md): this file came to espsdr-web from espsdr-demo's
+ * License note (LICENSES.md): this file came to yet-another-esp32-sdr from espsdr-demo's
  * radio.js and contains portions adapted from ESPARGOS/esp-web-sdr,
  * GPL-3.0-or-later; it keeps that license whatever the rest of the repo uses.
  */
@@ -438,7 +438,7 @@ export class EspSdr {
       } catch { /* an unreadable VERSION reply is not a reason to refuse the board */ }
     }
     this.deviceName = this.family === 'ESP32' ? 'ESP32' : 'ESP32-' + this.family;
-    // The espsdr-web build of the receiver lists XW_META in CAPS: it can report, with each capture, when it
+    // The ya-esp32-sdr build of the receiver lists XW_META in CAPS: it can report, with each capture, when it
     // finished and which gain indices it was taken at. Stock ESP-SDR does not list it and is never asked.
     this.xwMeta = false; this.clock = null;
     if (caps.includes('XW_META')) {
@@ -454,7 +454,7 @@ export class EspSdr {
         }
       } catch { /* capture details are optional: the board still works without them */ }
     }
-    // Also from the espsdr-web build: a name kept on the board, and XW_HEALTH? (asked only when something wants it,
+    // Also from the ya-esp32-sdr build: a name kept on the board, and XW_HEALTH? (asked only when something wants it,
     // because it reads the chip's temperature sensor).
     this.hasGate = caps.includes('XW_GATE');       // XW_GATE: the board sends only a capture that holds a signal (./gate.js)
     this.hasHealth = caps.includes('XW_HEALTH'); this.hasLabel = caps.includes('XW_LABEL'); this.label = null;
@@ -525,7 +525,7 @@ export class EspSdr {
 
   setGpio(pin, state) { return this._exclusive(() => this._setGpio(pin, state)); }
 
-  /** espsdr-web build only: the board's own state (see PROTOCOL.md, XW_HEALTH?). null when the firmware has no such command. */
+  /** ya-esp32-sdr build only: the board's own state (see PROTOCOL.md, XW_HEALTH?). null when the firmware has no such command. */
   boardHealth() {
     if (!this.hasHealth) return Promise.resolve(null);
     return this._exclusive(async () => {
@@ -536,9 +536,9 @@ export class EspSdr {
     });
   }
 
-  /** espsdr-web build only: store a name on the board ('' removes it). */
+  /** ya-esp32-sdr build only: store a name on the board ('' removes it). */
   setLabel(text) {
-    if (!this.hasLabel) return Promise.reject(new Error('This firmware cannot store a label: the espsdr-web build of the receiver can.'));
+    if (!this.hasLabel) return Promise.reject(new Error('This firmware cannot store a label: the ya-esp32-sdr build of the receiver can.'));
     if (text && !LABEL_RE.test(text)) return Promise.reject(new Error('A label is 1 to 24 letters, digits, dots, dashes or underscores, starting with a letter or digit.'));
     return this._exclusive(async () => {
       await this._cmd('XW_LABEL ' + (text || '-'));
@@ -563,7 +563,7 @@ export class EspSdr {
   capture(opts) { return this._exclusive(() => this._capture(opts)); }
 
   async _capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gainMode = 'HARDWARE', gain = 40, bandwidth = null, window: win = 'hann', iqCorrect = false, samples = null, gate = null } = {}) {
-    if (gate && !this.hasGate) throw new Error('This firmware cannot wait for a signal: the espsdr-web build of the receiver can.');
+    if (gate && !this.hasGate) throw new Error('This firmware cannot wait for a signal: the ya-esp32-sdr build of the receiver can.');
     if (!this.port) throw new Error('Connect the board first.');
     const divider = RATE_CODES.indexOf(rate);
     if (divider < 0) throw new Error('Unsupported sample rate.');
@@ -648,7 +648,7 @@ export class EspSdr {
       captureUs, samples: n, retries,
       // gated captures only: how the board's wait went ({ result: 'hit', attempts, waitedUs, hits, peak }) and the share of it spent capturing
       gate: gated && { ...gated, listening: listeningShare(gated, captureUs) },
-      // espsdr-web receiver build only: gain indices the capture was taken at, and the board's clock when it finished
+      // ya-esp32-sdr receiver build only: gain indices the capture was taken at, and the board's clock when it finished
       gainUsed: details?.gainUsed ?? null, boardUs: details?.boardUs ?? null,
       elapsedMs: performance.now() - start,
     };
