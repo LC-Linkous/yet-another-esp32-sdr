@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.40.0">
+<link rel="stylesheet" href="css/style.css?v=1.41.0">
 </head>
 <body>
 <div class="wrap">
@@ -38,6 +38,8 @@
   <button id="replayLoad" title="Play a recording back into the page — views and decoder run on it, no board needed. Takes a .sigmf archive or a .sigmf-meta + .sigmf-data pair.">Open recording…</button>
   <input type="file" id="replayFile" accept=".sigmf,.sigmf-meta,.sigmf-data" multiple hidden>
   <button id="disconnect" hidden>Disconnect</button>
+  <button id="rackAdd" class="small" hidden title="Connect one more board and keep this one. Each board captures on its own; the views and controls follow the board selected in the list that appears.">+ Board</button>
+  <button id="rackAddSim" class="small" hidden title="Add a simulated board, to try several boards without owning them.">+ Simulated</button>
   <span id="status">Not connected</span>
   <button id="boardChip" class="small boardchip" hidden aria-expanded="false" aria-controls="boardHealth" title="The board's own state: why it last restarted, its temperature, memory, and captures sent. Needs the ya-esp32-sdr build of the receiver firmware.">Board health</button>
   <span id="recStatus" class="recstatus">Connect or start the simulator, then record.</span>
@@ -46,6 +48,11 @@
     <button id="recStop" class="small" disabled>■ Stop</button>
     <button id="recDownload" class="small" disabled>Download .sigmf</button>
   </span>
+</div>
+<div id="rack" class="rack" hidden>
+  <span class="barlabel" id="rackLabel">Boards</span>
+  <div id="rackList" class="racklist" role="group" aria-labelledby="rackLabel"></div>
+  <button id="rackOff" class="small" title="Disconnect every board.">Disconnect all</button>
 </div>
 
 <div class="boardhealth" id="boardHealth" hidden>
@@ -552,6 +559,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.40.0"></script>
+<script type="module" src="js/app.js?v=1.41.0"></script>
 </body>
 </html>

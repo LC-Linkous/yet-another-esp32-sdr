@@ -45,8 +45,39 @@ recordings, so the addresses in them are made up.
 
 Chrome or Edge on a laptop or desktop. *Connect* asks for the board's serial
 port. *Try without hardware* runs a simulated board; *Open recording…* replays
-a saved capture. One page holds one board; a second board goes in a second
-browser tab, or in a tab of the Firmware page.
+a saved capture.
+
+### Several boards
+
+With a board connected, **+ Board** connects one more and keeps the first;
+**+ Simulated** adds a simulated one, to try this without the hardware. The
+page holds up to ten. From the second board on, a list appears under the
+Source bar with one entry per board: its letter, the chip and its label, the
+frequency it is on, how many captures a second it delivers, and the peak
+level of its last capture.
+
+- **One board is selected.** The views, the controls, the decoder, the
+  recorder, the console, Board health and the self-test all belong to it.
+  Click another entry to move them there.
+- **The others keep capturing**, each with the settings it had when it was
+  left. The list shows that they are alive and at what rate. Their captures
+  are not decoded yet: one packet list across all boards is the next step.
+- **Selecting a board starts the views again** and sets the controls to
+  what that board was running with. A recording in progress stops, since a
+  recording is of one board. Follow and the census start again too.
+- **Pause, Interrupt and Reset act on the selected board.** The self-test
+  pauses the other boards while it runs, because it times the USB link.
+- **Disconnect** (or the × on an entry) removes one board; if it was the
+  selected one, the page moves to its neighbour. *Disconnect all* removes
+  them all. Opening a recording replaces every board.
+- Every board added opens the browser's port picker, where all boards look
+  alike. A name stored on the board (Check hardware, on the Firmware page)
+  is what tells them apart in the list.
+- Only boards running the SDR receiver can be added here. A signal source,
+  test tone or sniffer is still driven from the Firmware page.
+
+The captures-per-second figure is also the quickest check of a USB hub: if
+it falls on every board as boards are added, they are sharing one link.
 
 Which firmware a board runs decides what is available:
 

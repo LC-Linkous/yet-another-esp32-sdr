@@ -837,3 +837,15 @@ tr.hwhit td:first-child { font-weight: 600; }
 /* once one band has passed, every band that has not is shown as short of proof, not as a failure */
 .hwverdict.hw-pass .hwbands > li.hwk-none { border-color: #d39a1c; }
 .build { font-family: var(--mono); }
+/* several boards: the list under the Source bar */
+.rack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
+.racklist { display: flex; flex-wrap: wrap; gap: 6px 8px; flex: 1 1 0; min-width: 0; }
+.rackitem { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.racksel { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; font: inherit; text-align: left; }
+.racksel[aria-pressed="true"] { background: var(--accent-soft, rgba(46, 158, 91, .14)); box-shadow: inset 3px 0 0 var(--accent, #2e9e5b); }
+.racksel:hover { background: var(--line); }
+.rackid { font-family: var(--mono); font-weight: 700; }
+.rackname { font-weight: 600; white-space: nowrap; }
+.rackstate { font-family: var(--mono); font-size: 12px; opacity: .8; white-space: nowrap; }
+.rackx { border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; color: inherit; cursor: pointer; padding: 0 9px; font-size: 15px; }
+.rackx:hover { background: var(--line); }

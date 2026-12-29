@@ -59,13 +59,17 @@ export class Rack {
   get(id) { return this.boards.find(b => b.id === id) ?? null; }
   of(radio) { return this.boards.find(b => b.radio === radio) ?? null; }
   /** Make a board for a radio and put it in the rack. It is not selected by this. */
-  add(radio, kind) { const board = new Board({ id: this.nextId(), radio, kind }); this.boards.push(board); this.onChange('add', board); return board; }
-  /** Take a board out. If it was the selected one, the board before it in the rack (or the first left) is selected. */
+  add(radio, kind) { const board = new Board({ id: this.nextId(), radio, kind }); this.boards.push(board); this.boards.sort((x, y) => x.id.localeCompare(y.id)); this.onChange('add', board); return board; }   // kept in letter order, so the list does not shuffle
+  /**
+   * Take a board out. If it was the selected one, nothing is selected afterwards and the board to select next is
+   * returned (the one before it in the rack, or the first left): selecting is left to the page, which has to set
+   * its controls to what that board has been running with. Otherwise null.
+   */
   remove(board) {
     const i = this.boards.indexOf(board); if (i < 0) return null;
     this.boards.splice(i, 1);
-    let next = this.selected;
-    if (this.selected === board) { next = this.boards[Math.max(0, i - 1)] ?? null; this.selected = next; if (next) next.settings = null; }
+    let next = null;
+    if (this.selected === board) { this.selected = null; next = this.boards[Math.max(0, i - 1)] ?? null; }
     this.onChange('remove', board);
     return next;
   }

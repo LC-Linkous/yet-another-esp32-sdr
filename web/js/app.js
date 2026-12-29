@@ -24,7 +24,7 @@
 import { EspSdr, PROTOCOL_BASELINE } from './device/espsdr.js';
 import { SimSdr } from './device/sim.js';
 import { gateFor, noiseCeiling, GateTally, GATE_CALIBRATION, FLAG_PROBES } from './device/gate.js';
-import { Rack } from './device/rack.js';
+import { Rack, MAX_BOARDS } from './device/rack.js';
 import { SigmfPlayer } from './device/player.js';
 import { initRecorder } from './ui/recorder.js';
 import { initPackets } from './ui/packets.js';
@@ -430,6 +430,7 @@ async function loop(board) {
     if (board.paused) { await new Promise(r => setTimeout(r, 100)); continue; }
     try {
       const mine = board === rack.selected;
+      if (!mine && !board.settings) { await new Promise(r => setTimeout(r, 50)); continue; }   // between being selected and being told what to run with
       const s = mine ? settings() : { ...board.settings }, want = mine && radio.hasGate ? gateFor($('#gate').value, s, gateCal) : {};
       if (want.gate) s.gate = want.gate; else if (want.probe) s.gate = want.probe;
       const cap = await radio.capture(s);
@@ -469,7 +470,7 @@ async function loop(board) {
     } catch (e) {
       if (e.code === 'INTERRUPTED') continue;    // the Interrupt / Reset buttons report for themselves
       log('⚠ ' + e.message);
-      if (radio.failed) { await stop(false, board); if (!rack.selected) setStatus('Disconnected: ' + e.message, false); break; }
+      if (radio.failed) { log(`⚠ [boards] ${boardTitle(board)}: the link is gone`); await stop(false, board); if (!rack.selected) setStatus('Disconnected: ' + e.message, false); break; }
       await new Promise(r => setTimeout(r, 300));
     }
     // Yield to the event loop without gating on the display. radio.capture()
@@ -481,7 +482,7 @@ async function loop(board) {
 
 async function start(useSim, player = null) {
   stopFollow(true); census.clear(); releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
-  if (session.radio) await stop(true);
+  while (rack.size) await stop(true, rack.boards[0], { handOver: false });      // a new source replaces every board; "+ Board" is the way to add one
   const radio = player || (useSim ? new SimSdr() : new EspSdr());
   const board = rack.add(radio, player ? 'replay' : useSim ? 'sim' : 'board'); rack.select(board);
   radio.onLog = log;
@@ -493,27 +494,107 @@ async function start(useSim, player = null) {
     if (!useSim && info.protocol != null && info.protocol !== PROTOCOL_BASELINE) log(`⚠ [firmware] this board speaks protocol ${info.protocol}; the page is tested against ${PROTOCOL_BASELINE}. Captures may misbehave: see the Board tab and PROTOCOL.md.`);
     applyLimits(info);
     setStatus(info.label ? `${info.device} “${info.label}”` : info.device, true);
-    board.running = true; loop(board);
+    board.running = true; loop(board); drawRack();
   } catch (e) {
-    log('✖ ' + e.message); rack.remove(board); setStatus(e.message, false);
+    log('✖ ' + e.message); rack.remove(board); setStatus(e.message, false); drawRack();
   }
 }
+
+// ---- several boards (device/rack.js) ----
+// "+ Board" connects one more and keeps the others. Every board runs its own capture loop; the views, the
+// controls, the decoder, the recorder, the console and the self-test belong to the selected one. A board that is
+// not selected carries on with the settings it had when it was left, and the list shows that it is alive.
+const simNote = b => (b.kind === 'sim' && !/simulated/i.test(b.device ?? '') ? ' (simulated)' : '');
+const boardTitle = b => b.title + simNote(b);
+function applySettings(s) {
+  if (!s) return;
+  const pick = (id, v) => { const el = $(id); if ([...el.options].some(o => o.value === String(v))) el.value = String(v); };
+  $('#freq').value = s.frequency; pick('#rate', s.rate); pick('#bw', s.bandwidth); pick('#bits', s.bits); pick('#fft', s.fft); pick('#win', s.window);
+  $('#iqcorrect').checked = !!s.iqCorrect; $('#agc').checked = s.gainMode === 'HARDWARE'; $('#gain').value = s.gain; $('#gainval').textContent = $('#gain').value; $('#gain').disabled = $('#agc').checked;
+}
+/** Make a board the one the page acts on. What was on screen belonged to the board being left, so the views start again. */
+function selectBoard(board) {
+  if (!board || board === rack.selected) return;
+  const from = rack.selected, keep = from ? settings() : null;
+  if (from && recording.recorder.recording) { $('#recStop').click(); log(`[record] stopped: the recording was of board ${from.id}`); }   // one recording, one board
+  stopFollow(true); census.clear(); releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
+  const had = rack.select(board, keep);
+  applyLimits(board.info); applySettings(had);            // the menus are this chip's; the values are what this board was running with
+  spectrum.reset(); occupancy.reset(); packets.refreshHint();
+  $('#capPause').textContent = board.paused ? 'Resume captures' : 'Pause captures'; $('#capPause').setAttribute('aria-pressed', String(board.paused));
+  setStatus(board.info.label ? `${board.info.device} “${board.info.label}”` : board.info.device, true);
+  if (from) log(`[boards] now on ${boardTitle(board)}; ${boardTitle(from)} carries on at ${keep.frequency} MHz`);
+  drawRack();
+}
+async function addBoard(useSim) {
+  if (!rack.size || session.replay) return start(useSim);
+  if (rack.full) { log(`[boards] the page holds at most ${MAX_BOARDS} boards`); return; }
+  const radio = useSim ? new SimSdr() : new EspSdr(); radio.onLog = log;
+  const board = rack.add(radio, useSim ? 'sim' : 'board');
+  board.settings = settings();                              // until it is selected it captures as the page is set now
+  try {
+    log(useSim ? '[boards] adding a simulated board…' : '[boards] requesting a serial port for one more board…');
+    const info = board.info = await radio.connect();
+    board.connected = true;
+    log(`[boards] ${boardTitle(board)} connected${info.simulated ? '' : ' · ' + info.identity}`);
+    if (!useSim && info.protocol != null && info.protocol !== PROTOCOL_BASELINE) log(`⚠ [firmware] board ${board.id} speaks protocol ${info.protocol}; the page is tested against ${PROTOCOL_BASELINE}.`);
+    board.running = true; loop(board);
+    selectBoard(board);                                     // the board just added is the one to set up
+  } catch (e) {
+    rack.remove(board); drawRack();
+    log(`✖ [boards] ${e.message}${/not .*ESP-SDR|identif|INFO/i.test(e.message) ? ' Only boards running the SDR receiver can be added here; the signal source, test tone and sniffer are driven from the Firmware page for now.' : ''}`);
+  }
+}
+const mhz = f => (f == null ? '—' : `${Math.round(f * 10) / 10} MHz`);
+function drawRack() {
+  const many = rack.size > 1, canAdd = rack.size >= 1 && !session.replay;
+  $('#rack').hidden = !many; $('#rackAdd').hidden = $('#rackAddSim').hidden = !canAdd; $('#rackAdd').disabled = $('#rackAddSim').disabled = rack.full;
+  $('#rackAdd').hidden ||= !('serial' in navigator);
+  $('#disconnect').textContent = many && rack.selected ? `Disconnect ${rack.selected.id}` : 'Disconnect';
+  if (!many) { $('#rackList').replaceChildren(); return; }
+  const have = [...$('#rackList').children];
+  if (have.length !== rack.size || have.some((el, i) => el.dataset.board !== rack.boards[i].id)) {
+    $('#rackList').replaceChildren(...rack.boards.map(b => {
+      const item = document.createElement('span'); item.className = 'rackitem'; item.dataset.board = b.id;
+      const sel = document.createElement('button'); sel.type = 'button'; sel.className = 'racksel'; sel.addEventListener('click', () => selectBoard(rack.get(b.id)));
+      const off = document.createElement('button'); off.type = 'button'; off.className = 'rackx'; off.textContent = '×'; off.addEventListener('click', () => { const x = rack.get(b.id); if (x) stop(false, x); });
+      for (const cls of ['rackid', 'rackname', 'rackstate']) { const part = document.createElement('span'); part.className = cls; sel.append(part); }
+      item.append(sel, off); return item;
+    }));
+  }
+  for (const [i, b] of rack.boards.entries()) {
+    const item = $('#rackList').children[i], [id, name, state] = item.firstChild.children, mine = b === rack.selected, s = b.stats;
+    const at = mine ? Number($('#freq').value) : b.settings?.frequency ?? s.frequency;
+    id.textContent = b.id; name.textContent = `${b.device ?? 'connecting…'}${b.label ? ` “${b.label}”` : ''}${simNote(b)}`;
+    state.textContent = !b.connected ? 'connecting…' : b.paused ? `${mhz(at)} · paused` : `${mhz(at)} · ${s.perSecond == null ? '—' : s.perSecond.toFixed(1)} captures/s${s.peakDb == null ? '' : ` · peak ${Math.round(s.peakDb)} dBFS`}`;
+    item.firstChild.setAttribute('aria-pressed', String(mine));
+    item.firstChild.title = mine ? 'The views and controls are on this board.' : 'Put the views and controls on this board. It keeps capturing meanwhile, with the settings it was left with.';
+    item.lastChild.title = `Disconnect board ${b.id}`; item.lastChild.setAttribute('aria-label', item.lastChild.title);
+  }
+}
+setInterval(() => { if (rack.size > 1 && !document.hidden) drawRack(); }, 500);
+$('#rackAdd').addEventListener('click', () => addBoard(false));
+$('#rackAddSim').addEventListener('click', () => addBoard(true));
+$('#rackOff').addEventListener('click', async () => { while (rack.size) await stop(true, rack.boards[rack.size - 1], { handOver: false }); setStatus('Not connected', false); log('[boards] all disconnected'); drawRack(); });
 
 function startReplay(files) {
   start(true, new SigmfPlayer(files, files[0].name.replace(/\.sigmf.*$/, '')));
 }
 
-async function stop(silent, board = rack.selected) {
+async function stop(silent, board = rack.selected, { handOver = true } = {}) {
   if (!board) { if (!silent) setStatus('Not connected', false); return; }
   board.running = false;
   if (board === rack.selected) setPaused(false, true);
   await new Promise(r => setTimeout(r, 60));
   try { await board.radio.disconnect(); } catch {}
   board.connected = false;
-  rack.remove(board);
+  const wasSelected = board === rack.selected, next = rack.remove(board);
+  if (!wasSelected) { if (!silent) log(`[boards] ${boardTitle(board)} disconnected`); drawRack(); return; }
   spectrum.reset();
   occupancy.reset();
+  if (next && handOver) { log(`[boards] ${boardTitle(board)} disconnected`); selectBoard(next); return; }   // others are still connected: the page moves to the neighbour
   if (!silent) { setStatus('Not connected', false); log('Disconnected.'); }
+  drawRack();
 }
 
 // ---- wire up controls ----
@@ -851,6 +932,7 @@ function activityText() {
   if ($('#decDecoder').value !== 'off') parts.push(`decoding ${$('#decDecoder').selectedOptions[0].textContent}${$('#decAuto').checked && !session.replay && !session.simulated ? ', hopping channels' : ''}`);
   if (follower.active) parts.push(`following ${follower.key}`);
   if ($('#pktFilter').value.trim()) parts.push('filter on');
+  if (rack.size > 1) parts.push(`${rack.size} boards connected, the views on ${rack.selected.id}`);
   return parts.join(' · ');
 }
 setInterval(() => { const t = activityText(); if ($('#activity').textContent !== t) $('#activity').textContent = t; if (stripFolded()) { const l = stripLine(); if ($('#stripSummary').textContent !== l) $('#stripSummary').textContent = l; } }, 500);
@@ -1127,7 +1209,8 @@ $('#capPause').addEventListener('click', () => setPaused(!session.paused));
 const liveBoard = () => session.connected && !session.simulated && !session.replay;
 async function linkLost(radio, e) {
   if (!radio.failed) return false;
-  await stop(true); setStatus('Disconnected: ' + e.message, false);
+  const lost = rack.of(radio); if (lost) await stop(true, lost);
+  if (!rack.selected) setStatus('Disconnected: ' + e.message, false);      // with other boards connected the page has moved to one of them
   return true;
 }
 
@@ -1139,6 +1222,7 @@ selfTest = initSelfTest({
   log, session,
   run: async (options, progress, cancelled) => {
     const radio = session.radio, wasPaused = session.paused;
+    const others = rack.boards.filter(b => b !== rack.selected && !b.paused); for (const b of others) b.paused = true;   // the test times the link: the other boards stay off it meanwhile
     setPaused(true, true);
     try {
       return await runSelfTest({
@@ -1150,6 +1234,7 @@ selfTest = initSelfTest({
         },
       });
     } finally {
+      for (const b of others) b.paused = false;
       if (radio.failed) await linkLost(radio, radio.failed);
       else if (session.radio === radio) { board.refresh(); renderQuick(); setPaused(wasPaused, true); }
     }

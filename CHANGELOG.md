@@ -2,6 +2,23 @@
 
 ## [Unreleased] — task-first layout
 
+### Several boards on one page
+
+- **+ Board connects one more board and keeps the others**, up to ten.
+  **+ Simulated** adds a simulated one. From the second board on, a list
+  under the Source bar shows each: letter, chip, label, frequency,
+  captures a second and peak level.
+- **One board is selected**, and the views, controls, decoder, recorder,
+  console, Board health and self-test belong to it. The others keep
+  capturing with the settings they were left with. Selecting another moves
+  the page there and sets the controls to what that board was running.
+- Disconnecting the selected board moves the page to its neighbour. A
+  board whose link fails is dropped without stopping the others. The
+  self-test pauses the other boards while it times the link.
+- With one board the page is as before, apart from the two small buttons.
+- Not yet: packets from the boards that are not selected. One packet list
+  across all boards is the next stage.
+
 ### BLE advertisements that say something, and groundwork for several boards
 
 - **Five advertising payloads are read**: BTHome v2 sensors, Ruuvi tags

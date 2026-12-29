@@ -24,10 +24,14 @@ eq(rack.select(a, { frequency: 1 }), null, 'selecting the selected board changes
 assert.throws(() => rack.select(new Board({ id: 'Q', radio: radio() })), /not in the rack/);
 
 // removing: a freed letter is used again; removing the selected board selects its neighbour
-rack.remove(b); eq(rack.boards.map(x => x.id), ['A', 'C']); eq(rack.selected, a);
+eq(rack.remove(b), null, 'a board that was not selected: nothing to choose'); eq(rack.boards.map(x => x.id), ['A', 'C']); eq(rack.selected, a);
 const d = rack.add(radio(), 'board'); eq(d.id, 'B', 'the gap is filled');
-rack.select(d, { frequency: 5 }); eq(rack.remove(d), c, 'the board before it in the rack'); eq(rack.selected, c); eq(c.settings, null, 'and it follows the controls');
-rack.remove(c); eq(rack.selected, a); rack.remove(a); eq([rack.selected, rack.size], [null, 0]); eq(rack.remove(a), null, 'removing twice is harmless');
+c.settings = { frequency: 7 }; rack.select(d, { frequency: 5 });
+eq(rack.boards.map(x => x.id), ['A', 'B', 'C'], 'kept in letter order, so the list does not shuffle');
+eq(rack.remove(d), a, 'the selected board goes: the page is told which to select next, the one before it in the rack'); eq(rack.selected, null, 'and selects it itself');
+eq(a.settings, { frequency: 5 }, 'what that board has been running with is still there, for the controls'); eq(c.settings, { frequency: 7 });
+eq(rack.select(a), { frequency: 5 }); eq(a.settings, null);
+eq(rack.remove(a), c, 'the first in the rack goes: the first one left'); eq(rack.select(c), { frequency: 7 }); eq(rack.remove(c), null, 'the last board: nothing left to select'); eq([rack.selected, rack.size], [null, 0]); eq(rack.remove(a), null, 'removing twice is harmless');
 eq(events.slice(0, 5), ['add A', 'add B', 'add C', 'select A', 'select B']); assert.ok(events.includes('remove B'));
 
 // the ceiling
