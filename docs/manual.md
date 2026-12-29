@@ -525,6 +525,46 @@ What the numbers mean, and do not:
   point older than that still shows its numbers, but the other views can no
   longer show its samples; the readout says so.
 
+### The device report
+
+With a device followed, **Device report** in the Track view puts everything
+the track holds about its transmitter on one page. **Report as a page
+(.html)** saves it as a page to open and print; **Report (.json)** saves the
+figures.
+
+| Line | What it is | How to read it |
+|---|---|---|
+| Carrier offset | How far the device sits from its channel's centre, in kHz and ppm | Includes the receiver's own crystal error. Compare devices on one receiver, or one device on two. |
+| Drift | Change of that offset per minute | A device warming up drifts; so does the receiver. |
+| Deviation | How far the frequency swings either side (BLE only; nominal 250 kHz) | Reads up to a tenth high on a weak signal. |
+| Modulation error | How far the samples sit from where they should, in dB and percent | Includes the receiver's noise: the stronger the signal, the truer. |
+| Level | The device's level, and per board when several heard it | The board's own dBFS. Use a fixed gain. |
+| Power ramp | Time from 10 % to 90 % of the packet's power at its start, and back at its end | The receiver's channel filter sets a floor of about a microsecond. |
+| Sending interval | The interval behind the packets that were caught, and its jitter | See below. |
+| Channels | How many packets on each channel | |
+
+- **The sending interval** is worked out from the gaps between caught
+  packets, which are mostly several intervals long. Bluetooth adds a
+  random 0 to 10 ms to every advertising interval, so a device set to
+  100 ms reads about 105 ms with about 3 ms of jitter when nothing is
+  wrong. When so many intervals pass between catches that no interval can
+  be told (a fast advertiser, rarely caught), none is given. Putting the
+  board on one channel with auto tune off, or adding boards on the same
+  channel, catches more.
+- **Stand-in or real address.** By default the device is called device-1
+  and its name is replaced by its length: safe to show. Tick **real address
+  and name** for your own devices; the file name then says `real`, and the
+  report should stay private.
+- **Measured on the selected board's captures.** Frequency, deviation,
+  quality and ramp need the samples, which are kept for the selected board
+  only. Level is listed for every board that heard the device.
+- It is an indication from an uncalibrated receiver, not a compliance
+  test. The Measure view's gain steps and passband say how far the
+  receiver itself can be trusted.
+- Not built: capturing at the moment a device transmits (that needs the
+  timed capture of a later stage), so the start of a packet is in the
+  capture only by chance.
+
 ### Flags for interest
 
 The Track view can also say when the followed device departs from what was
@@ -850,6 +890,8 @@ Other people's devices have addresses, and an address identifies a device.
 | Board comparison (`…-boards-….json`), measurement results (`…-level/gain/passband/sweep-….json`), survey spectrum and busy-by-minute CSV | counts, levels, differences between boards | yes |
 | Event log whose first line says `"addresses":"stand-ins"` | stand-ins such as device-1 | yes |
 | Event log whose first line says `"addresses":"real"` | real addresses and names | no |
+| Device report whose `addresses` says `stand-ins` | figures about one device, named device-1 | yes |
+| Device report whose `addresses` says `real` (file name has `real`) | the device's address and name | no |
 | Recordings (`.sigmf`, self-test `.tar`), packet exports (JSON, pcap), sniffer frame logs | whatever was on the air | no |
 
 "Yes" means it can go in the repository or be shown in a demo.

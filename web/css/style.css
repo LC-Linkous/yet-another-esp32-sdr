@@ -767,6 +767,11 @@ tr.hwhit td:first-child { font-weight: 600; }
 #boardsView { display: block; width: 100%; height: 260px; cursor: pointer; }
 #surveyView { display: block; width: 100%; height: 240px; cursor: crosshair; }
 .srtext { width: 100%; margin-top: 8px; font-family: var(--mono); font-size: 12px; background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.drtable { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 13px; }
+.drtable th { text-align: left; vertical-align: top; width: 10.5em; padding: 4px 10px 4px 0; color: var(--muted); font-weight: 600; }
+.drtable td { padding: 4px 0; font-family: var(--mono); font-size: 12.5px; }
+.drtable tr { border-bottom: 1px solid var(--line); }
+.drtable .pm { color: var(--faint); }
 #benchView { display: block; width: 100%; height: 220px; }
 .bntx { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .bntx .rackitem button { padding: 3px 9px; font-size: 12px; }

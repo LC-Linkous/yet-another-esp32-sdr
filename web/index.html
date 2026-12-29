@@ -13,7 +13,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('ya-esp32-sdr.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.47.0">
+<link rel="stylesheet" href="css/style.css?v=1.48.0">
 </head>
 <body>
 <div class="wrap">
@@ -391,6 +391,17 @@
       <button id="evlogDownload" class="small" disabled title="The log so far, as a file">Download log</button>
       <span id="evlogState" class="hint" role="status"></span>
     </div>
+    <div class="anomlog">
+      <button id="drMake" class="small" title="One page on the followed device's transmitter, from every packet in the track: carrier offset and drift, deviation, modulation error, level, power ramp, sending interval and channels.">Device report</button>
+      <label class="inline" title="Unticked (the default), the report names the device by a stand-in and is safe to show. Tick it for your own devices: the report then holds the real address and name and should stay private."><input type="checkbox" id="drReal"> real address and name</label>
+      <button id="drOpen" class="small" disabled title="The report as a page of its own (an .html file): open it and print it, or keep it">Report as a page (.html)</button>
+      <button id="drSave" class="small" disabled title="The report's figures as data">Report (.json)</button>
+      <span id="drState" class="hint" role="status"></span>
+    </div>
+    <div id="drOut" class="drout" hidden>
+      <table class="drtable"><tbody id="drTable"></tbody></table>
+      <ul id="drNotes" class="hint"></ul>
+    </div>
     <div class="anomhead" id="anomHead" hidden><strong id="anomCount"></strong> <button id="anomClear" class="small">Clear flags</button> <span class="hint">Flags are for interest, not alarms. Click one to look at the packet it was raised on.</span></div>
     <ol id="anomList" class="anomlist" aria-label="Flags raised on the followed device, newest first"></ol>
   </div>
@@ -643,6 +654,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.47.0"></script>
+<script type="module" src="js/app.js?v=1.48.0"></script>
 </body>
 </html>

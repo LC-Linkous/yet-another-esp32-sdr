@@ -2,6 +2,23 @@
 
 ## [Unreleased] — task-first layout
 
+### Device report
+
+- **Device report** in the Track view: one page on the followed device's
+  transmitter. Carrier offset in kHz and ppm, drift per minute, frequency
+  deviation (BLE), modulation error, level (per board when several heard
+  it), power ramp at the start and end of a packet, sending interval and
+  jitter, channels used.
+- Saves as a printable page (.html) or as data (.json).
+- The device is named by a stand-in unless **real address and name** is
+  ticked; the file says which.
+- The sending interval is found from gaps that are several intervals long,
+  and is not given when it cannot be told.
+- Each tracked packet now also carries its deviation and ramp times.
+- Checked on the BLE fixture (250 kHz reads about 270 kHz at 15 dB) and on
+  two fake boards (a 980 ms interval read as 980.01 ms). Not checked on a
+  real device.
+
 ### Session report
 
 - **Settings → Diagnostics → Session report (.json)**: every board's chip,

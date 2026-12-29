@@ -32,6 +32,7 @@ import { XYView } from './plot/xyview.js';
 import { Transmitter } from './device/transmitter.js';
 import * as Bench from './ui/bench.js';
 import { buildSessionReport, summaryText } from './ui/sessionreport.js';
+import { shape as packetShape, nominalFor, buildDeviceReport, reportRows, reportHtml } from './ui/devreport.js';
 import { surveyRate } from './ui/survey.js';
 import { RANGES as SURVEY_RANGES, planSurvey, chipRange, Stitch, emitters, quietestText, OccupancyLog, USABLE as SURVEY_USABLE } from './ui/survey.js';
 import { levelReading, ppm as pairPpm } from './ui/correlate.js';
@@ -659,6 +660,24 @@ $('#srCopy').addEventListener('click', async () => {
   try { const text = summaryText(await sessionReport()); $('#srText').value = text; $('#srText').hidden = false; try { await navigator.clipboard.writeText(text); $('#srStatus').textContent = 'Summary copied; it is also in the box below.'; } catch { $('#srStatus').textContent = 'The summary is in the box below (this browser did not allow copying by itself).'; $('#srText').select(); } }
   catch (e) { $('#srStatus').textContent = 'Could not make the summary: ' + e.message; }
 });
+
+// ---- the device report: one page on the followed device's transmitter (ui/devreport.js) ----
+let deviceReport = null;
+function makeDeviceReport() {
+  if (!follower.active || !track.size) { $('#drState').textContent = 'Follow a device first (open one of its packets and press Follow this device), and let some packets come in.'; return; }
+  const sel = rack.selected, s = sel ? settings() : {}, r = sel?.radio;
+  deviceReport = buildDeviceReport({ points: track.points, device: follower.summary(Date.now() / 1000), decoder: track.points.at(-1)?.packet?.decoder ?? $('#decDecoder').value, real: $('#drReal').checked, build: document.querySelector('[data-build]')?.textContent ?? null,
+    receiver: sel ? { id: sel.id, device: sel.device, label: sel.label, gainMode: s.gainMode, gain: s.gain, rateHz: s.rate, tunedMHz: s.frequency, firmware: sel.kind === 'board' ? `protocol ${r.protocol ?? '?'}${r.build?.revision ? `, ${String(r.build.revision).slice(0, 12)}` : ''}` : sel.kind } : null });
+  $('#drTable').replaceChildren(...reportRows(deviceReport).map(([k, v]) => { const tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td'); th.textContent = k; td.innerHTML = v; tr.append(th, td); return tr; }));   // the values are built by devreport.js, which escapes everything that came off the air
+  $('#drNotes').replaceChildren(...deviceReport.notes.map(n => { const li = document.createElement('li'); li.textContent = n; return li; }));
+  $('#drOut').hidden = false; $('#drOpen').disabled = $('#drSave').disabled = false;
+  $('#drState').textContent = `From ${deviceReport.observed.packets} packets. ${deviceReport.addresses === 'real' ? 'Real address: keep this report private.' : 'The device is named by a stand-in: safe to show.'}`;
+}
+$('#drMake').addEventListener('click', makeDeviceReport);
+$('#drReal').addEventListener('change', () => { if (deviceReport) makeDeviceReport(); });
+const drName = ext => `ya-esp32-sdr-device-${deviceReport.addresses === 'real' ? 'real-' : ''}${deviceReport.made.replace(/[:T]/g, '-').slice(0, 19)}.${ext}`;
+$('#drSave').addEventListener('click', () => { if (deviceReport) download(new Blob([JSON.stringify(deviceReport, null, 1)], { type: 'application/json' }), drName('json')); });
+$('#drOpen').addEventListener('click', () => { if (deviceReport) download(new Blob([reportHtml(deviceReport)], { type: 'text/html' }), drName('html')); });
 
 // ---- measurements with a transmitting board (ui/bench.js, device/transmitter.js) ----
 /** Have a board take n captures with some settings overridden (frequency, rate, gain); resolves with their spectra. */
@@ -1296,13 +1315,13 @@ initMinimise(document, () => { dispatchEvent(new Event('resize')); redrawHeld();
 // ---- Track: the followed device over time (ui/track.js) ----
 // What can be measured from a packet is measured when it arrives, while its capture is still in memory.
 function measurePacket(p) {
-  const frame = bursts.get(p.burst); let offsetKHz = null, errDb = null, trail = null, ofdm = false;
+  const frame = bursts.get(p.burst); let offsetKHz = null, errDb = null, trail = null, ofdm = false, more = { devKHz: null, riseUs: null, fallUs: null };
   if (frame) {
     const o = p.decoder === 'wifi-ofdm' ? ofdmPoints(frame, p) : null;
     if (o) { ofdm = true; offsetKHz = o.sub.cfoHz != null ? o.sub.cfoHz / 1000 : null; errDb = o.sub.evmDb; trail = thin(o.iq); }
-    else { const r = packetSamples(frame, p); if (r) { ({ offsetKHz, errDb } = measure(r, p.crcOk === true)); trail = thin(r.iq); } }
+    else { const r = packetSamples(frame, p); if (r) { ({ offsetKHz, errDb } = measure(r, p.crcOk === true)); trail = thin(r.iq); const nom = nominalFor(p.decoder); more = packetShape(r, { fsk: nom.fsk, symbolRate: nom.symbolRate }); } }   // deviation and power ramp, for the device report
   }
-  return { t: p.t, level: p.rssiDbfs ?? null, offsetKHz, errDb, packet: p, trail, ofdm };
+  return { t: p.t, level: p.rssiDbfs ?? null, offsetKHz, errDb, ...more, packet: p, trail, ofdm };
 }
 function trackPacket(p) { watch(track.add(measurePacket(p)), false); drawTrack(); }
 
