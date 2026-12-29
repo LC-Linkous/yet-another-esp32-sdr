@@ -20,15 +20,18 @@
 /* ---- Part 1: shared base --------------------------------------------------- */
 
 :root {
-  --bg:          #0e1218;
-  --bg-2:        #141a22;
-  --card:        #171e28;
-  --card-hover:  #1c2430;
-  --line:        #273040;
-  --line-strong: #36425a;
-  --text:        #e8ebf0;
-  --muted:       #9aa3b2;
-  --faint:       #6b7483;
+  /* Contrast targets, measured on --card: body text at least 15:1, secondary
+     text (--muted) 10:1, the quietest text (--faint) 7:1; the border of a
+     control (--line-strong) 3:1, a divider (--line) 2:1. */
+  --bg:          #0a0d12;
+  --bg-2:        #10151c;
+  --card:        #131922;
+  --card-hover:  #1b2433;
+  --line:        #3d4a61;
+  --line-strong: #5d6d89;
+  --text:        #f4f6f9;
+  --muted:       #bcc5d2;
+  --faint:       #9ca6b6;
 
   --cyan:    #22d3ee;
   --magenta: #f472b6;
@@ -47,8 +50,13 @@
   /* names the page scripts read with getComputedStyle (canvas drawing) */
   --ok:    var(--green);
   --warn:  var(--yellow);
-  --err:   #f87171;
-  --grid:  var(--line);
+  --err:   #ff8a8a;
+  --grid:  #2b3546;                  /* plot grid lines: quieter than a divider, so the trace stays on top */
+  /* status marks and borders (pass / caution / fail / the second of two states) */
+  --st-ok:   #4ad98a;
+  --st-warn: #f0b429;
+  --st-fail: #ff7b72;
+  --st-b:    #7fb0ff;
   --ink:   var(--text);
   --panel: var(--card);
   --border: var(--line);
@@ -72,7 +80,7 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 code, pre, .mono { font-family: var(--mono); }
 code { font-size: .88em; color: var(--text); background: var(--bg-2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 ::selection { background: var(--accent-dim); }
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px 56px; }
 
@@ -104,7 +112,7 @@ button {
   transition: transform .12s ease, border-color .12s ease, background .12s ease;
 }
 button:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--faint); background: var(--card-hover); }
-button:disabled { opacity: .45; cursor: default; }
+button:disabled { opacity: .6; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 button.primary:hover:not(:disabled) { filter: brightness(1.12); border-color: var(--accent); background: var(--accent); }
 button.small { padding: 6px 12px; font-size: 14px; }
@@ -328,13 +336,13 @@ body.presenter #iq { aspect-ratio: auto; height: calc(56vh + 6px); max-height: n
 
 /* Before a source is running the working panels are visibly secondary; the
    controls still accept input so settings can be prepared first. */
-body.is-idle .needs-source { opacity: .55; }
+body.is-idle .needs-source { opacity: .65; }
 
 .stepper { display: flex; gap: 6px; }
 .stepper input { flex: 1; min-width: 0; }
 .stepper button { font-family: var(--mono); padding: 6px 10px; }
 .tunenote { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: var(--accent-dim); border: 1px solid var(--accent); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
-.controls select:disabled, .controls input:disabled { opacity: .55; }
+.controls select:disabled, .controls input:disabled { opacity: .65; }
 
 details.help { margin-top: 10px; font-size: 14px; }
 details.help summary { font-weight: 400; font-size: 13px; }
@@ -414,35 +422,41 @@ header nav a { padding: 4px 2px; }
 /* ---- light theme ------------------------------------------------------------
    Dark stays the default. The toggle in the header sets data-theme="light" on
    <html>; everything below is the same variables with light values, chosen so
-   body text, labels and the accent all keep at least 4.5:1 on their ground. */
+   every piece of text keeps at least 7:1 on its ground and a control's border 3:1. */
 :root { color-scheme: dark; }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg:          #f3f5f8;
-  --bg-2:        #e9edf2;
+  --bg:          #eef1f5;
+  --bg-2:        #e3e8ef;
   --card:        #ffffff;
-  --card-hover:  #f0f3f7;
-  --line:        #d3d9e3;
-  --line-strong: #aeb9c9;
-  --text:        #17202b;
-  --muted:       #465160;
-  --faint:       #5b6676;
-  --cyan:    #0b6f8a;
-  --magenta: #b4175c;
-  --green:   #17753a;
-  --yellow:  #8f5a00;
-  --cyan-dim:    rgba(11, 111, 138, .12);
-  --magenta-dim: rgba(180, 23, 92, .10);
-  --green-dim:   rgba(23, 117, 58, .12);
-  --yellow-dim:  rgba(143, 90, 0, .12);
+  --card-hover:  #e9edf3;
+  --line:        #a9b3c2;
+  --line-strong: #76839a;
+  --text:        #0b1017;
+  --muted:       #2c3644;
+  --faint:       #414c5b;
+  --cyan:    #054a5e;
+  --magenta: #9c0f4d;
+  --green:   #0b5127;
+  --yellow:  #734700;
+  --cyan-dim:    rgba(5, 74, 94, .10);
+  --magenta-dim: rgba(156, 15, 77, .12);
+  --green-dim:   rgba(11, 81, 39, .13);
+  --yellow-dim:  rgba(115, 71, 0, .14);
   --accent-ink:  #ffffff;
-  --err:   #b42318;
+  --err:   #9b1c13;
+  --grid:  #cdd4df;
+  --st-ok:   #17753a;
+  --st-warn: #8a5700;
+  --st-fail: #b42318;
+  --st-b:    #2459b3;
 }
 /* the console keeps its terminal look in both themes */
 :root[data-theme="light"] .termpanel, :root[data-theme="light"] .fwlog {
   color-scheme: dark;
-  --text: #e8ebf0; --muted: #9aa3b2; --faint: #8b94a3; --line: #273040; --line-strong: #36425a; --bg-2: #141a22; --card: #171e28; --card-hover: #1c2430;
-  --cyan: #22d3ee; --magenta: #f472b6; --green: #4ade80; --yellow: #facc15;
+  --text: #f4f6f9; --muted: #bcc5d2; --faint: #9ca6b6; --line: #3d4a61; --line-strong: #5d6d89; --bg-2: #10151c; --card: #131922; --card-hover: #1b2433;
+  --st-ok: #4ad98a; --st-warn: #f0b429; --st-fail: #ff7b72; --st-b: #7fb0ff; --err: #ff8a8a; --grid: #2b3546;
+  --cyan: #22d3ee; --magenta: #f472b6; --green: #4ade80; --yellow: #facc15; --accent: #22d3ee; --accent-dim: rgba(34, 211, 238, .12);
   color: var(--text);
 }
 :root[data-theme="light"] button.on, :root[data-theme="light"] #recStart.on { color: #ffffff; }
@@ -542,7 +556,7 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 
 /* ---- 5 GHz: range note, greyed presets; decoder note; packet-only scatter ---- */
 .tunerange { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--yellow); border-radius: var(--radius-sm); background: var(--yellow-dim); color: var(--text); font-size: 14px; }
-.preset:disabled { opacity: .45; cursor: not-allowed; }
+.preset:disabled { opacity: .6; cursor: not-allowed; }
 .decnote { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 #iqreadout { min-height: 2.8em; }
 
@@ -558,6 +572,7 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .specwrap[data-wf="tall"] #waterfall { height: calc(var(--spec-h) * .7); }
 .specwrap[data-wf="only"] #spectrum { display: none; }
 .specwrap[data-wf="only"] #waterfall { height: var(--spec-h); }
+.specpanel { margin-top: 14px; }   /* the same gap as between every other pair of panels */
 .specpanel .stats { margin-top: 8px; }
 .specpanel .paneltools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .specpanel .paneltools select { padding: 2px 6px; font-family: var(--mono); font-size: 12px; }
@@ -697,11 +712,11 @@ button.linklike:hover { text-decoration: underline; }
 .diagfindings { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 4px; }
 .diagfindings li { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 14px; }
 .diagfindings .mark { display: inline-block; width: 1.2em; font-weight: 700; }
-.diagfindings .diag-ok .mark { color: #2e9e5b; }
-.diagfindings .diag-warn { border-color: #c98a1a; } .diagfindings .diag-warn .mark { color: #c98a1a; }
-.diagfindings .diag-fail { border-color: #cf4a4a; } .diagfindings .diag-fail .mark { color: #cf4a4a; }
+.diagfindings .diag-ok .mark { color: var(--st-ok); }
+.diagfindings .diag-warn { border-color: var(--st-warn); } .diagfindings .diag-warn .mark { color: var(--st-warn); }
+.diagfindings .diag-fail { border-color: var(--st-fail); } .diagfindings .diag-fail .mark { color: var(--st-fail); }
 .diagfindings .diag-info { color: var(--muted); border-style: dashed; }
-.snftable tr.bad td { color: #cf4a4a; }
+.snftable tr.bad td { color: var(--st-fail); }
 #diagCmd { flex: 1 1 320px; padding: 6px 10px; font-family: var(--mono); font-size: 13px; }
 
 /* the Firmware page's tabbed tools card */
@@ -714,7 +729,7 @@ button.linklike:hover { text-decoration: underline; }
 .toolcard .toolpane { border: 1px solid var(--line-strong); border-radius: 0 0 10px 10px; padding: 16px 16px 12px; }
 .toolcard #fwCards { border: 1px solid var(--line-strong); border-radius: 0 0 10px 10px; padding: 16px 16px 12px; }
 .toolcard #fwCards .toolpane { border: 0; padding: 0; }
-.tooltabs .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2e9e5b; margin-left: 8px; vertical-align: middle; }
+.tooltabs .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--st-ok); margin-left: 8px; vertical-align: middle; }
 .toolpane > p:first-child { margin-top: 0; }
 #toneKeep { flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 /* firmware cards: the particulars fold away */
@@ -734,14 +749,14 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .hwbar i { display: block; height: 100%; background: var(--accent); }
 .hwverdict { margin: 10px 0; padding: 10px 12px; border-left: 4px solid var(--line); border-radius: 4px; }
 .hwverdict:empty { display: none; }
-.hwverdict.hw-pass { border-color: #2e9e5b; }
-.hwverdict.hw-fail { border-color: #d9534f; }
-.hwverdict.hw-unclear, .hwverdict.hw-more, .hwverdict.hw-quiet { border-color: #d39a1c; }
+.hwverdict.hw-pass { border-color: var(--st-ok); }
+.hwverdict.hw-fail { border-color: var(--st-fail); }
+.hwverdict.hw-unclear, .hwverdict.hw-more, .hwverdict.hw-quiet { border-color: var(--st-warn); }
 tr.hwhit td:first-child { font-weight: 600; }
 
 /* the packet filter: state of the box, saved filters, the cell menu */
-#pktFilter.expr { border-color: #2e9e5b; box-shadow: inset 3px 0 0 #2e9e5b; }
-#pktFilter.bad { border-color: #d9534f; box-shadow: inset 3px 0 0 #d9534f; }
+#pktFilter.expr { border-color: var(--st-ok); box-shadow: inset 3px 0 0 var(--st-ok); }
+#pktFilter.bad { border-color: var(--st-fail); box-shadow: inset 3px 0 0 var(--st-fail); }
 .pktfilterrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: -4px 0 10px; font-size: 12.5px; }
 .pktfilterrow .warn { margin: 0; }
 .pktsaved { display: inline-flex; flex-wrap: wrap; gap: 6px; }
@@ -762,7 +777,7 @@ tr.hwhit td:first-child { font-weight: 600; }
 .followbar #followText { font-family: var(--mono); font-size: 13px; }
 .followbar #followNote { flex: 1 1 100%; margin: 0; }
 .followbar #followNote:empty { display: none; }
-.followbar label.off { opacity: .55; }
+.followbar label.off { opacity: .65; }
 
 /* the track view */
 #boardsView { display: block; width: 100%; height: 260px; cursor: pointer; }
@@ -809,14 +824,14 @@ tr.hwhit td:first-child { font-weight: 600; }
 .activity { font: 12.5px var(--mono); color: var(--muted); padding: 6px 0 0; min-height: 1.2em; }
 .activity:empty { display: none; }
 .boardchip { font-family: var(--mono); }
-.boardchip.chip-ok { border-color: #2e9e5b; } .boardchip.chip-warn { border-color: #d39a1c; } .boardchip.chip-fail { border-color: #d9534f; }
+.boardchip.chip-ok { border-color: var(--st-ok); } .boardchip.chip-warn { border-color: var(--st-warn); } .boardchip.chip-fail { border-color: var(--st-fail); }
 .boardhealth { border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px 14px; margin: 8px 0 0; background: var(--panel); }
 .boardhealth .diagfindings { margin: 0 0 8px; }
 
 /* flags for interest, under the track */
 .anomhead { margin: 8px 0 4px; font-size: 13px; }
 .anomlist { list-style: none; margin: 0; padding: 0; max-height: 150px; overflow: auto; font: 12.5px var(--mono); }
-.anomlist li { border-left: 3px solid var(--yellow, #d39a1c); padding: 2px 8px; margin: 2px 0; }
+.anomlist li { border-left: 3px solid var(--st-warn); padding: 2px 8px; margin: 2px 0; }
 .anomlist button.linklike { text-align: left; white-space: normal; }
 
 .anomlog { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 8px 0 0; font-size: 13px; }
@@ -828,7 +843,7 @@ tr.hwhit td:first-child { font-weight: 600; }
 .censustable tr.gone td { color: var(--muted); }
 .censusaddrs div { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
 .censusaddrs button { padding: 0 7px; font-size: 11.5px; }
-.anomlist li.census-arrived, .anomlist li.census-returned { border-left-color: #2e9e5b; }
+.anomlist li.census-arrived, .anomlist li.census-returned { border-left-color: var(--st-ok); }
 .anomlist li.census-left { border-left-color: var(--line-strong); color: var(--muted); }
 .anomlist li.census-joined, .anomlist li.census-unjoined { border-left-color: var(--accent); }
 .hwsteps { margin: 4px 0 4px 20px; padding: 0; } .hwsteps li { margin: 2px 0; }
@@ -836,37 +851,37 @@ tr.hwhit td:first-child { font-weight: 600; }
 .hwverdict .hwword { letter-spacing: .04em; }
 .hwbands { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .hwbands > li { padding-left: 14px; border-left: 3px solid var(--line); }
-.hwbands > li.hwk-follows { border-color: #2e9e5b; } .hwbands > li.hwk-likely, .hwbands > li.hwk-slight, .hwbands > li.hwk-unsteady { border-color: #d39a1c; } .hwbands > li.hwk-none { border-color: #d9534f; }
+.hwbands > li.hwk-follows { border-color: var(--st-ok); } .hwbands > li.hwk-likely, .hwbands > li.hwk-slight, .hwbands > li.hwk-unsteady { border-color: var(--st-warn); } .hwbands > li.hwk-none { border-color: var(--st-fail); }
 .hwbands .hwres { margin-left: 8px; }
 .hwbands ul { margin: 2px 0 0 18px; padding: 0; }
 /* the Firmware page's connection strip */
 .linkstrip { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 6px; background: var(--panel, var(--bg)); }
-.linkstrip.on { border-left-color: #2e9e5b; }
+.linkstrip.on { border-left-color: var(--st-ok); }
 .linkstrip .linkstate { font-weight: 700; } .linkstrip .linkstate::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; background: #8a8f98; }
-.linkstrip.on .linkstate::before { background: #2e9e5b; }
+.linkstrip.on .linkstate::before { background: var(--st-ok); }
 .linkstrip .linkboard { font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); }
 .linkstrip .linktab { opacity: .8; }
 /* the antenna check's progress bar */
 .hwprogress { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; }
-.hwprogress.passed { border-color: #2e9e5b; }
+.hwprogress.passed { border-color: var(--st-ok); }
 .hwdotrow { display: flex; flex-wrap: wrap; gap: 6px 28px; }
 .hwdots { display: inline-flex; align-items: center; gap: 6px; } .hwdotlabel { font-weight: 600; min-width: 9.5em; }
 .hwdots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted, #8a8f98); box-sizing: border-box; }
-.hwdots i.done { background: #2e9e5b; border-color: #2e9e5b; } .hwdots i.short { border-color: #d39a1c; }
+.hwdots i.done { background: var(--st-ok); border-color: var(--st-ok); } .hwdots i.short { border-color: var(--st-warn); }
 .hwnext { font-weight: 600; }
 .hwhist { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .hwhist:empty { display: none; }
 .hwchip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 4px 2px 10px; border-radius: 999px; border: 1px solid var(--line); }
-.hwchip.hws-a { border-color: #2e9e5b; } .hwchip.hws-b { border-color: #5b8dd9; }
+.hwchip.hws-a { border-color: var(--st-ok); } .hwchip.hws-b { border-color: var(--st-b); }
 .hwchip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 5px; border-radius: 50%; } .hwchip button:hover:not(:disabled) { background: var(--line); } .hwchip button:disabled { opacity: .35; cursor: default; }
 /* once one band has passed, every band that has not is shown as short of proof, not as a failure */
-.hwverdict.hw-pass .hwbands > li.hwk-none { border-color: #d39a1c; }
+.hwverdict.hw-pass .hwbands > li.hwk-none { border-color: var(--st-warn); }
 .build { font-family: var(--mono); }
 /* several boards: the list under the Source bar */
 .rack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
 .racklist { display: flex; flex-wrap: wrap; gap: 6px 8px; flex: 1 1 0; min-width: 0; }
 .rackitem { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .racksel { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; font: inherit; text-align: left; }
-.racksel[aria-pressed="true"] { background: var(--accent-soft, rgba(46, 158, 91, .14)); box-shadow: inset 3px 0 0 var(--accent, #2e9e5b); }
+.racksel[aria-pressed="true"] { background: var(--accent-soft, rgba(46, 158, 91, .14)); box-shadow: inset 3px 0 0 var(--accent); }
 .racksel:hover { background: var(--line); }
 .rackid { font-family: var(--mono); font-weight: 700; }
 .rackname { font-weight: 600; white-space: nowrap; }

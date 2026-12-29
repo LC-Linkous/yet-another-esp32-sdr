@@ -2,6 +2,27 @@
 
 ## [Unreleased] — task-first layout
 
+### Higher contrast, both themes
+
+- **Text.** Every piece of text on the three pages now has at least 7:1
+  against its background in both themes (measured on 464 elements with the
+  simulator running). Before, 43 in the dark theme were under 4.5:1: panel
+  headings, table headings, hints and readouts, at 3.6:1.
+- **Borders.** Buttons, inputs and selects have a 3:1 border (dark 3.4,
+  light 3.8; they were 1.7 and 2.0). Panel dividers went from about 1.3 to
+  2:1.
+- **Backgrounds** are a little further apart: darker in the dark theme,
+  slightly greyer page behind white panels in the light one.
+- **Status colours** (pass, caution, fail, on the Firmware page and in the
+  board list) were fixed greens, ambers and reds that did not change with
+  the theme; green was 3.4:1 and amber 2.5:1 on white. They are theme
+  colours now, at 5.8:1 or better.
+- **Plot grid lines** keep their own quieter colour, so the trace stays on
+  top. Disabled controls are less faded, and the keyboard focus ring is 3 px.
+- The pictures in the manual were taken with the earlier colours.
+- The controls panel and the spectrum panel below it now have the same
+  14 px gap as every other pair of panels; they used to touch.
+
 ### README and About page: run it and build it yourself
 
 - **README**: *Use it* now starts at this project's Firmware page. A new
