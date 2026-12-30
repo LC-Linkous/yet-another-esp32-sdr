@@ -2,6 +2,20 @@
 
 ## [Unreleased] — task-first layout
 
+### Tidying: doubled headers, and the firmware's build recorded
+
+- **Packets and Devices tabs no longer repeat themselves.** On Packets the
+  dock's own title, its *Collapse* button and its *Devices* choice are gone;
+  Census, Diagnostics and Compare boards stay. On Devices the dock's header
+  is gone altogether and the device list stands alone. A dock that was
+  collapsed on the Plots tab is shown in full on these two, and is still
+  collapsed when you go back.
+- **`firmware/sdr-xw/CHANGES.md` and `firmware/PROVENANCE.md` no longer say
+  "not yet built".** The workflow built the receiver from the copy in the
+  repository on 29 December 2026 (18:42 UTC, commit `37d12ab`) for all four
+  chips, and published it. Timed capture and the fix for ESP-SDR's tests
+  are built but have not run on a board.
+
 ### README, About page and manual: how to start, and easier to read
 
 - **Three ways in, stated the same way in all three places**: in the

@@ -14,17 +14,18 @@ from ESP-SDR's.
 
 | # | Date | What | Files | Run on |
 |---|---|---|---|---|
-| 6 | 2026-12-29 | Notices: every changed file says it was changed | 13 | no behaviour to run |
-| 5 | 2026-12-29 | ESP-SDR's own tests pass again; capability words moved to the end of `CAPS` | 6 | a PC |
-| 4 | 2026-12, late | `XW_WHEN`: capture at a time or on a pin, clocks tied by a wire | 8 | a PC only |
+| 6 | 2026-12-29 | Notices: every changed file says it was changed | 13 | no behaviour to run; built 29 December |
+| 5 | 2026-12-29 | ESP-SDR's own tests pass again; capability words moved to the end of `CAPS` | 6 | a PC; built 29 December, not yet on a board |
+| 4 | 2026-12, late | `XW_WHEN`: capture at a time or on a pin, clocks tied by a wire | 8 | a PC; built 29 December, not yet on a board |
 | 3 | 2026-12-27 | `XW_GATE`: wait on the board for a signal | 6 | ESP32-C3, C5, C6, S3 (28 December) |
 | 2 | 2026-12-27 | `XW_HEALTH?` and `XW_LABEL` | 9 | ESP32-C3, C5, C6, S3 (28 December) |
 | 1 | 2026-12-08, revised 12-22 | `XW_META`: capture details | 6 | ESP32-C3, C5, S3 (22 December), C6 (28 December) |
 
 "Run on" is what `hardware-log/README.md` at the top of the repository
-records; the reports themselves are there. Changes 4 to 6 have not been
-built with ESP-IDF yet: the first build of this directory by the workflow is
-their first.
+records; the reports themselves are there. All six changes are in the build
+the workflow made from this directory on 29 December 2026 (18:42 UTC, from
+commit `37d12ab` of this repository) for the ESP32-C3, C5, C6 and S3.
+Changes 4 and 5 have not run on a board yet.
 
 What all of them have in common:
 
@@ -82,7 +83,8 @@ and capture code on a PC, without ESP-IDF, and the additions needed ESP-IDF.
 - `docs/protocol.md` says "at the end of".
 
 For a chip, the compiled code differs from change 4 only in the `CAPS`
-strings. Not yet built with ESP-IDF or run on a board.
+strings. Built with ESP-IDF for the four chips on 29 December 2026. Not yet
+run on a board.
 
 Files: `docs/protocol.md`, `main/common/burst_capture.h`,
 `main/common/burst_commands.h`, `main/families/c5_c6_c61/receiver.c`,
@@ -108,7 +110,8 @@ About 150 lines of code, most of them in one new file.
   call the receiver's own `capture()`.
 
 Checked on a PC by `firmware/test/sdrxw_host.c` with a made-up pin and a
-clock that runs. Not yet built with ESP-IDF or run on a board.
+clock that runs. Built with ESP-IDF for the four chips on 29 December 2026.
+Not yet run on a board.
 
 Files: `docs/protocol.md`, `main/common/burst_commands.h`,
 `main/common/burst_gpio.c`, `main/common/burst_gpio.h`,

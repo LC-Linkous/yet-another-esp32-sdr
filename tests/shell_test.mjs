@@ -42,6 +42,11 @@ assert.ok(html.indexOf('id="sidebar"') < html.indexOf('id="stripBody"') && html.
 { const css = readFileSync(new URL('../web/css/style.css', import.meta.url), 'utf8');
   assert.ok(css.includes('.shell:has(.mainarea[data-tab="firmware"]) .sidebar { display: none; }') && css.includes('body:has(.mainarea[data-tab="firmware"]) .sidetoggle { visibility: hidden; }')); }
 
+// the Packets and Devices tabs do not repeat themselves inside the dock
+{ const css = readFileSync(new URL('../web/css/style.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.mainarea[data-tab="packets"] #dockTabDevices { display: none; }') && css.includes('.mainarea[data-tab="devices"] .dockhead { display: none; }'));
+  assert.ok(css.includes('#dockBody { display: block !important; }'), 'a collapsed dock cannot hide a whole tab'); }
+
 // ---- behaviour, on a small stand-in document ----
 function fakeDoc() {
   const mk = (id, extra = {}) => { const cls = new Set(extra.cls || []); return { id, dataset: extra.dataset || {}, attrs: {}, tabIndex: 0, checked: extra.checked ?? false, listeners: {}, style: { setProperty() {} }, offsetHeight: 50,

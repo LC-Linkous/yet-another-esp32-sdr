@@ -485,6 +485,13 @@ board).
 
 ## Packets and the dock
 
+On the Plots and Measure tabs the dock sits under the plots, with its own
+title, its tabs (Packets, Devices, Census, Diagnostics, and Compare boards
+with two or more boards) and a *Collapse* button. On the **Packets** tab it
+fills the tab: the title, *Collapse* and the *Devices* choice are not shown
+there, since the tab itself says what it is and Devices has a tab of its
+own. On the **Devices** tab only the device list is shown.
+
 Pick a decoder (BLE advertising, 802.15.4, Wi-Fi) or a *Decode…* preset. The
 dock under the views lists what was decoded: *Packets* one row each,
 *Devices* one row per sender, *Census* who is in range and who came and went.
