@@ -1,3 +1,4 @@
+/* Modified from ESP-SDR (github.com/ESPARGOS/esp-sdr at 3ab3b65) by the yet-another-esp32-sdr project, December 2026: brought up to ESP-SDR's own later commits 4cd7b56 and 18edfec (manual gain). The changes are listed in CHANGES.md at the top of this source tree. */
 /* Original ESP32 RX-only backend for the ESP-SDR burst protocol.
  * Register sequence derived from ESP-IDF's ESP32 librftest.a: adctrig/mac_init.
  */
@@ -24,6 +25,7 @@
 #include "esp_heap_caps.h"
 #include "nvs_flash.h"
 #include "soc/soc.h"
+#include "rx_gain_force.h"
 #include "soc/rtc.h"
 #include "soc/dport_reg.h"
 #include "soc/dport_access.h"
@@ -153,11 +155,10 @@ static bool spectrum_acquire(unsigned n, unsigned rate, const uint32_t **data, u
 #include "ring_probe.h"
 
 static void apply_gain(void) {
-    uint32_t gain = REG_READ(RX_GAIN);
     if (hardware_agc)
         REG_CLR_BIT(RX_GAIN, BIT(23));
     else
-        REG_WRITE(RX_GAIN, (gain & 0x7fffff) | (gain_code << 24) | BIT(23));
+        rx_gain_reload(RX_GAIN, gain_code);
 }
 
 extern void set_chanfreq(unsigned mhz, unsigned mode);

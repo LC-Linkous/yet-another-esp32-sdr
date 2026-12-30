@@ -2,6 +2,27 @@
 
 ## [Unreleased] — task-first layout
 
+### Receiver firmware: ESP-SDR's gain fix, and timed captures that start on time
+
+- **Manual gain, from ESP-SDR's authors.** Two of their commits from
+  December 27, 2026 (`4cd7b56`, `18edfec`) are taken into
+  `firmware/sdr-xw`: on the C5, C6, C61, C2, H2 and the original ESP32 a
+  board set to a manual gain index could report that index and use another
+  gain. The code is theirs, taken as it is; change 9 in
+  `firmware/sdr-xw/CHANGES.md` and a new section of `UPSTREAM.md` say so.
+  The C3 and S3 were not affected. Nothing else of theirs since the pinned
+  commit is taken.
+- **Timed captures.** `XW_AT` and `XW_TRIG` made the receiver ready after
+  their wait, so a capture straight after a retune began milliseconds late.
+  They now make it ready before the wait (change 10). The PC test has a
+  receiver that takes 3.2 ms to get ready and checks the capture still
+  begins on time.
+- The copy is now 157 files identical to ESP-SDR's at `3ab3b65`, 15 changed,
+  5 added.
+- Neither is in a published build yet, and neither has run on a board. The
+  next build of the firmware workflow will carry both. Gain steps measured
+  on a C5 or C6 before this are worth measuring again afterwards.
+
 ### The Heltec builds would have failed at the export step
 
 - A build of the receiver for boards behind a USB-to-serial chip

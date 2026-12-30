@@ -16,7 +16,7 @@ const root = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8'
 // ---- the copy matches its record ----
 assert.deepEqual(checkCopy(record), [], 'firmware/sdr-xw matches upstream-files.json');
 assert.equal(Object.keys(record.files).length, 172, 'every file upstream has at the commit');
-assert.equal(record.changed.length, 11); assert.deepEqual(record.added, ['main/common/xw_health.c', 'main/common/xw_health.h', 'main/common/xw_when.h', 'sdkconfig.defaults.esp32bridge', 'sdkconfig.defaults.esp32s3bridge']);
+assert.equal(record.changed.length, 15); assert.deepEqual(record.added, ['main/common/xw_health.c', 'main/common/xw_health.h', 'main/common/xw_when.h', 'sdkconfig.defaults.esp32bridge', 'sdkconfig.defaults.esp32s3bridge']);
 
 // ---- one commit, named the same everywhere ----
 const index = JSON.parse(root('firmware/index.json')), pin = JSON.parse(root('tools/upstream_watch.json'));
@@ -45,7 +45,7 @@ for (const path of record.added) assert.ok(/Copyright \(C\) 2026 LC Linkous/.tes
 {
   const changes = read('CHANGES.md');
   const entries = changes.split(/\n(?=## \d+\. )/).slice(1), named = new Set();
-  const N = 8; assert.equal(entries.length, N);
+  const N = 10; assert.equal(entries.length, N);
   entries.forEach((entry, i) => {
     assert.ok(entry.startsWith(`## ${N - i}. `), 'newest first, numbered');
     const files = entry.slice(entry.lastIndexOf('\nFiles: ')).split('\n## ')[0];

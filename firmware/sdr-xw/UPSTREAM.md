@@ -44,6 +44,20 @@ only at the top of a repository.
 | `components/esp-dsp` | Espressif's DSP library, Apache-2.0. ESP-SDR includes it as a git submodule at commit `a53a0756833c045311ea1d79a2badf495cdfde4c`. | `python firmware/fetch_esp_dsp.py` fetches exactly that commit into place. git ignores the result. |
 | ESP-IDF | Espressif's SDK, Apache-2.0. | Each profile in [firmware-targets.json](firmware-targets.json) names the ESP-IDF commit it must be built with. |
 
+## Later ESP-SDR commits taken
+
+The copy starts from one commit and does not follow ESP-SDR's branch. Where a
+later fix of theirs is needed it is taken by itself and listed in
+`CHANGES.md` like any other change, with their commit named.
+
+| Taken | ESP-SDR commits | What |
+|---|---|---|
+| December 30, 2026 | `4cd7b56`, `18edfec` (both December 27, 2026) | Manual gain could differ from the index reported, on the C5, C6, C61, C2, H2 and the original ESP32. `CHANGES.md`, change 9 |
+
+Not taken, as of ESP-SDR's `1e8715f` (December 28, 2026): `b0c24f9`
+(capture timing, `CAPPHASE`), `18ffbbc` (C61 buffer), `abc7fcc` (S31), and
+two documentation commits.
+
 ## How the copy is checked
 
 1. **`upstream-files.json`** holds a SHA-256 of every file ESP-SDR has at the
@@ -54,7 +68,7 @@ only at the top of a repository.
 2. **Against ESPARGOS's repository.** The firmware workflow checks ESP-SDR
    out at the commit and requires the recorded hashes to be its files'
    hashes (`node tools/xw_source.mjs --verify <checkout>`), then repeats
-   check 1. So the 161 unchanged files are proven to be theirs, and the ones
+   check 1. So the 157 unchanged files are proven to be theirs, and the ones
    that differ are exactly those `CHANGES.md` lists. A build is published
    only if that passes.
 3. **Their own tests** (`python3 -m unittest discover -s tests`) are run on

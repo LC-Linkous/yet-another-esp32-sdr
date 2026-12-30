@@ -104,10 +104,16 @@ static bool burst_common_command(char *line) {
             n > IQ_WORDS || rate > BURST_MAX_RATE || (format != 16 && format != 20) ||
             when - esp_timer_get_time() > XW_AT_MAX_AHEAD_US)
             reply("ERR xw_at_args\n");
-        else if (!xw_wait_until(when))
-            reply("XW_AT STOPPED\n");
-        else
-            capture(n, rate, format);
+        else {
+            /* The receiver is made ready before the wait, not after it. capture() makes it ready too, and where
+             * that means work (the first capture after a retune, or a calibration gone stale: milliseconds) the
+             * capture would begin that much after the time asked for. Done here, capture() finds nothing to do. */
+            prepare_rx();
+            if (!xw_wait_until(when))
+                reply("XW_AT STOPPED\n");
+            else
+                capture(n, rate, format);
+        }
     } else if (!strncmp(line, "XW_TRIG ", 8)) {
         /* ya-esp32-sdr addition: one capture, started by an edge on a pin. The capture comes first (nothing is
          * sent between the edge and the capture), then a line with the board's clock at the edge. */
@@ -119,6 +125,7 @@ static bool burst_common_command(char *line) {
             reply("ERR xw_trig_args\n");
         } else {
             const char *why;
+            prepare_rx(); /* before the wait, as for XW_AT: nothing but the capture's own start lies between the edge and the samples */
             int64_t at = xw_wait_edge(pin, edge == 'R', ms, &why);
             char answer[48];
             if (at < 0) {

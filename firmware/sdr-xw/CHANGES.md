@@ -14,6 +14,8 @@ from ESP-SDR's.
 
 | # | Date | What | Files | Run on |
 |---|---|---|---|---|
+| 10 | 2026-12-30 | Timed captures: the receiver is made ready before the wait | 2 | a PC; not built yet |
+| 9 | 2026-12-30 | ESP-SDR's own fix for manual gain (two of their later commits) | 4 | ESP-SDR's tests on a PC; not built yet |
 | 8 | 2026-12-30 | A build says which profile it is, not only which chip | 1 | not built yet |
 | 7 | 2026-12-30 | Two build profiles for boards with a USB-to-serial chip (Heltec WiFi LoRa 32 V3 and V2) | 3 | not built yet, not run on a board |
 | 6 | 2026-12-29 | Notices: every changed file says it was changed | 13 | no behavior to run; built December 29 |
@@ -28,7 +30,7 @@ records; the reports themselves are there. Changes 1 to 6 are in the build
 the workflow made from this directory on December 29, 2026 (18:42 UTC, from
 commit `37d12ab` of this repository) for the ESP32-C3, C5, C6 and S3.
 Changes 4 and 5 have not run on a board yet. Changes 7 and 8 add two builds that
-the workflow has not made yet.
+the workflow has not made yet; changes 9 and 10 are not in any build yet.
 
 What all of them have in common:
 
@@ -43,9 +45,73 @@ What all of them have in common:
   built with it.
 - **No capture code is altered.** The additions sit where the shared code
   hands samples over and where it reads commands.
+- **One change is ESP-SDR's own code**, not this project's: change 9, their
+  later fix for manual gain.
 
 The commands themselves are documented in
 [docs/protocol.md](docs/protocol.md), section "ya-esp32-sdr additions".
+
+## 10. Timed captures: ready before the wait (2026-12-30)
+
+- `XW_AT` and `XW_TRIG` (change 4) waited for their moment and then called
+  the receiver's `capture()`. Every receiver's `capture()` begins by making
+  the receiver ready. Usually that is nothing. After a retune, or when the
+  calibration has gone stale, it is a recalibration that takes milliseconds,
+  and the capture began that much after the time or the edge.
+- Both commands now make the receiver ready **before** the wait, by calling
+  the same `prepare_rx()` every receiver already has. `capture()` then finds
+  nothing left to do. Two lines; no capture code is touched.
+- What is left: a calibration that goes stale during the wait itself (up to
+  10 s for `XW_AT`, 60 s for `XW_TRIG`) is still put right by `capture()`,
+  and that capture begins late. The capture's own header says when it was
+  really taken, as before.
+- Refused arguments, and a pin that is not free, leave the receiver alone.
+
+Checked on a PC by `firmware/test/sdrxw_host.c`, whose made-up receiver now
+takes 3.2 ms to get ready when it is not: a timed capture with the receiver
+not ready begins within two clock readings of its time, and an edge starts
+its capture at once. The delay on real chips has not been measured here; it
+was found by reading the code. Not built yet, not run on a board.
+
+Files: `docs/protocol.md`, `main/common/burst_commands.h`.
+
+## 9. ESP-SDR's own fix for manual gain (2026-12-30)
+
+This change is not this project's work. It is two commits ESP-SDR's authors
+made on December 27, 2026, after the commit this copy starts from, taken as
+they are:
+
+| ESP-SDR commit | Its title | Chips |
+|---|---|---|
+| `4cd7b56` | C5: rewrite the forced gain index after the force pulse | ESP32-C5 |
+| `18edfec` | Fix manual RX gain on ESP32, C2, C6, C61 and H2 | the original ESP32, C2, C6, C61, H2 |
+
+- **What was wrong**, in their words and ours: with `GAIN MANUAL <index>`
+  the board could report the index asked for while the radio went on using
+  another, usually higher, gain, until the next retune or gain command.
+  Levels measured at a fixed gain could be wrong, and so could `XW_GATE`
+  with `MAG`, which compares samples with a level.
+- **Not affected:** the ESP32-C3 and ESP32-S3, and any chip under automatic
+  gain.
+- **How it was taken:** the two commits' changes applied to this copy
+  without conflict. Three of the four files are then byte for byte
+  ESP-SDR's at `18edfec`, apart from the notice line each changed file
+  carries. The fourth, the original ESP32's receiver, has only this fix: an
+  earlier commit of theirs to the same file (`b0c24f9`, capture timing) is
+  not taken.
+- **Not taken:** everything else ESP-SDR has added since the pin (capture
+  timing with `CAPPHASE`, a smaller C61 buffer, an S31 fix, documentation).
+  The copy still starts from `3ab3b65`, and the page is still written
+  against that protocol.
+- Their test for this (`tests/test_burst_gain.py`) came with it and passes
+  here with the rest of their tests.
+
+Not built yet with this in it, and not run on a board: whether it cures
+what the C5 and C6 showed is theirs to say, on their boards. Gain steps
+measured with the test tone on a C5 or C6 before this are worth doing again.
+
+Files: `main/common/burst_gain.h`, `main/common/rx_gain_force.h`,
+`main/targets/esp32/receiver.c`, `tests/test_burst_gain.py`.
 
 ## 8. A build says which profile it is (2026-12-30)
 

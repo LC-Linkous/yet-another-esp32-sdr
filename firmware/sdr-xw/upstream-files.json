@@ -20,11 +20,15 @@
   "main/CMakeLists.txt",
   "main/common/burst_capture.h",
   "main/common/burst_commands.h",
+  "main/common/burst_gain.h",
   "main/common/burst_gpio.c",
   "main/common/burst_gpio.h",
+  "main/common/rx_gain_force.h",
   "main/families/c5_c6_c61/receiver.c",
+  "main/targets/esp32/receiver.c",
   "main/targets/esp32c3/receiver.c",
-  "main/targets/esp32s3/receiver.c"
+  "main/targets/esp32s3/receiver.c",
+  "tests/test_burst_gain.py"
  ],
  "added": [
   "main/common/xw_health.c",

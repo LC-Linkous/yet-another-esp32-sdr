@@ -107,7 +107,8 @@ project builds on their work:
   at one commit, with this project's additions.
   [`UPSTREAM.md`](firmware/sdr-xw/UPSTREAM.md) says exactly what was copied
   and how the copy is checked; [`CHANGES.md`](firmware/sdr-xw/CHANGES.md)
-  lists every change. 161 of its 172 files are byte for byte theirs.
+  lists every change. 157 of its 172 files are byte for byte theirs, and
+  four more are theirs as of a later fix of their own (manual gain).
 - **The serial client** the page talks to a board through is adapted from
   their browser viewer.
 - **Everything else** (the page, the decoders, the signal source, sniffer

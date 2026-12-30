@@ -175,6 +175,8 @@ clock, `XW_TIME?`, in microseconds.
 | `XW_EDGE <pin> <R\|F> <timeout_ms>` | Waits for an edge on the pin. | `XW_EDGE <us>`, or `XW_EDGE TIMEOUT`, `STOPPED`, `NOPIN`; `ERR xw_edge_args` |
 | `XW_PULSE <pin> <width_us>` | Drives the pin low, then high for 10 to 100000 µs, then releases it. | `XW_PULSE <us>` with the clock just before the pin went high; `ERR xw_pulse_args` |
 
+For `XW_AT` and `XW_TRIG` the receiver is made ready before the wait (retuned and recalibrated if it needs it), so that the capture begins at the time or the edge and not some milliseconds after it. A calibration that goes stale during the wait is still put right just before the capture.
+
 - With `XW_META` on, the capture's header says when it finished (`done_us`)
   and how long it took, so the host can tell how late after the asked-for
   time or the edge it began. The wait itself ends within a few microseconds

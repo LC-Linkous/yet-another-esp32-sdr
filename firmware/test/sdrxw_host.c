@@ -67,7 +67,9 @@ static bool send_fails;
 static bool send_fails_now(void) { return send_fails; }
 static unsigned frequency_mhz = 2442; static bool rx_ready;
 static bool frequency_valid(unsigned mhz) { return mhz >= 2400 && mhz <= 2500; }
-static void prepare_rx(void) { rx_ready = true; }
+// Making the receiver ready costs time when it is not (a retune, a stale calibration), as on a board; nothing when it is.
+static int prepare_calls; static int64_t prepare_cost_us = 3200; static int64_t now_us_forward(int64_t us);
+static void prepare_rx(void) { prepare_calls++; if (!rx_ready) { now_us_forward(prepare_cost_us); rx_ready = true; } }
 #include "burst_capture.h"
 // ---- the pins around XW_WHEN: one made-up pin world. A wire can be made to rise or fall at a set time, and what
 // the firmware does to its own pins (direction, pulls, level, interrupt) is written down. ----
@@ -99,7 +101,8 @@ static void fill_scene(unsigned n) { bool quiet = scene_seen++ < scene_quiet_for
     words[j] = (43u << 20) | (loud ? 1u << 27 : 0) | (((unsigned)q & 1023u) << 10) | ((unsigned)i & 1023u) | 0x30000000u; } }
 static void fill(unsigned n) { if (scene_quiet_for >= 0) { fill_scene(n); return; } for (unsigned j = 0; j < n; j++) { unsigned g = j < 100 ? 43 : j < 300 ? 41 : 44; if (j >= 150 && j < 200) g |= 128; words[j] = (g << 20) | ((j & 1023) << 10) | ((1023 - j) & 1023) | 0x30000000u; } }
 static int64_t capture_began = -1;
-static bool capture(unsigned n, unsigned rate, unsigned format) { (void)rate; capture_began = now_us; if (capture_fails) { reply("ERR capture_timeout\n"); return false; } fill(n); now_us += scene_quiet_for >= 0 ? 2000 : 50000; return burst_send_capture(n, format, 205); }
+static int64_t now_us_forward(int64_t us) { now_us += us; return now_us; }
+static bool capture(unsigned n, unsigned rate, unsigned format) { (void)rate; prepare_rx(); capture_began = now_us;      /* as every receiver's capture() does: ready first, then the samples */ if (capture_fails) { reply("ERR capture_timeout\n"); return false; } fill(n); now_us += scene_quiet_for >= 0 ? 2000 : 50000; return burst_send_capture(n, format, 205); }
 #define BURST_ID "C5SDR"
 #define BURST_MAX_RATE 6
 #include "burst_commands.h"
@@ -278,6 +281,15 @@ int main(void)
       snprintf(line, sizeof line, "XW_AT %lld 16380 0 16", (long long)when); h = cmd(line, &pay);
       CHECK(sscanf(h, "DATA %u %8s %u XW2 %lld", &n, crc, &us, &done) == 4 && n == 16380 && pay == 32760);
       CHECK(capture_began >= when && capture_began - when <= 2 * tick_us);          // began at the time, within two readings of the clock
+      // The receiver not ready (as after a retune, or with a calibration gone stale): it is made ready before the wait,
+      // so the capture still begins at the time. Before 30 December 2026 it began 3.2 ms late here.
+      { rx_ready = false; int before = prepare_calls; when = now_us + 50000; snprintf(line, sizeof line, "XW_AT %lld 16380 0 16", (long long)when); h = cmd(line, &pay);
+        CHECK(!strncmp(h, "DATA 16380 ", 11) && pay == 32760); CHECK(capture_began >= when && capture_began - when <= 2 * tick_us); CHECK(prepare_calls == before + 2 && rx_ready);
+        // a time nearer than getting ready takes: late by what was left of that, never early, and never by more than getting ready costs
+        rx_ready = false; when = now_us + 1000; snprintf(line, sizeof line, "XW_AT %lld 16380 0 16", (long long)when); h = cmd(line, &pay);
+        CHECK(!strncmp(h, "DATA 16380 ", 11)); CHECK(capture_began > when && capture_began - when < prepare_cost_us);
+        // arguments that are refused leave the receiver alone
+        rx_ready = false; before = prepare_calls; CHECK(!strcmp(cmd("XW_AT 5 100 0 16", NULL), "ERR xw_at_args")); CHECK(prepare_calls == before && !rx_ready); rx_ready = true; }
       CHECK(rests >= 10 && rests <= 30);                                           // slept through most of the wait, and spun only at the end
       // a time already past: at once
       snprintf(line, sizeof line, "XW_AT %lld 4096 0 20", (long long)(now_us - 5000)); int64_t asked = now_us; h = cmd(line, &pay);
@@ -318,6 +330,11 @@ int main(void)
       CHECK(capture_began >= edge && capture_began - edge <= 4 * tick_us + 3);       // the capture began right after the edge: nothing was sent in between
       // after the capture's 32760 bytes comes the line with the edge's time
       const char *after = memchr(out, '\n', out_len) + 1 + 32760; CHECK(sscanf(after, "XW_TRIG EDGE %lld", &at) == 1 && at == edge + 3 && pay == 32760 + strlen(after));
+      // the receiver not ready when the command arrives: made ready before the pin is watched, so the edge still starts the capture at once
+      { rx_ready = false; int before = prepare_calls; wire_pin = 6; wire_rises = true; wire_edge_at = now_us + 25000; int64_t edge2 = wire_edge_at; capture_began = -1;
+        const char *h2 = cmd("XW_TRIG 6 R 2000 16380 0 16", NULL); CHECK(!strncmp(h2, "DATA 16380 ", 11)); CHECK(capture_began >= edge2 && capture_began - edge2 <= 4 * tick_us + 3); CHECK(prepare_calls == before + 2);
+        // a pin that cannot be used, or bad arguments: the receiver is left alone
+        rx_ready = false; before = prepare_calls; CHECK(!strcmp(cmd("XW_TRIG 7 R 100 16380 0 16", NULL), "ERR xw_trig_args")); CHECK(prepare_calls == before); rx_ready = true; }
       CHECK(pins[6].mode == GPIO_MODE_DISABLE);
       // no edge: no capture
       capture_began = -1; CHECK(!strcmp(cmd("XW_TRIG 6 F 100 16380 0 16", NULL), "XW_TRIG TIMEOUT")); CHECK(capture_began == -1);

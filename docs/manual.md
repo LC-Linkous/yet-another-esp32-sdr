@@ -249,6 +249,10 @@ These need the ya-esp32-sdr receiver build with `XW_WHEN` (change 4 in
 - The Compare boards table has a *timed captures* column: how many each
   board took at a set moment, and how long after the moment its receiver
   starts (learned per board and taken off the next request).
+- A timed capture straight after a retune used to begin some milliseconds
+  late, because the receiver was made ready after the wait. Receiver builds
+  made after December 30, 2026 make it ready before the wait (change 10 in
+  `firmware/sdr-xw/CHANGES.md`). Not yet measured on a board.
 - Not built: starting a capture on one board from a packet seen on
   another, and wire timing for boards on stock firmware.
 
@@ -497,7 +501,12 @@ tabs, on the right.
   hardware* on the Firmware tab; a band outside the chip's measured range
   says so.
 - **Hardware AGC / manual gain**: AGC follows the signal. Manual gain holds
-  still, which is what level comparisons need.
+  still, which is what level comparisons need. On stock ESP-SDR `3ab3b65`
+  and on ya-esp32-sdr receiver builds made before December 30, 2026, a C5,
+  a C6 or an original ESP32 could report the index asked for while using
+  another gain. ESP-SDR's authors fixed that on December 27; receiver builds
+  from this source made after December 30 carry their fix (change 9 in
+  `firmware/sdr-xw/CHANGES.md`). The C3 and S3 were not affected.
 - **Send** (ya-esp32-sdr build): *every capture*, *only captures with a
   signal*, or *only captures where a signal starts*. With the last two the
   board keeps capturing by itself and sends only what passes, so far less air
