@@ -11,7 +11,7 @@ assert.ok(!shownOn('', 'plots') && !shownOn(undefined, 'plots'));
 assert.ok(shownOn('plots packets', 'plots', { id: 'dock', alongside: true }));
 assert.ok(!shownOn('plots packets', 'plots', { id: 'dock', alongside: false }), 'the table leaves the Plots tab when asked');
 assert.ok(shownOn('plots packets', 'packets', { id: 'dock', alongside: false }), 'and is always on its own tab');
-assert.ok(shownOn('plots', 'plots', { id: 'other', alongside: false }), 'only the dock follows that tick box');
+assert.ok(shownOn('plots', 'plots', { id: 'other', alongside: false }), 'only the dock follows that checkbox');
 
 // ---- the address ----
 assert.equal(tabFromHash('#packets'), 'packets'); assert.equal(tabFromHash('settings'), 'settings');
@@ -47,7 +47,7 @@ assert.ok(html.indexOf('id="sidebar"') < html.indexOf('id="stripBody"') && html.
   assert.ok(css.includes('.mainarea[data-tab="packets"] #dockTabDevices { display: none; }') && css.includes('.mainarea[data-tab="devices"] .dockhead { display: none; }'));
   assert.ok(css.includes('#dockBody { display: block !important; }'), 'a collapsed dock cannot hide a whole tab'); }
 
-// ---- behaviour, on a small stand-in document ----
+// ---- behavior, on a small stand-in document ----
 function fakeDoc() {
   const mk = (id, extra = {}) => { const cls = new Set(extra.cls || []); return { id, dataset: extra.dataset || {}, attrs: {}, tabIndex: 0, checked: extra.checked ?? false, listeners: {}, style: { setProperty() {} }, offsetHeight: 50,
     classList: { toggle(c, on) { on ? cls.add(c) : cls.delete(c); }, contains: c => cls.has(c) },
@@ -95,4 +95,4 @@ const off = (doc, id) => doc.panels.find(p => p.id === id).classList.contains('t
   doc = fakeDoc(); win = fakeWin('#settings', { 'ya-esp32-sdr.tab': 'devices' }); shell = initShell({ doc, win }); assert.equal(shell.tab(), 'settings');
   doc = fakeDoc(); win = fakeWin('', { 'ya-esp32-sdr.tab': 'gone', 'ya-esp32-sdr.sidecards': 'not json' }); shell = initShell({ doc, win }); assert.equal(shell.tab(), 'plots', 'a tab that no longer exists falls back');
 }
-console.log(`shell ok: ${TABS.length} tabs, each showing its panels; address, shortcuts, the packets tick box and card folding remembered`);
+console.log(`shell ok: ${TABS.length} tabs, each showing its panels; address, shortcuts, the packets checkbox and card folding remembered`);

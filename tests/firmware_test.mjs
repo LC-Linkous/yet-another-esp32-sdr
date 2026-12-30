@@ -126,12 +126,12 @@ const bad = fn => { const m = structuredClone(manifest); fn(m); return manifestP
   assert.equal(variantFor(m, 'esp32s3').id, 'esp32s3'); assert.equal(variantFor(m, 'esp32', { link: 'bridge', links }).id, 'esp32bridge'); assert.equal(variantFor(m, 'esp32', { link: 'usb', links }).id, 'esp32bridge', 'the only build for that chip');
   assert.equal(variantFor(m, 'esp32c3', { link: 'bridge', links }).id, 'esp32c3', 'no bridge build for that chip: the plain one'); assert.equal(variantFor(manifest, 'esp32s3', { link: 'bridge', links }).id, 'esp32s3', 'the bridge build not made yet: the caller sees it got the plain one');
   assert.equal(chipNames(['esp32s3bridge', 'esp32bridge', 'esp32c5']), 'ESP32-S3 through a serial chip, ESP32 through a serial chip and ESP32-C5');
-  // the index: the receiver build lists both, every listed profile is in the copy's catalogue, and each bridge profile starts its UART at the rate the index says
+  // the index: the receiver build lists both, every listed profile is in the copy's catalog, and each bridge profile starts its UART at the rate the index says
   const xw = index.images.find(i => i.id === 'sdr-xw'), catalogue = JSON.parse(readFileSync(new URL('../firmware/sdr-xw/firmware-targets.json', import.meta.url), 'utf8')).profiles;
   for (const [target, id] of Object.entries(links.bridge)) { assert.ok(xw.profiles.includes(id)); const prof = catalogue.find(c => c.id === id); assert.equal(prof.target, target); assert.match(id, /^esp32[a-z0-9]*$/, 'ESP-SDR\'s export tool takes only such names');
     const cfg = readFileSync(new URL('../firmware/sdr-xw/' + prof.sdkconfig, import.meta.url), 'utf8'); assert.match(cfg, new RegExp(`^CONFIG_ESP_SDR_UART_BAUD=${links.bridge_baud}$`, 'm')); assert.match(cfg, new RegExp(`^CONFIG_IDF_TARGET="${target}"$`, 'm'));
     const base = readFileSync(new URL('../firmware/sdr-xw/sdkconfig.defaults.' + target, import.meta.url), 'utf8').split('\n').filter(l => l && !/UART_BAUD/.test(l)); for (const line of base) assert.ok(cfg.includes(line), `${id} keeps ${line}`); }
-  for (const id of xw.profiles) assert.ok(catalogue.some(c => c.id === id), `${id} is in the copy's catalogue`);
+  for (const id of xw.profiles) assert.ok(catalogue.some(c => c.id === id), `${id} is in the copy's catalog`);
   for (const b of index.boards) for (const id of b.profiles) assert.ok(xw.profiles.includes(id), `${b.name}: ${id}`); assert.ok(index.boards.filter(b => /Heltec/.test(b.name)).every(b => b.tested === false), 'no Heltec board has been run yet, and the index says so'); }
 assert.match(bad(m => { m.variants.esp32c3.git_revision = pin.commit + '-dirty'; }), /not the pinned/);
 assert.match(bad(m => { m.variants.esp32c3.parts[1].offset = 0x100; }), /overlaps/);

@@ -9,7 +9,7 @@ over USB, with nothing to install.
 - **Independent project.** The receiver firmware is
   [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) by ESPARGOS; this project is
   not affiliated with them. Their own browser viewer is
-  [ESP-WebSDR](https://espargos.net/espsdr/app/). (Until 28 December 2026
+  [ESP-WebSDR](https://espargos.net/espsdr/app/). (Until December 28, 2026
   this project was called `espsdr-web`.)
 
 ## Quick start
@@ -190,7 +190,7 @@ channel (1/6/11 are the non-overlapping ones), and an ESP32 running an ESP-NOW
 sketch is a payload source you control. Two caveats specific to Wi-Fi: it is
 wide, so **Optimize rate** drops to the lowest rate that still spans the
 channel (16 MS/s on the S3, 20 MS/s on the C5) and tunes the channel near
-centre rather than well off it; and 1 Mbps frames are long, so a full beacon
+center rather than well off it; and 1 Mbps frames are long, so a full beacon
 only fits the burst window at those low rates — faster rates capture the start
 of the frame (preamble, PLCP, MAC header, often the SSID) and mark it
 truncated. Only legacy 1 Mbps DSSS is decoded here.
@@ -252,10 +252,10 @@ keep the totals of detections, valid packets and failures.
 | nRF24 | Enhanced ShockBurst packets with a 16-bit checksum | JSON |
 | ANT+ sensors | Heart-rate straps, power meters and the like on 2457 MHz: the sensor's number and kind, and heart rate or power | JSON |
 | Bluetooth Classic (presence) | The access code that starts every packet, on every channel in the span: the lower half of one device's address. Nothing after it | JSON |
-| BLE long range | A tick box on the BLE decoder: the Coded PHY at 8 and at 2 symbols a bit. A packet at 8 lasts 1.2 to 1.6 ms, so it is read whole only on an ESP32-C5 at 8 MS/s or less | JSON, pcap |
+| BLE long range | A checkbox on the BLE decoder: the Coded PHY at 8 and at 2 symbols a bit. A packet at 8 lasts 1.2 to 1.6 ms, so it is read whole only on an ESP32-C5 at 8 MS/s or less | JSON, pcap |
 | LTE cell search | A cell's identity (0 to 503), FDD or TDD, and how far the board's tuning is from the cell's frequency | JSON |
 
-The last four were added on 30 December 2026 and have been checked against
+The last four were added on December 30, 2026, and have been checked against
 made-up signals only. `tools/hw_collect.py` records what is needed to check
 them on real air; the [manual](docs/manual.md#collecting-for-a-check-on-real-air)
 says how.
@@ -334,7 +334,7 @@ To run them yourself, see [Run your own copy](#run-your-own-copy). In groups:
 | Fixtures | Every fixture is regenerated from scratch and decoded, so generator and decoder check each other |
 | Recording | 100 captures record and replay bit for bit; the recordings folder never writes over a file |
 | Several boards | Clocks, matching the same packet across boards, timed captures |
-| The frame and settings | Tabs, the address, saved setups, the nine colour palettes' contrast |
+| The frame and settings | Tabs, the address, saved setups, the nine color palettes' contrast |
 | Firmware | The receiver's source differs from ESP-SDR only in the files its change log lists; the images' real source runs on a PC against stand-in headers |
 
 ## Run your own copy
@@ -543,7 +543,7 @@ steps the workflows expect.
 Your site is then at `https://<your-name>.github.io/<repository-name>/`.
 The links on its Firmware and About pages to source and documents still
 point at this repository. If you publish builds of the receiver, GPL v3
-asks you to keep ESP-SDR's licence and notices and to say what you changed:
+asks you to keep ESP-SDR's license and notices and to say what you changed:
 keeping `firmware/sdr-xw/UPSTREAM.md` and `CHANGES.md` up to date does that.
 
 ## License
@@ -552,7 +552,7 @@ keeping `firmware/sdr-xw/UPSTREAM.md` and `CHANGES.md` up to date does that.
 Copyright © 2026 LC Linkous.
 
 Two parts are **GPL-3.0-or-later** because they are ESPARGOS's work or adapted
-from it, and keep the licence they arrived with:
+from it, and keep the license they arrived with:
 
 - [`firmware/sdr-xw/`](firmware/sdr-xw/) is a copy of ESPARGOS's
   [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) firmware source with this
@@ -562,7 +562,7 @@ from it, and keep the licence they arrived with:
 
 One core file, [`web/js/device/espsdr.js`](web/js/device/espsdr.js) (the serial
 client the whole app talks to the board through), is **GPL-3.0-or-later**: it is
-adapted from ESPARGOS/esp-web-sdr and keeps the licence it arrived with. Both
+adapted from ESPARGOS/esp-web-sdr and keeps the license it arrived with. Both
 are GPL version 3, so the project as a whole is one work under GPLv3 and can be
 redistributed under those terms. (`LICENSES.md` has the history.)
 

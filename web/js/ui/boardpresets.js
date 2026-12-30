@@ -22,7 +22,7 @@ export const PRESETS = [
   { id: 'split', label: '2.4 GHz and 5 GHz by chip', help: 'Boards that receive 5 GHz (ESP32-C5) go to 5 GHz Wi-Fi channels 36, 40, 44 and 48; the others spread over 2.4 GHz channels 1, 6 and 11.' },
 ];
 const BLE = [2402, 2426, 2480], WIFI = [2412, 2437, 2462], WIFI5 = [5180, 5200, 5220, 5240];
-const OVERLAP = 0.8;          // side by side: neighbours overlap by a fifth, where the receiver's filter has rolled off
+const OVERLAP = 0.8;          // side by side: neighbors overlap by a fifth, where the receiver's filter has rolled off
 
 export function plan(id, boards, selectedId, { rateFor = () => null, offsetFor = () => 0 } = {}) {
   const preset = PRESETS.find(p => p.id === id); if (!preset) return { ok: false, why: `unknown preset: ${id}`, decoder: null, boards: [], notes: [] };

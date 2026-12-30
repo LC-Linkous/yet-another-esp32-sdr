@@ -6,7 +6,7 @@ import { RANGES, planSurvey, surveyRate, chipRange, channelsIn, Stitch, quietest
 
 const R3 = [80e6, 40e6, 16e6], R5 = [40e6, 20e6, 10e6, 5e6];
 assert.deepEqual(RANGES.map(r => r.id), ['ism24', 'wide24', 'wifi5', 'fpv58', 'chip', 'custom']);
-assert.equal(surveyRate(R3), 16e6); assert.equal(surveyRate(R5), 10e6); assert.equal(surveyRate([80e6, 40e6]), 40e6, 'nothing at 16 or below: the lowest there is'); assert.ok(MAX_SURVEY_RATE / 2e6 * USABLE < 7, 'the receivers\' spur 7 to 8 MHz off centre is outside what is used');
+assert.equal(surveyRate(R3), 16e6); assert.equal(surveyRate(R5), 10e6); assert.equal(surveyRate([80e6, 40e6]), 40e6, 'nothing at 16 or below: the lowest there is'); assert.ok(MAX_SURVEY_RATE / 2e6 * USABLE < 7, 'the receivers\' spur 7 to 8 MHz off center is outside what is used');
 assert.deepEqual(chipRange('S3'), { lo: 1850, hi: 2750 }); assert.deepEqual(chipRange('??'), { lo: 2400, hi: 2484 });
 
 // ---- the plan ----
@@ -56,7 +56,7 @@ assert.ok(Math.abs(mean[at(2410)] + 90) < 1.5, `floor: ${mean[at(2410)]}`); asse
 assert.ok(Math.abs(mean[at(2437)] - (-55 + 10 * Math.log10(0.6))) < 2, `Wi-Fi mean over time: ${mean[at(2437)]}`); assert.ok(Math.abs(st.max[at(2437)] + 55) < 1, 'max hold keeps its full level');
 assert.ok(st.max[at(2475)] > -62 && mean[at(2475)] < -64, 'the Zigbee network: seen, but mostly off');
 // neither the DC spike nor the spurs of any step reach the result: nothing near -30 or -50 away from the real signals
-for (let g = 0; g < st.n; g++) { const f = st.mhz(g); if (Math.abs(f - 2437) > 10 && Math.abs(f - 2475) > 1.5 && Math.abs(f - 2451.1) > 0.5) assert.ok(st.max[g] < -84, `a receiver artefact got through at ${f}: ${st.max[g]}`); }
+for (let g = 0; g < st.n; g++) { const f = st.mhz(g); if (Math.abs(f - 2437) > 10 && Math.abs(f - 2475) > 1.5 && Math.abs(f - 2451.1) > 0.5) assert.ok(st.max[g] < -84, `a receiver artifact got through at ${f}: ${st.max[g]}`); }
 // channel table and ranking
 const table = st.channelTable(), row = name => table.find(r => r.name === name);
 assert.ok(Math.abs(row('Wi-Fi 6').busy - 0.6) < 0.12, `Wi-Fi 6 busy ${row('Wi-Fi 6').busy}`); assert.ok(row('Wi-Fi 1').busy < 0.02); assert.ok(Math.abs(row('15.4 ch 25').busy - 0.2) < 0.1); assert.ok(row('15.4 ch 11').busy < 0.02);

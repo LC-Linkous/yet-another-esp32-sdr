@@ -45,7 +45,7 @@ export class LinePort {
         }
       }
     } catch { /* closed or lost */ }
-    // the board was unplugged or the port was lost: say so first, then tidy up (closing a port that has gone can hang)
+    // the board was unplugged or the port was lost: say so first, then clean up (closing a port that has gone can hang)
     if (this.open) { this.open = false; this.onClose?.(); this.close(); }
   }
   /** Send a command and wait for its reply line. Commands queue: one at a time. */

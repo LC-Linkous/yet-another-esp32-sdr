@@ -12,7 +12,7 @@ import { Cal } from '../plot/cal.js';
 import { BANDS, bandSets } from '../plot/bands.js';
 import { MAX_MARKERS } from '../plot/spectrum.js';
 
-/** "Wi‑Fi 6", "BLE 37"… for a frequency: the channel of the shown overlay whose width contains it, nearest centre first. */
+/** "Wi‑Fi 6", "BLE 37"… for a frequency: the channel of the shown overlay whose width contains it, nearest center first. */
 export function channelAt(mhz, choice) {
   let best = null;
   for (const id of bandSets(choice) || []) {
@@ -68,14 +68,14 @@ export function initMarkers({ spectrum, log, tune, bands, redraw = () => {} }) {
       const ref = document.createElement('input'); ref.type = 'radio'; ref.name = 'mkRef'; ref.checked = m.id === refId; ref.title = 'Measure the other markers against this one'; ref.setAttribute('aria-label', `Use M${m.id} as the reference`);
       ref.addEventListener('change', () => { refId = m.id; save(); update(spectrum.markers); });
       td(ref);
-      const rng = document.createElement('input'); rng.type = 'checkbox'; rng.checked = pair.includes(m); rng.title = 'One end of the shaded range. Tick two markers; the spectrum shades between them and measures the power there.'; rng.setAttribute('aria-label', `Use M${m.id} as an end of the range`);
+      const rng = document.createElement('input'); rng.type = 'checkbox'; rng.checked = pair.includes(m); rng.title = 'One end of the shaded range. Check two markers; the spectrum shades between them and measures the power there.'; rng.setAttribute('aria-label', `Use M${m.id} as an end of the range`);
       rng.addEventListener('change', () => {
         const cur = (spectrum.rangePair() || []).map(x => x.id);
         rangeIds = rng.checked ? [...cur.filter(id => id !== m.id).slice(-1), m.id] : cur.filter(id => id !== m.id);
         applyRange(); save(); redraw(); build();
       });
       td(rng);
-      td(btn('Tune', 'Centre the radio on this marker', () => tune(m.mhz)),
+      td(btn('Tune', 'Center the radio on this marker', () => tune(m.mhz)),
         btn('To peak', 'Move this marker to the strongest signal in the span', () => { const p = spectrum.peakMHz(); if (p != null && spectrum.moveMarker(m.id, p)) { save(); redraw(); } }),
         btn('Remove', `Remove M${m.id}`, () => { spectrum.removeMarker(m.id); applyRange(); save(); redraw(); build(); })).className = 'mkactions';
       cells.set(m.id, { level, hold, dF, dDb, chan, f });

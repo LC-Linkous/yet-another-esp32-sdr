@@ -35,7 +35,7 @@ assert.deepEqual(p.boards.map(b => [b.id, b.frequency]), [['B', 5180], ['C', 518
 // side by side: spans touch with a fifth overlapping, upward from the selected board, each at its own rate
 p = plan('row', [bd('A', 'S3', { frequency: 2410, rate: 16e6 }), bd('B', 'C5', { rate: 20e6 }), bd('C', 'C6', { rate: 16e6 })], 'A', opts);
 assert.deepEqual(p.boards.map(b => b.frequency), [2410, 2424, 2438]);          // 2410 + 6.4 + 8 = 2424.4 -> 2424; 2424 + 8 + 6.4 = 2438.4
-for (let i = 1; i < 3; i++) { const a = p.boards[i - 1], b = p.boards[i]; assert.ok(a.frequency + a.rate / 2e6 >= b.frequency - b.rate / 2e6, 'no gap between neighbours'); }
+for (let i = 1; i < 3; i++) { const a = p.boards[i - 1], b = p.boards[i]; assert.ok(a.frequency + a.rate / 2e6 >= b.frequency - b.rate / 2e6, 'no gap between neighbors'); }
 // the selected board need not be the first letter: it is still where the row starts
 p = plan('row', [bd('A', 'S3'), bd('B', 'S3', { frequency: 2402, rate: 8e6 })], 'B', opts); assert.deepEqual(p.boards, [{ id: 'A', frequency: 2412, rate: 16e6 }, { id: 'B', frequency: 2402, rate: 8e6 }]);
 // a row that runs off a chip's range stops there for that board

@@ -96,6 +96,6 @@ export class Follower {
     const t = this.target; if (!t) return null;
     return { key: this.key, keys: [...t.keys], name: t.name, type: t.type, count: t.count, agoS: Math.max(0, now - t.last), gapS: this.gap, level: t.level, channels: [...t.channels].sort((a, b) => a - b), mhz: t.mhz,
       carried: t.carried.length, canCarry: t.ble && t.random && !!t.payload && t.payload.length >= CARRY_MIN_BYTES * 2,
-      whyNotCarry: !t.ble ? 'only BLE devices change address this way' : !t.random ? 'this device uses a fixed (public) address' : !t.payload || t.payload.length < CARRY_MIN_BYTES * 2 ? 'its advertising data is too short to recognise it by' : null };
+      whyNotCarry: !t.ble ? 'only BLE devices change address this way' : !t.random ? 'this device uses a fixed (public) address' : !t.payload || t.payload.length < CARRY_MIN_BYTES * 2 ? 'its advertising data is too short to recognize it by' : null };
   }
 }

@@ -1,6 +1,6 @@
 // Firmware diagnostics (web/js/ui/fwdiag.js) against scripted boards: each
 // image healthy, and the faults seen or expected on real ones. The first case
-// is the exact exchange an ESP32-C3 gave on 22 December 2026.
+// is the exact exchange an ESP32-C3 gave on December 22, 2026.
 //   node tests/fwdiag_test.mjs
 import assert from 'node:assert/strict';
 import { identify, imageIdOf, runDiagnostics, judge, DIAG_BAUDS } from '../web/js/ui/fwdiag.js';
@@ -36,7 +36,7 @@ assert.equal(identify('C6SDR 6 burst 16380').target, 'esp32c6'); assert.equal(id
 assert.equal(identify('hello').kind, 'unknown'); assert.equal(identify(null).kind, 'silent');
 assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 'sdr-xw'); assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['GAIN']), 'sdr-stock');
 
-// ---- the C3 on 22 December: INFO answered, STATUS? never did (a 500-byte line into a 256-byte buffer) ----
+// ---- the C3 on December 22: INFO answered, STATUS? never did (a 500-byte line into a 256-byte buffer) ----
 {
   const b = board({ SYNC: echo, INFO: 'XWSRC 1 esp32c3 1', CAPS: 'CAPS BLE WIFI24', 'VERSION?': `VERSION {"image":"sigsrc","revision":"${REV}","profile":"esp32c3","proto":1}` });
   const run = await runDiagnostics(b, { ...quick, stray: ['ESP-ROM:esp32c3-api1-20210207', 'XWSRC 1 esp32c3 1 settings=stored'] });
@@ -61,7 +61,7 @@ assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 's
   assert.match(text(v), /Not transmitting: it is waiting for START \(starts on command\)/); assert.match(text(v), /no 802\.15\.4 radio/);
 }
 
-// ---- receiver: the replies the boards gave on 22 December ----
+// ---- receiver: the replies the boards gave on December 22 ----
 {
   const c5 = { SYNC: echo, INFO: 'C5SDR 6 burst 16380', CAPS: 'CAPS XW_META VERSION GPIO GAIN HWAGC IQ8', 'VERSION?': `VERSION {"revision":"${'b'.repeat(40)}-dirty","build_date":"2026-12-16","build_timestamp":"2026-12-16T00:59:17Z","profile":"esp32c5"}`,
     'LIMITS?': 'LIMITS {"gain":[0,80,1],"bandwidth":[11,48,1,0],"rates":[80000000,40000000,20000000,10000000,8000000,4000000],"bits":[8,10]}', 'GAIN?': 'GAIN HARDWARE -1 0 80 0', 'XW_META?': 'XW_META 0 1', 'XW_TIME?': 'XW_TIME 13999433' };
@@ -75,7 +75,7 @@ assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 's
   const c5h = { ...c5, CAPS: 'CAPS XW_META XW_HEALTH XW_LABEL VERSION GPIO GAIN HWAGC IQ8', 'XW_META?': 'XW_META 0 2', 'XW_LABEL?': 'XW_LABEL c5-a',
     'XW_HEALTH?': 'XW_HEALTH {"v":1,"reset":"usb","reset_code":11,"uptime_ms":8000,"temp_c":44.5,"heap_free":260000,"heap_min":250000,"captures_sent":0,"send_failures":0,"label":"c5-a"}' };
   v = judge(await runDiagnostics(board(c5h), quick), published);
-  assert.match(text(v), /labelled c5-a/); assert.match(text(v), /Last restart: by USB/); assert.match(text(v), /44\.5 °C/); assert.ok(!levels(v).includes('warn') && !levels(v).includes('fail'), text(v));
+  assert.match(text(v), /labeled c5-a/); assert.match(text(v), /Last restart: by USB/); assert.match(text(v), /44\.5 °C/); assert.ok(!levels(v).includes('warn') && !levels(v).includes('fail'), text(v));
   v = judge(await runDiagnostics(board({ ...c5h, 'XW_HEALTH?': c5h['XW_HEALTH?'].replace('"usb","reset_code":11', '"brownout","reset_code":9') }), quick), published);
   assert.match(text(v), /supply voltage dipped/); assert.ok(levels(v).includes('warn'));
   v = judge(await runDiagnostics(board({ ...c5h, 'XW_HEALTH?': 'ERR command' }), quick), published); assert.match(text(v), /XW_HEALTH\? was not answered properly/); assert.ok(levels(v).includes('fail'));
@@ -110,7 +110,7 @@ assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 's
   // set to run by itself, and on the air right now
   v = judge(await runDiagnostics(board({ ...base, 'STATUS?': TONE({ output: 'tone-ble', mhz: 2450, atten_qdb: 80, left_s: 12, hold_s: 20, repeat_s: 10, autostart: true, saved: { output: 'tone-ble', mhz: 2450, atten_qdb: 80, rate: '' } }) }), quick), published);
   assert.match(text(v), /transmitting now: tone-ble on 2450 MHz, 12 s left before it stops itself, then back after 10 s/); assert.match(text(v), /Set to run by itself: at power-up it starts tone-ble on 2450 MHz, on for 20 s, off for 10 s, and again/);
-  // the build of 22 December
+  // the build of December 22
   v = judge(await runDiagnostics(board({ ...base, INFO: 'XWTONE 1 esp32c3', 'STATUS?': 'STATUS {"output":"off","channel":0,"mhz":0,"atten_qdb":0,"rate":"","hold_s":60,"left_s":0,"starts":0,"auto_stops":0}' }), quick), published);
   assert.match(text(v), /first build of the test tone \(protocol 1\)/);
 }
@@ -121,10 +121,10 @@ assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 's
   const run = await runDiagnostics(b, quick), v = judge(run, published);
   assert.equal(b.asked.filter(c => c.startsWith('SYNC ')).length, 4); assert.equal(v.image, 'sniffer'); assert.ok(!text(v).includes('did not echo SYNC'));
   assert.equal(run.steps.filter(s => s.cmd.startsWith('SYNC ') && s.reply == null).length, 3);
-  // the report of 27 December: nothing at all, now asked for longer and with the test tone's old behaviour named
+  // the report of December 27: nothing at all, now asked for longer and with the test tone's old behavior named
   const dead = board({}), silent = await runDiagnostics(dead, quick);
   assert.equal(dead.asked.filter(c => c.startsWith('SYNC ')).length, 5); assert.equal(silent.identity.kind, 'silent');
-  assert.match(text(judge(silent, published)), /If you have just flashed the test tone: its build before 27 December 2026/);
+  assert.match(text(judge(silent, published)), /If you have just flashed the test tone: its build before December 27, 2026/);
   assert.equal(levels(judge(silent, published)).filter(l => l === 'fail').length, 1, 'one finding, not one per unanswered question');
 }
 
@@ -178,4 +178,4 @@ assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 's
   // a port that does not say what it is, as every board above this block: no link claimed, nothing reopened
   run = await runDiagnostics(board(s3), fast); assert.equal(run.link.kind, null); assert.ok(!/USB-to-serial/.test(text(judge(run, pub))));
 }
-console.log('fwdiag_test: every image recognised and judged, the 22 December STATUS fault explained, silent and foreign boards told apart, boards behind a serial chip found at their rate');
+console.log('fwdiag_test: every image recognized and judged, the December 22 STATUS fault explained, silent and foreign boards told apart, boards behind a serial chip found at their rate');

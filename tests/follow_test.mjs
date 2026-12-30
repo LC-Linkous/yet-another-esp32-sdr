@@ -60,7 +60,7 @@ never('it came back once: that candidate is dropped for good', see => { see(adv(
 never('two new addresses with the same data (a fleet)', see => { for (let t = 11; t < 30; t++) { see(adv(B, t)); see(adv(C, t + 0.3)); } });
 never('heard only once', see => { see(adv(B, 30)); });
 never('another protocol', see => { for (let t = 11; t < 30; t++) see({ ...adv(B, t), _decoder: 'ieee802154', type: 'Data' }); });
-{ // data too short to recognise anything by
+{ // data too short to recognize anything by
   const short = '0201060303aafe'; ok(short.length / 2 < CARRY_MIN_BYTES);
   const f = new Follower({ carry: true }), see = world(f); f.start(adv(A, 0, { data: short })); for (let t = 0; t <= 10; t++) see(adv(A, t, { data: short })); for (let t = 11; t < 30; t++) see(adv(B, t, { data: short }));
   eq(f.summary(30).keys, [A]); ok(!f.summary(30).canCarry && /too short/.test(f.summary(30).whyNotCarry));

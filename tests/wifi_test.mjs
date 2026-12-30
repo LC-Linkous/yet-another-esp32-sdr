@@ -40,7 +40,7 @@ import { decodeFrame } from '../web/js/decode/pipeline.js';
   const pl = [...'HI-ESPNOW'].map(c => c.charCodeAt(0));
   const body = Uint8Array.from([0x7f, 0x18, 0xfe, 0x34, 1, 2, 3, 4, 0xdd, 5 + pl.length, 0x18, 0xfe, 0x34, 0x04, 0x01, ...pl]);
   const d = dissectEspNow(body);
-  assert.ok(d && d.proto === 'ESP-NOW', 'ESP-NOW recognised');
+  assert.ok(d && d.proto === 'ESP-NOW', 'ESP-NOW recognized');
   assert.equal(d.payloadHex, Buffer.from(pl).toString('hex'), 'payload extracted byte-for-byte');
   assert.equal(dissectEspNow(Uint8Array.from([0x00, 1, 2, 3])), null, 'non-vendor action ignored');
 }

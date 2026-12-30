@@ -31,7 +31,7 @@ sv.addMarker(sv.peakMHz(2)); assert.equal(sv.peakMHz(2), 2450); sv.addMarker(sv.
 
 // channel lookup follows the overlay that is shown
 assert.equal(channelAt(2437, 'wifi'), 'Wi‑Fi 6'); assert.equal(channelAt(5220, 'wifi'), 'Wi‑Fi 44'); assert.equal(channelAt(2402, 'ble'), 'BLE 37');
-assert.equal(channelAt(2440, 'wifi'), 'Wi‑Fi 7', 'overlapping channels: nearest centre'); assert.equal(channelAt(3000, 'wifi'), '');
+assert.equal(channelAt(2440, 'wifi'), 'Wi‑Fi 7', 'overlapping channels: nearest center'); assert.equal(channelAt(3000, 'wifi'), '');
 
 // CSV
 const ms = [{ id: 1, mhz: 2412, db: -40, holdDb: -35 }, { id: 2, mhz: 2437, db: -52.5, holdDb: null }, { id: 3, mhz: 2600, db: null, holdDb: null }];

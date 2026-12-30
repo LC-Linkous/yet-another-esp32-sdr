@@ -55,7 +55,7 @@ assert.equal(r.packets.length, 1, `found ${r.packets.length}`); p = r.packets[0]
 assert.equal(p.type, 'AUX_ADV_IND'); assert.equal(p.channel, 21); assert.equal(p.mhz, 2448); assert.equal(p.addr, 'C6:BA:4D:F7:89:50'); assert.equal(p.fields.name, 'Shed'); assert.equal(p.fields.payload?.kind, 'bthome');
 assert.match(p.fields.summary, /^“Shed” · BTHome: 25\.\d+ °C · set 5$/); assert.ok(p.meanKHz != null && p.rssiDbfs != null);
 // through the page's decode path, and the filter
-r = decodeFrame(onAir(AUX, 5, 2414, { seed: 4 }), 'ble-adv', EXT); assert.equal(r.packets[0]?.channel, 5); assert.equal(r.packets[0].mhz, 2414, 'even on the centre frequency of the board');
+r = decodeFrame(onAir(AUX, 5, 2414, { seed: 4 }), 'ble-adv', EXT); assert.equal(r.packets[0]?.channel, 5); assert.equal(r.packets[0].mhz, 2414, 'even on the center frequency of the board');
 for (const [text, want] of [['type == aux', true], ['ch == 5', true], ['proto == ble', true], ['name == shed', true], ['payload == bthome', true], ['type == adv', false]]) assert.equal(compile(text).test({ ...r.packets[0], _decoder: 'ble-adv' }, [], {}), want, text);
 // a scan request to an extended advertiser, on a data channel
 r = decodeBle(onAir(pduOf(3, [1, 2, 3, 4, 5, 6, ...adva]), 30, 2466, { seed: 5 }), undefined, EXT); assert.equal(r.packets[0].type, 'AUX_SCAN_REQ'); assert.equal(r.packets[0].addr, 'C6:BA:4D:F7:89:50');

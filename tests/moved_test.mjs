@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The rename of 28 December 2026 (espsdr-web -> yet-another-esp32-sdr): what a browser remembered
+// The rename of December 28, 2026 (espsdr-web -> yet-another-esp32-sdr): what a browser remembered
 // moves across once, and files written under the old name are still read.
 //   node tests/moved_test.mjs
 import assert from 'node:assert/strict';

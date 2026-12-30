@@ -10,7 +10,7 @@
  *   - a capture is a ~0.2–1 ms snapshot with gaps between them, so this is a
  *     sample of the air, not a continuous duty cycle;
  *   - Wi-Fi channels overlap (1 and 2 share most of their width), so
- *     neighbours always read alike — 1, 6 and 11 are the honest comparison;
+ *     neighbors always read alike — 1, 6 and 11 are the honest comparison;
  *   - the noise floor is the 20th-percentile bin, which stays noise unless
  *     more than ~80 % of the span is lit.
  */
@@ -75,7 +75,7 @@ export class OccupancyView {
     let best = null;
     chans.forEach((c, i) => {
       const h = this.hist.get(c.ch), occ = h.reduce((a, v) => a + v, 0) / h.length;
-      // Wi-Fi neighbours overlap, so only 1 / 6 / 11 compete for "busiest"
+      // Wi-Fi neighbors overlap, so only 1 / 6 / 11 compete for "busiest"
       if ((b !== BANDS.wifi || c.key) && (!best || occ > best.occ)) best = { c, occ };
       const x = slot * (i + 0.5), bh = occ * (H - padT - padB);
       ctx.fillStyle = cssVar(c.key ? '--accent' : '--muted'); ctx.globalAlpha = c.key ? 1 : 0.6;

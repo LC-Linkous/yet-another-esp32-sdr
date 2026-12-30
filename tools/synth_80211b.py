@@ -133,7 +133,7 @@ def make_burst(rng, snr_db):
     kind = rng.choice([beacon, espnow, data_frame], p=[0.4, 0.4, 0.2])
     mpdu, exp = kind(rng)
     ch = int(rng.choice(list(WIFI)))
-    center = WIFI[ch] - 1                            # channel ~ centred (+1 MHz off DC)
+    center = WIFI[ch] - 1                            # channel ~ centered (+1 MHz off DC)
     off = (WIFI[ch] - center) * 1e6
     wave = modulate(build_scrambled(mpdu))
     L = len(wave)

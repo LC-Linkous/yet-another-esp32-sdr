@@ -84,7 +84,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   const steps = report.steps, say = s => { report.summary.push(s); progress(s); };
   const stop = () => { if (cancelled()) { report.cancelled = true; return true; } return false; };
   // On the ya-esp32-sdr receiver build every capture says which gain indices it was taken at; each step that
-  // sets gainLog to a list gets them summarised beside its levels, so level and gain are logged together.
+  // sets gainLog to a list gets them summarized beside its levels, so level and gain are logged together.
   let gainLog = null;
   const capture = async over => { const cap = await radio.capture({ ...base, ...over }); if (cap.gainUsed && gainLog) gainLog.push(cap.gainUsed); return cap; };
   const gainSummary = () => {
@@ -364,14 +364,14 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
 
   if (radio.failed) say('The link was lost during the test: ' + message(radio.failed));
   report.health = radio.health ? { ...radio.health } : null;
-  if (report.cancelled) say('Cancelled before the end; the steps above are complete as far as they go.');
-  // One file to hand over: a .tar holding each recording as its own .sigmf archive (extract one to replay it in the page).
+  if (report.cancelled) say('Canceled before the end; the steps above are complete as far as they go.');
+  // One file at hand over: a .tar holding each recording as its own .sigmf archive (extract one to replay it in the page).
   const recording = recordings.length ? { name: `ya-esp32-sdr-selftest-recordings-${who}-${report.generated.replace(/[:T]/g, '-').slice(0, 19)}.tar`, bytes: tar(recordings.map(r => ({ name: r.name, bytes: r.bytes }))), files: recordings.map(r => r.name) } : null;
   report.recordings = recording ? recording.files : [];
   return { report, recording };
 }
 
-/** The Diagnostics-tab UI. `run(options, progress, cancelled)` is supplied by the page and wraps runSelfTest. */
+/** The Diagnostics-tab UI. `run(options, progress, canceled)` is supplied by the page and wraps runSelfTest. */
 export function initSelfTest({ log, session, run }) {
   const ui = { run: $('#stRun'), quick: $('#stDecoders'), cancel: $('#stCancel'), json: $('#stDownload'), rec: $('#stRecording'), status: $('#stStatus'), summary: $('#stSummary'),
     label: $('#stLabel'), ch: $('#stApChannel'), width: $('#stApWidth'), reset: $('#stReset'), scale: $('#stScale') };
@@ -395,13 +395,13 @@ export function initSelfTest({ log, session, run }) {
       result = await run({ label: ui.label.value.trim(), apChannel: ui.ch.value ? Number(ui.ch.value) : null, apWidth: ui.width.value ? Number(ui.width.value) : null, reset: ui.reset.checked, decoderScale: Number(ui.scale.value) || 1, only },
         text => { ui.status.textContent = text; }, () => cancel);
       for (const line of result.report.summary) { const li = document.createElement('li'); li.textContent = line; ui.summary.appendChild(li); log('[self-test] ' + line); }
-      ui.status.textContent = (result.report.cancelled ? 'Cancelled. ' : 'Done. ') + 'Download the JSON' + (result.recording ? ` and the recordings (${result.recording.files.length} in one file).` : '.');
+      ui.status.textContent = (result.report.cancelled ? 'Canceled. ' : 'Done. ') + 'Download the JSON' + (result.recording ? ` and the recordings (${result.recording.files.length} in one file).` : '.');
     } catch (e) { ui.status.textContent = 'Self-test failed: ' + message(e); log('⚠ [self-test] ' + message(e)); }
     busy = false; refresh();
   };
   ui.run.addEventListener('click', () => start(null));
   ui.quick.addEventListener('click', () => start('decoders'));
-  ui.cancel.addEventListener('click', () => { cancel = true; ui.status.textContent = 'Cancelling after the current step…'; });
+  ui.cancel.addEventListener('click', () => { cancel = true; ui.status.textContent = 'Canceling after the current step…'; });
   ui.json.addEventListener('click', () => {
     if (!result) return;
     const r = result.report, who = (r.label || r.board.family || 'board').toLowerCase().replace(/[^a-z0-9]+/g, '-');

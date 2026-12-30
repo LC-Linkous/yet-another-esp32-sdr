@@ -53,7 +53,7 @@ const zero = decodeFrame({ iq: new Float32Array(bursts[0].iq.length), rateHz: bu
 noisePackets = zero.packets.length;
 assert.equal(noisePackets, 0, 'silent burst yields no OFDM packet');
 
-// --- 5 GHz: the same frames, presented as if the capture were centred on a 5 GHz channel ---
+// --- 5 GHz: the same frames, presented as if the capture were centered on a 5 GHz channel ---
 {
   const b = bursts[0], e = expected[0];
   const chMHz = { 1: 2412, 6: 2437, 11: 2462 }[e.channel];
@@ -64,9 +64,9 @@ assert.equal(noisePackets, 0, 'silent burst yields no OFDM packet');
   assert.equal(at5.packets[0].width, 20);
   assert.equal(WIFI5_CHANNELS.length, 25); assert.deepEqual(WIFI5_CHANNELS[0], { ch: 36, mhz: 5180 }); assert.deepEqual(WIFI5_CHANNELS.at(-1), { ch: 165, mhz: 5825 });
 
-  // --- a 40 MHz frame: the same 20 MHz preamble on two neighbouring channels at once ---
+  // --- a 40 MHz frame: the same 20 MHz preamble on two neighboring channels at once ---
   // Build it from the fixture: bring the frame to 40 MS/s, then place one copy 10 MHz
-  // below the centre and one 10 MHz above, as a 40 MHz transmitter's legacy header is.
+  // below the center and one 10 MHz above, as a 40 MHz transmitter's legacy header is.
   const base20 = channelize(b.iq, b.rate, chMHz * 1e6 - b.centerHz, 20e6, 9e6);          // the frame alone, at baseband
   const n = base20.i.length, up = new Float32Array(n * 4);
   const taps = Array.from({ length: 31 }, (_, k) => { const x = (k - 15) / 2; return (x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x)) * (0.54 - 0.46 * Math.cos(2 * Math.PI * k / 30)); });
@@ -92,7 +92,7 @@ assert.equal(noisePackets, 0, 'silent burst yields no OFDM packet');
   assert.equal(four.length, 1); assert.equal(four[0].width, 80); assert.equal(four[0].channel, '36–48'); assert.equal(four[0].rssiDbfs, -20, 'the strongest copy is kept');
   assert.equal(mergeWide([pk(36, 5180), pk(40, 5200, { len: 301 })]).length, 2, 'different length: two frames');
   assert.equal(mergeWide([pk(36, 5180), pk(40, 5200, { start: 900 })]).length, 2, 'different instant: two frames');
-  assert.equal(mergeWide([pk(36, 5180), pk(44, 5220)]).length, 2, 'not neighbours: two frames');
+  assert.equal(mergeWide([pk(36, 5180), pk(44, 5220)]).length, 2, 'not neighbors: two frames');
   assert.equal(mergeWide([pk(1, 2412), pk(6, 2437)]).length, 2, '2.4 GHz channels are 25 MHz apart and never merge');
   assert.deepEqual(mergeWide([]), []);
 }

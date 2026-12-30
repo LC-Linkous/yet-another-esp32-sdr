@@ -1,6 +1,6 @@
 // packetSamples: from a wideband burst holding one narrow packet, recover just
 // that packet's samples. The synthetic packet is BPSK 2 MHz off the capture
-// centre, on for a quarter of the burst, under wideband noise.
+// center, on for a quarter of the burst, under wideband noise.
 //   node tests/constellation_test.mjs
 import { packetSamples, packetChannelMHz } from '../web/js/ui/constellation.js';
 import assert from 'node:assert/strict';
@@ -20,10 +20,10 @@ for (let k = 0; k < N; k++) {
   iq[2 * k] = re; iq[2 * k + 1] = im;
 }
 const frame = { iq, rate, center };
-const packet = { decoder: 'ble-adv', channel: 38 };                       // BLE 38 is 2426 MHz: +2 MHz from the centre
+const packet = { decoder: 'ble-adv', channel: 38 };                       // BLE 38 is 2426 MHz: +2 MHz from the center
 assert.equal(packetChannelMHz(packet), 2426);
 assert.equal(packetChannelMHz({ decoder: 'wifi-ofdm', channel: 36 }), 5180, '5 GHz channels resolve too');
-assert.equal(packetChannelMHz({ decoder: 'wifi-ofdm', channel: '36–40', mhz: 5190 }), 5190, 'a merged frame carries its own centre');
+assert.equal(packetChannelMHz({ decoder: 'wifi-ofdm', channel: '36–40', mhz: 5190 }), 5190, 'a merged frame carries its own center');
 assert.equal(packetChannelMHz({ decoder: 'nope', channel: 1 }), null);
 
 const r = packetSamples(frame, packet);

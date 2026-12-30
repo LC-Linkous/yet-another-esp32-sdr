@@ -12,10 +12,10 @@ import { heat, onColormap } from './waterfall.js';
 import { Cal } from './cal.js';
 
 let HEAT = Array.from({ length: 256 }, (_, i) => heat(i / 255));
-onColormap(() => { HEAT = Array.from({ length: 256 }, (_, i) => heat(i / 255)); });   // the persistence display uses the waterfall's colours
+onColormap(() => { HEAT = Array.from({ length: 256 }, (_, i) => heat(i / 255)); });   // the persistence display uses the waterfall's colors
 const PERSIST_DECAY = 0.94;   // per frame: a hit fades to ~10 % in about 40 frames
 // Equivalent noise bandwidth of the Hann window, in bins. Summing bins
-// over-counts spread-out power by this much, because neighbouring bins'
+// over-counts spread-out power by this much, because neighboring bins'
 // windows overlap; dividing by it makes "power between markers" honest.
 const HANN_ENBW = 1.5;
 

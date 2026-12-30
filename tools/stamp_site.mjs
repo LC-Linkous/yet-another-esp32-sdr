@@ -8,7 +8,7 @@
  * The pages are plain ES modules with no build step. A browser keeps each
  * script file for a while, each on its own clock, so after a deploy it could
  * run the new page with an old copy of a file that page imports (seen on
- * 28 December 2026: the new Firmware page with the old Check hardware tab).
+ * December 28, 2026: the new Firmware page with the old Check hardware tab).
  * The cure is the usual one: put the version in every address. This is done
  * here, on the copy that is deployed, and never in the repository:
  *

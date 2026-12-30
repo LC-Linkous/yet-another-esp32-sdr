@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A made-up LTE downlink for the cell search test: 72 subcarriers (the narrowest carrier, 1.4 MHz) with the two
-// synchronisation signals where TS 36.211 puts them and random QPSK everywhere else. It uses the decoder's own
+// synchronization signals where TS 36.211 puts them and random QPSK everywhere else. It uses the decoder's own
 // sequence functions, so it shows the search finds what it is built to find; only a real cell shows the sequences are right.
 import { pss, sss } from '../../web/js/decode/lte.js';
 import { rng } from './synth_track.mjs';
@@ -8,7 +8,7 @@ import { rng } from './synth_track.mjs';
 const TS = 1 / 30.72e6, DF = 15000;
 /**
  * { rate, n, nid1, nid2, duplex 'FDD'|'TDD', cp 'normal'|'extended', startUs (where in the 10 ms frame the capture begins),
- *   offsetHz (carrier against the capture's centre, board error included), amp (rms of the signal), seed }
+ *   offsetHz (carrier against the capture's center, board error included), amp (rms of the signal), seed }
  * Returns interleaved I/Q of n samples (signal only: add noise to taste).
  */
 export function lteSignal({ rate = 16e6, n = 16380, nid1 = 0, nid2 = 0, duplex = 'FDD', cp = 'normal', startUs = 0, offsetHz = 0, amp = 0.1, seed = 1 } = {}) {

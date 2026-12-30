@@ -44,7 +44,7 @@ export const WIFI5_CHANNELS = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 11
 /**
  * A 40 or 80 MHz transmission repeats its legacy preamble and L-SIG on every
  * 20 MHz channel it covers, so one frame shows up as the same header, at the
- * same instant, on neighbouring channels. Fold those copies into one packet
+ * same instant, on neighboring channels. Fold those copies into one packet
  * that says how wide it was. `start` is the preamble position in 20 MS/s
  * samples; copies of one frame agree to within a few samples.
  * Channels 20 MHz apart only exist at 5 GHz, so 2.4 GHz results pass through.
@@ -235,7 +235,7 @@ function decodeLSig(I, Q) {
   conf /= 48;
   const coded = new Array(48); for (let k = 0; k < 48; k++) coded[k] = soft[PERM[k]];
   const sig = parseSignal(viterbi(coded, 24));
-  // _work: what the data-symbol view needs to carry on from here (x is frequency-corrected, indexed from p0)
+  // _work: what the data-symbol view needs to continue from here (x is frequency-corrected, indexed from p0)
   const sigEq = new Float32Array(96); for (let i = 0; i < 48; i++) { const e = cmul(w, eq[sc2bin(DATA_SC[i])]); sigEq[2 * i] = e[0]; sigEq[2 * i + 1] = e[1]; }
   return { ...sig, detStart: p0, detMetric: det.metric, bpskConf: conf, _work: { x, H, sigStart, cfo: coarse + fine, sigEq } };
 }
@@ -243,7 +243,7 @@ function decodeLSig(I, Q) {
 // ---- reading past the first header ----
 // Three things can follow L-SIG at 6 Mbit/s, and each is read the same way: BPSK symbols of 48 coded bits,
 // interleaved, rate 1/2. What differs is the axis the BPSK sits on and what the bits mean.
-/** One equalised symbol's 48 soft coded bits, de-interleaved. axis 0: ordinary BPSK (I); 1: turned 90 degrees (Q). */
+/** One equalized symbol's 48 soft coded bits, de-interleaved. axis 0: ordinary BPSK (I); 1: turned 90 degrees (Q). */
 function softBits(sym, axis) { const out = new Float64Array(48); for (let k = 0; k < 48; k++) out[k] = sym.eq[2 * PERM[k] + axis]; return out; }
 const field = (b, at, n) => { let v = 0; for (let i = 0; i < n; i++) v |= b[at + i] << i; return v; };
 
@@ -285,7 +285,7 @@ export function parseVhtSigA(symbols) {
 }
 // Every legacy rate (17.3.5): bits per subcarrier, and the coding rate reached by leaving out some of the rate-1/2 bits.
 const MODES = { 6: [1, 1, 2], 9: [1, 3, 4], 12: [2, 1, 2], 18: [2, 3, 4], 24: [4, 1, 2], 36: [4, 3, 4], 48: [6, 2, 3], 54: [6, 3, 4] };
-const KMOD = { 1: 1, 2: Math.SQRT2, 4: Math.sqrt(10), 6: Math.sqrt(42) };          // what an equalised point is multiplied by to land on the odd integers
+const KMOD = { 1: 1, 2: Math.SQRT2, 4: Math.sqrt(10), 6: Math.sqrt(42) };          // what an equalized point is multiplied by to land on the odd integers
 const deinterleavers = {};
 /** For each coded bit k of a symbol, where it sits among the symbol's interleaved bits. */
 function deinterleaver(nbpsc) {

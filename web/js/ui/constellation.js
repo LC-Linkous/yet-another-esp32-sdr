@@ -5,7 +5,7 @@
  * The raw scatter shows every sample of a capture across the whole span, so
  * a packet on one narrow channel is buried in everything else. This takes the
  * burst a packet was decoded from, isolates the packet's channel the same way
- * its decoder does (mix to the channel centre, low-pass, decimate), and keeps
+ * its decoder does (mix to the channel center, low-pass, decimate), and keeps
  * only the stretch where that channel is above its own noise, which is the
  * packet. What is left is that packet's constellation: a ring for BLE's FSK,
  * two clusters for 1 Mbit/s Wi-Fi, a filled disc for OFDM.
@@ -31,7 +31,7 @@ const CHANNEL = {
   'wifi-ofdm': { rate: 20e6, cutoff: 9e6, band: ['wifi', 'wifi5'] },
 };
 
-/** The packet's channel centre in MHz, from the packet itself or the channel tables. */
+/** The packet's channel center in MHz, from the packet itself or the channel tables. */
 export function packetChannelMHz(p) {
   if (typeof p.mhz === 'number') return p.mhz;
   for (const id of CHANNEL[p.decoder]?.band || []) {
@@ -85,7 +85,7 @@ export function packetSamples(frame, p, maxPoints = 6000) {
 
 /**
  * A Wi-Fi OFDM frame as its subcarriers: the 48 data subcarriers of each
- * data symbol after equalising, which is where BPSK, QPSK and QAM become
+ * data symbol after equalizing, which is where BPSK, QPSK and QAM become
  * visible (the plain scatter of an OFDM frame is a featureless disc).
  * @returns null if the packet is not OFDM or its header cannot be found again;
  *          else { iq (scaled for the plot), ideal (same scale), scale, sub (everything ofdmSubcarriers measured), channelI/Q, offset }
@@ -109,13 +109,13 @@ const list = a => Array.from(a, r6);
 
 /**
  * Everything about one packet's samples, with nothing scaled, gated or
- * equalised away: each stage is given as measured, next to the numbers the
+ * equalized away: each stage is given as measured, next to the numbers the
  * next stage applied to it.
  *   capture    the samples as the board sent them, for the stretch the frame covers (full scale = 1)
  *   channel    the packet's channel after mixing and low-pass filtering
  *   gate       which channel samples the "Selection" scatter kept, and the factor it scaled them by
  *   ofdm       for Wi-Fi OFDM: frequency offset, channel estimate, and per data symbol the raw FFT
- *              bins, the pilot phase and the equalised subcarriers
+ *              bins, the pilot phase and the equalized subcarriers
  * Complex series are interleaved [re, im, re, im, ...].
  */
 export function packetExport(frame, p, { version = 'dev' } = {}) {
@@ -125,7 +125,7 @@ export function packetExport(frame, p, { version = 'dev' } = {}) {
   const pair = (I, Q, a, b) => { const o = []; for (let k = a; k < b; k++) o.push(r6(I[k]), r6(Q[k])); return o; };
   const out = {
     tool: 'yet-another-esp32-sdr', kind: 'packet-samples', format: 1, version, exported: new Date().toISOString(),
-    note: 'Nothing here is normalised. Each stage is the data as measured; scale factors and corrections are listed beside the stage they were applied after. Complex series are interleaved [re, im, ...].',
+    note: 'Nothing here is normalized. Each stage is the data as measured; scale factors and corrections are listed beside the stage they were applied after. Complex series are interleaved [re, im, ...].',
     packet: Object.fromEntries(Object.entries(p).filter(([k, v]) => k !== 'raw' && typeof v !== 'function')),
     capture: { seq: frame.seq ?? p.burst ?? null, sampleRateHz: frame.rate, centreMHz: frame.center, bits: frame.bits ?? null, gain: frame.gain ?? null, fullScale: 1,
       firstSample: c0, samples: list(frame.iq.subarray(2 * c0, 2 * c1)) },
@@ -140,7 +140,7 @@ export function packetExport(frame, p, { version = 'dev' } = {}) {
       rateMbps: s.rate, lengthBytes: s.length, modulation: s.modulation, frameFormat: s.format, frameStartSample: o.offset + s.start,
       frequencyOffsetHz: r6(s.cfoHz), evmDb: r6(s.evmDb), evmNote: 'against the nearest ideal point, so it flatters dense constellations at low SNR',
       symbolsInFrame: s.symbolsInFrame, symbolsInCapture: s.symbols.length, dataSubcarriers: s.dataSubcarriers, pilotSubcarriers: s.pilotSubcarriers,
-      binOrder: 'FFT order: bin 0 is the channel centre, bins 1..31 above it, bins 33..63 below it (bin 64 + m for subcarrier m < 0)',
+      binOrder: 'FFT order: bin 0 is the channel center, bins 1..31 above it, bins 33..63 below it (bin 64 + m for subcarrier m < 0)',
       channelEstimate: list(s.channel), headerSymbolEqualised: list(s.signal), plotScale: r6(o.scale), idealPoints: idealPoints(s.modulation),
       symbols: s.symbols.map(y => ({ n: y.n, pilotPhaseRad: r6(y.pilotPhaseRad), pilotLevel: r6(y.pilotLevel), rawBins: list(y.raw), equalised: list(y.eq) })),
     };

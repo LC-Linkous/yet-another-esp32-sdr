@@ -28,7 +28,7 @@ const dsp = record.submodules['components/esp-dsp'];
 assert.ok(/^[0-9a-f]{40}$/.test(dsp.commit) && read('UPSTREAM.md').includes(dsp.commit), 'the library that is fetched, not stored, is pinned and documented');
 assert.ok(read('.gitmodules').includes('components/esp-dsp') && root('.gitignore').includes('firmware/sdr-xw/components/esp-dsp/'));
 
-// ---- their licence and credits are kept ----
+// ---- their license and credits are kept ----
 assert.ok(!record.changed.includes('LICENSE') && read('LICENSE').includes('GNU GENERAL PUBLIC LICENSE') && read('LICENSE').includes('Version 3, 29 June 2007'));
 assert.ok(read('README.md').includes('## Contributors') && read('README.md').includes('GPL-3.0-or-later'));
 assert.ok(read('README.md').startsWith('> **This is a modified copy of ESP-SDR**'), 'the first thing a reader of the directory sees');
@@ -45,7 +45,7 @@ for (const path of record.added) assert.ok(/Copyright \(C\) 2026 LC Linkous/.tes
 {
   const changes = read('CHANGES.md');
   const entries = changes.split(/\n(?=## \d+\. )/).slice(1), named = new Set();
-  const N = 7; assert.equal(entries.length, N);
+  const N = 8; assert.equal(entries.length, N);
   entries.forEach((entry, i) => {
     assert.ok(entry.startsWith(`## ${N - i}. `), 'newest first, numbered');
     const files = entry.slice(entry.lastIndexOf('\nFiles: ')).split('\n## ')[0];
@@ -55,6 +55,14 @@ for (const path of record.added) assert.ok(/Copyright \(C\) 2026 LC Linkous/.tes
   });
   assert.deepEqual([...named].sort(), [...record.changed, ...record.added].sort(), 'the entries name exactly the files recorded as changed or added');
   assert.ok(!/patches\//.test(changes) && !/patches\//.test(read('UPSTREAM.md')), 'no patch files: the directory is the source and this file is the record');
+}
+
+// ---- a build names its profile from the settings file it is built with, so each catalogue entry must be nameable that way ----
+{
+  const cmake = read('main/CMakeLists.txt'); assert.ok(cmake.includes('MATCHES "sdkconfig\\\\.defaults\\\\.(${IDF_TARGET}[a-z0-9]*)$"') && cmake.includes('--profile "${esp_sdr_profile}"') && !cmake.includes('--profile "${IDF_TARGET}"'));
+  const xwProfiles = JSON.parse(root('firmware/index.json')).images.find(i => i.id === 'sdr-xw').profiles, catalogue = JSON.parse(read('firmware-targets.json')).profiles;
+  for (const id of xwProfiles) { const p = catalogue.find(c => c.id === id), file = p.sdkconfig || 'sdkconfig.defaults.' + p.target, m = new RegExp(`sdkconfig\\.defaults\\.(${p.target}[a-z0-9]*)$`).exec(file);
+    assert.equal(m && m[1], id, `${id}: built from ${file}, the build would call itself ${m && m[1]}`); assert.ok(read(file).length > 0); }
 }
 
 // ---- line ends do not matter, content does ----

@@ -31,7 +31,7 @@ assert.match(nextStep(p), /No band follows the change so far, so make the change
 p = checkProgress(['a', 'b', 'a', 'b', 'a', 'b', 'a', 'b'], [v('unsteady', 4), v('none', 4)], 'unclear'); assert.equal(p.spent, true);
 assert.match(nextStep(p), /no band has passed/);
 
-// the S3 run of 28 December: 4 + 3 readings, "My band" passed, four bands follow so far and want 4 to 6 of each
+// the S3 run of December 28: 4 + 3 readings, "My band" passed, four bands follow so far and want 4 to 6 of each
 p = checkProgress(['a', 'b', 'a', 'a', 'b', 'b', 'a'], [v('likely', 5), v('likely', 4), v('likely', 5), v('likely', 6), v('quiet', null), v('quiet', null), v('follows', 3)], 'pass');
 assert.deepEqual([p.passed, p.target, p.left, p.short, p.unsettled], [true, 6, 5, 4, 4], 'good enough, and the bar now shows what the yellow bands would take');
 assert.equal(nextStep(p), 'Good enough: one band has passed. 5 more readings would settle the bands in yellow that follow so far.');

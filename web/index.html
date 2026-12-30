@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.70.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.70.0">
+<script src="js/look.js?v=1.72.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.72.0">
 </head>
 <body>
 <div class="wrap">
@@ -155,7 +155,7 @@
   <div>
     <label for="hold">Trace</label>
     <select id="hold"><option value="live" selected>Live</option><option value="peak">+ peak hold (decays)</option><option value="max">+ max hold (frozen)</option><option value="min">+ min hold (frozen)</option></select>
-    <label class="inline" title="Colour each point by how often the spectrum has been there lately — rare bursts stay visible under the trace"><input type="checkbox" id="persist"> persistence</label>
+    <label class="inline" title="Color each point by how often the spectrum has been there lately — rare bursts stay visible under the trace"><input type="checkbox" id="persist"> persistence</label>
     <button id="holdreset" class="small" disabled>Reset hold</button>
   </div>
       </div>
@@ -165,9 +165,9 @@
       <div class="controls row decctl">
       <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi OFDM airtime (2.4 and 5 GHz)</option><option value="nrf24" title="Nordic Enhanced ShockBurst at 1 and 2 Mbit/s: older wireless mice and keyboards, radio control, hobby links. Found by energy, preamble, length and CRC, on whichever whole megahertz in the span is busy.">nRF24 (Enhanced ShockBurst)</option><option value="ant" title="ANT+ sensors on 2457 MHz: heart-rate straps, bike power meters, speed and cadence sensors. Shows the sensor's number and kind, and the heart rate or power it sends.">ANT+ sensors</option><option value="bt-classic" title="Bluetooth Classic (headsets, speakers, car kits): finds the access code that starts every packet and shows the part of the address it is made from. Says that devices are near, how many and how strong; reads nothing they send.">Bluetooth Classic (presence)</option><option value="lte" title="Tune to an LTE downlink (the survey shows them near 1.9, 2.1 and 2.5 GHz). Finds the cell's two sync signals and shows the cell's identity and how far off this board's tuning is. A sync signal comes every 5 ms, so most captures hold none.">LTE cell search</option></select>
       <label class="inline" title="Steps across the decoder's channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
-      <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Untick to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
-      <label class="inline" hidden title="Bluetooth 5 extended advertising sends a short pointer on 37, 38 or 39 and the advertisement itself on one of the other 37 channels. Ticked, the decoder also looks on every such channel inside the span (1M only). It costs decoding time for each channel, so leave it off unless you are after these. A wider sample rate holds more channels."><input type="checkbox" id="decBleExt"> Extended (other channels)</label>
-      <label class="inline" hidden title="Bluetooth 5 long range (the Coded PHY): each bit is sent as 8 or 2 symbols. Ticked, the decoder also looks for these on the channels it is looking at. A packet at 8 symbols a bit lasts 1.2 to 1.6 ms, so it is read whole only where a capture is that long (an ESP32-C5 at 8 MS/s or less); elsewhere it is shown as found and cut off."><input type="checkbox" id="decBleCoded"> Long range (coded)</label>
+      <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Uncheck to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
+      <label class="inline" hidden title="Bluetooth 5 extended advertising sends a short pointer on 37, 38 or 39 and the advertisement itself on one of the other 37 channels. Checked, the decoder also looks on every such channel inside the span (1M only). It costs decoding time for each channel, so leave it off unless you are after these. A wider sample rate holds more channels."><input type="checkbox" id="decBleExt"> Extended (other channels)</label>
+      <label class="inline" hidden title="Bluetooth 5 long range (the Coded PHY): each bit is sent as 8 or 2 symbols. Checked, the decoder also looks for these on the channels it is looking at. A packet at 8 symbols a bit lasts 1.2 to 1.6 ms, so it is read whole only where a capture is that long (an ESP32-C5 at 8 MS/s or less); elsewhere it is shown as found and cut off."><input type="checkbox" id="decBleCoded"> Long range (coded)</label>
       </div>
     </div>
   </div>
@@ -206,7 +206,7 @@
   <div class="followbar" id="followBar" hidden>
     <span><strong>Following</strong> <span id="followText" role="status"></span></span>
     <span class="paneltools">
-      <label class="inline" id="followCarryLabel" title="Some devices change their address every few minutes so that they cannot be tracked. Ticked, the follow moves to a new address when its advertising data is identical, the old address has fallen silent and the new one was never heard before; each time it does, the log says why. It can be wrong: two identical devices swapping places would fool it. Unticked, the follow stays on the one address."><input type="checkbox" id="followCarry"> carry over when its address changes</label>
+      <label class="inline" id="followCarryLabel" title="Some devices change their address every few minutes so that they cannot be tracked. Checked, the follow moves to a new address when its advertising data is identical, the old address has fallen silent and the new one was never heard before; each time it does, the log says why. It can be wrong: two identical devices swapping places would fool it. Unchecked, the follow stays on the one address."><input type="checkbox" id="followCarry"> carry over when its address changes</label>
       <button id="followTune" class="small" title="Tune to the frequency it was last heard on and stop the decoder hopping between channels. On the ya-esp32-sdr build of the receiver, also send only captures where a signal starts.">Tune to it</button>
       <button id="followViews" class="small" title="Set the I/Q scatter and the time domain to Selection, so they show this device's packets instead of every capture. Change them back in each view.">Show its packets in the views</button>
       <button id="followStop" class="small primary">Stop following</button>
@@ -248,7 +248,7 @@
       <h3 class="subhead">Markers</h3>
       <span id="mkCount" class="hint"></span>
       <button id="mkPeak" class="small" title="Place a marker on the strongest signal in the span. Press again for the next strongest.">Add at peak</button>
-      <button id="mkCentre" class="small" title="Place a marker at the centre of the span">Add at centre</button>
+      <button id="mkCentre" class="small" title="Place a marker at the center of the span">Add at center</button>
       <button id="mkClear" class="small" disabled>Clear</button>
       <button id="mkCsv" class="small" disabled title="Download the table as CSV">CSV</button>
       <span id="mkEmpty" class="hint">Shift-click the spectrum to place a marker (up to 8); shift-click a marker to remove it. Two markers shade a range and measure the power in it.</span>
@@ -308,7 +308,7 @@
       <label class="inline" title="A channel counts as busy in a capture when its average power is this far above the noise floor">Busy above floor <select id="occthr"><option value="6">+6 dB</option><option value="10" selected>+10 dB</option><option value="15">+15 dB</option></select></label>
       <label class="inline" title="How many recent captures the percentages cover">Over the last <select id="occwin"><option value="50">50</option><option value="200" selected>200</option><option value="1000">1000</option></select> captures</label>
     </div>
-    <canvas id="occupancy" title="Share of recent captures in which each channel was busy. Neighbouring Wi-Fi channels overlap, so 1, 6 and 11 are the fair comparison."></canvas>
+    <canvas id="occupancy" title="Share of recent captures in which each channel was busy. Neighboring Wi-Fi channels overlap, so 1, 6 and 11 are the fair comparison."></canvas>
     <div class="spechint" id="occreadout"></div>
   </div>
   <div class="viewblock" data-view="time" data-label="Time domain">
@@ -322,9 +322,9 @@
   </div>
   <div class="viewblock" data-view="iq" data-label="I/Q scatter">
     <div class="viewtools">
-      <label class="inline" title="Live: every sample of each capture, across the whole span. Selection: only the samples of the selected packet, on its own channel, while it was on the air. Per subcarrier: for a Wi‑Fi OFDM frame, its data subcarriers after equalising, where BPSK, QPSK and QAM show as separate points.">Shows <select id="iqMode"><option value="raw" selected>Live</option><option value="packet">Selection</option><option value="ofdm">Selection, per subcarrier (Wi‑Fi OFDM)</option></select></label>
+      <label class="inline" title="Live: every sample of each capture, across the whole span. Selection: only the samples of the selected packet, on its own channel, while it was on the air. Per subcarrier: for a Wi‑Fi OFDM frame, its data subcarriers after equalizing, where BPSK, QPSK and QAM show as separate points.">Shows <select id="iqMode"><option value="raw" selected>Live</option><option value="packet">Selection</option><option value="ofdm">Selection, per subcarrier (Wi‑Fi OFDM)</option></select></label>
       <label class="inline" title="While a device is followed and this view is on Selection: the last 30 packets from it stay faintly behind the current one, so drift and spread show."><input type="checkbox" id="iqTrail" checked> Trail</label>
-      <button id="iqExport" class="small" title="Download the selected packet's samples at every stage: as captured, after channel filtering, and for OFDM the raw FFT bins, the channel estimate and the equalised subcarriers. Nothing is normalised; scale factors are listed, not applied.">Export packet data</button>
+      <button id="iqExport" class="small" title="Download the selected packet's samples at every stage: as captured, after channel filtering, and for OFDM the raw FFT bins, the channel estimate and the equalized subcarriers. Nothing is normalized; scale factors are listed, not applied.">Export packet data</button>
     </div>
     <canvas id="iq" width="300" height="300"></canvas>
     <div class="spechint" id="iqreadout">Raw samples, one dot each. The scatter stays uncorrected even with image reject on.</div>
@@ -337,7 +337,7 @@
     <div class="spechint" id="levelreadout"></div>
   </div>
   <div class="viewblock" data-view="heard" data-label="When heard">
-    <canvas id="heardView" title="A tick for each decoded packet of each traced device, and how long ago it was last heard"></canvas>
+    <canvas id="heardView" title="A check for each decoded packet of each traced device, and how long ago it was last heard"></canvas>
     <div class="spechint" id="heardreadout"></div>
   </div>
   <div class="viewblock" data-view="boards" data-label="Boards">
@@ -408,7 +408,7 @@
     <div class="spechint" id="trackreadout">Follow a device (open a packet and press Follow this device) to see each of its packets here over time.</div>
     <div class="anomlog">
       <label class="inline" title="Keeps a record of what was followed and flagged, one line per event. In Chrome and Edge on a computer it is added to a file you choose every few seconds, so a long run survives a closed tab; elsewhere it is kept in memory until you download it."><input type="checkbox" id="evlogOn"> Keep a log</label> <span class="where where-tab" title="Held in this tab while it is open, up to a limit. Nothing is written until you press Download log.">held in this tab</span>
-      <label class="inline" title="Unticked (the default), every address is written as a stand-in such as device-1: the same one for the same device throughout the log, and meaningless outside it; advertised names are left out. Such a log can be shown or shared. Tick this for your own devices, when you want the real addresses. It is chosen when a log starts."><input type="checkbox" id="evlogReal"> with real addresses (my own devices)</label>
+      <label class="inline" title="Unchecked (the default), every address is written as a stand-in such as device-1: the same one for the same device throughout the log, and meaningless outside it; advertised names are left out. Such a log can be shown or shared. Check this for your own devices, when you want the real addresses. It is chosen when a log starts."><input type="checkbox" id="evlogReal"> with real addresses (my own devices)</label>
       <button id="evlogDownload" class="small" disabled data-where="file" title="The log so far, as a file">Download log</button>
       <span id="evlogState" class="hint" role="status"></span>
     </div>
@@ -418,7 +418,7 @@
     </div>
     <div class="anomlog">
       <button id="drMake" class="small" title="One page on the followed device's transmitter, from every packet in the track: carrier offset and drift, deviation, modulation error, level, power ramp, sending interval and channels.">Device report</button>
-      <label class="inline" title="Unticked (the default), the report names the device by a stand-in and is safe to show. Tick it for your own devices: the report then holds the real address and name and should stay private."><input type="checkbox" id="drReal"> real address and name</label>
+      <label class="inline" title="Unchecked (the default), the report names the device by a stand-in and is safe to show. Check it for your own devices: the report then holds the real address and name and should stay private."><input type="checkbox" id="drReal"> real address and name</label>
       <button id="drOpen" class="small" disabled title="The report as a page of its own (an .html file): open it and print it, or keep it">Report as a page (.html)</button>
       <button id="drSave" class="small" disabled title="The report's figures as data">Report (.json)</button>
       <span id="drState" class="hint" role="status"></span>
@@ -494,7 +494,7 @@
     <div id="dockCensus" role="tabpanel" aria-labelledby="dockTabCensus" hidden>
       <div class="censushead">
         <strong id="censusLine" role="status">Nothing heard yet.</strong>
-        <label class="inline" title="Many devices change their address every few minutes. Ticked, an address is joined to an earlier device when its advertising data is identical, the earlier address has fallen silent and stays silent, and the new one was never heard before: the same strict rule as Follow. It can be wrong; a join can be undone with Unjoin. Unticked, every address is counted as a device."><input type="checkbox" id="censusJoin"> join changed addresses</label>
+        <label class="inline" title="Many devices change their address every few minutes. Checked, an address is joined to an earlier device when its advertising data is identical, the earlier address has fallen silent and stays silent, and the new one was never heard before: the same strict rule as Follow. It can be wrong; a join can be undone with Unjoin. Unchecked, every address is counted as a device."><input type="checkbox" id="censusJoin"> join changed addresses</label>
         <label class="inline" title="How long without a packet before a device counts as gone. A burst receiver misses most packets, so too short a time makes devices seem to leave and return.">gone after <select id="censusWindow"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="300">5 min</option><option value="900">15 min</option></select></label>
         <button id="censusClear" class="small" title="Forget everything counted so far, and every Unjoin">Start again</button>
       </div>
@@ -524,7 +524,7 @@
         </table>
       </div>
       <h3 class="subhead">Put to use in this session</h3>
-      <p class="hint">Ticked once the page has seen it happen. What is not ticked has not been tried here yet. The list goes into the report.</p>
+      <p class="hint">Checked once the page has seen it happen. What is not checked has not been tried here yet. The list goes into the report.</p>
       <div id="dgUsed" class="dgused"></div>
       <h3 class="subhead">Decoded in this session</h3>
       <div id="dgDecoded" class="hint">Nothing yet.</div>
@@ -664,7 +664,7 @@
     </div>
     </fieldset>
     <fieldset class="fwgroup"><legend>Bands</legend>
-    <p class="hint">Tick what to measure, change the edges, or add your own rows: anything from 100 to 6000 MHz is accepted by the firmware, though each chip only receives over part of that.
+    <p class="hint">Check what to measure, change the edges, or add your own rows: anything from 100 to 6000 MHz is accepted by the firmware, though each chip only receives over part of that.
       Gain is <em>mid</em>, <em>high</em> or a gain index of the board. Your table is remembered in this browser.</p>
     <div class="snfwrap"><table class="snftable hwbands"><thead><tr><th></th><th>band</th><th>first MHz</th><th>last MHz</th><th>gain</th><th></th><th></th></tr></thead><tbody id="hwBands"></tbody></table></div>
     <div class="logrow"><button id="hwAddBand" class="small" type="button">Add a band</button><button id="hwResetBands" class="small" type="button">Back to the presets</button> <span class="where where-browser" title="Your table of bands is kept in this browser's local storage on this computer. It is not a cookie and is never sent anywhere.">the table is kept in this browser</span></div>
@@ -767,8 +767,8 @@
     <fieldset class="fwgroup"><legend>Run without a computer</legend>
     <div class="logrow" id="toneKeep">
       <label class="inline check" title="On: whenever this board gets power it starts the output that is on now, with no computer attached. Off: it stays silent until told."><input type="checkbox" id="toneAuto"> start by itself at power-up</label>
-      <button class="small" id="toneSave" data-where="board" title="Store the output that is on now (or was last), the hold and repeat times, and the tick box, in the board">Save to the board</button>
-      <span class="hint">For running it from a USB power supply: start what you want, tick the box, save, then move the board.</span>
+      <button class="small" id="toneSave" data-where="board" title="Store the output that is on now (or was last), the hold and repeat times, and the checkbox, in the board">Save to the board</button>
+      <span class="hint">For running it from a USB power supply: start what you want, check the box, save, then move the board.</span>
     </div>
     </fieldset>
     <p class="hint">A carrier occupies its frequency completely while it is on: keep the hold short, the attenuation high, and stay off channels your own network uses.
@@ -890,8 +890,8 @@
         <select id="lookTone"><option value="system">Follow this computer</option><option value="dark">Dark</option><option value="light">Light</option><option value="sepia">Sepia (warm paper)</option></select>
         <label for="lookContrast">Contrast</label>
         <select id="lookContrast"><option value="system">Follow this computer</option><option value="soft">Soft</option><option value="standard">Standard</option><option value="high">High</option></select>
-        <label for="lookMap">Waterfall colours</label>
-        <select id="lookMap"><option value="classic">Classic (blue, green, yellow, red)</option><option value="viridis">Viridis (purple to yellow)</option><option value="cividis">Cividis (blue to yellow, for colour-blind eyes)</option><option value="grey">Grey</option></select>
+        <label for="lookMap">Waterfall colors</label>
+        <select id="lookMap"><option value="classic">Classic (blue, green, yellow, red)</option><option value="viridis">Viridis (purple to yellow)</option><option value="cividis">Cividis (blue to yellow, for color-blind eyes)</option><option value="grey">Gray</option></select>
         <label for="lookText">Text size</label>
         <select id="lookText"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option></select>
         <label for="lookFont">Font</label>
@@ -930,7 +930,7 @@
     <fieldset class="fwgroup"><legend>Addresses in the files you make</legend>
       <p class="wherebar"><span class="where where-browser" title="Kept in this browser's local storage on this computer. It is not a cookie: it is never sent to a website. It is gone if you clear this site's data, and other browsers and computers do not have it.">kept in this browser</span></p>
       <label class="inline check"><input type="checkbox" id="setRealAddr"> Real addresses and names by default (my own devices)</label>
-      <p class="hint">Off, which is how the page starts: the event log and the device report write stand-ins such as <code>device-1</code>, and are safe to show. On: they hold the real addresses and names, and should stay private. This sets the tick box beside each of those two; you can still change either one there. Recordings and packet exports always hold real addresses.</p>
+      <p class="hint">Off, which is how the page starts: the event log and the device report write stand-ins such as <code>device-1</code>, and are safe to show. On: they hold the real addresses and names, and should stay private. This sets the checkbox beside each of those two; you can still change either one there. Recordings and packet exports always hold real addresses.</p>
     </fieldset>
     <fieldset class="fwgroup"><legend>What this browser keeps for the page</legend>
       <p class="hint">Everything below is kept in this browser's <strong>local storage</strong> on this computer. That is not a cookie: a cookie is sent to the website with every request, and this never leaves the browser. It stays until you forget it here or clear this site's data, and another browser or computer does not have it. To move settings or setups, export them as files above. Recordings are not kept here: they go to the folder you choose, or stay in the tab.</p>
@@ -963,7 +963,7 @@
     <label class="inline" title="Optional: the 5 GHz channel your own access point is on. The decode step then listens there instead of on the strongest channel of the sweep.">Your AP's 5 GHz channel <input type="number" id="stApChannel" min="36" max="165" placeholder="e.g. 44"></label>
     <label class="inline" title="Optional: your access point's channel width, recorded in the file for comparison">width <select id="stApWidth"><option value="" selected>unknown</option><option value="20">20 MHz</option><option value="40">40 MHz</option><option value="80">80 MHz</option><option value="160">160 MHz</option></select></label>
     <label class="inline" title="How long the decoder check listens on each channel. A burst receiver hears only a few percent of the time, so with a signal source running choose 4× to catch enough of its numbered packets to count.">decoder check <select id="stScale"><option value="1" selected>normal</option><option value="4">4× longer (signal source running)</option></select></label>
-    <label class="inline check" title="Reset is the last step. Untick it to leave the board running."><input type="checkbox" id="stReset" checked> include Reset</label>
+    <label class="inline check" title="Reset is the last step. Uncheck it to leave the board running."><input type="checkbox" id="stReset" checked> include Reset</label>
   </div>
   <div class="logrow">
     <button id="stRun" class="small primary" disabled>Run self-test</button>
@@ -1020,7 +1020,7 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.70.0"></script>
-<script type="module" src="js/firmware-page.js?v=1.70.0"></script>
+<script type="module" src="js/app.js?v=1.72.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.72.0"></script>
 </body>
 </html>

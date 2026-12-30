@@ -24,7 +24,7 @@
  * seconds: 205 µs at 80 MS/s, 1024 µs at 16 MS/s. A 1 Mbps frame is long
  * (a short beacon is ~0.6 ms), so only a low capture rate fits a whole frame;
  * at a high rate the frame overruns the burst and is reported truncated. The
- * rate optimiser picks the lowest rate that still spans the ~20 MHz channel.
+ * rate optimizer picks the lowest rate that still spans the ~20 MHz channel.
  *
  * Honesty rules, as elsewhere: a frame whose FCS fails is never shown as
  * valid (it only bumps crcFails); a frame that runs past the end of the burst

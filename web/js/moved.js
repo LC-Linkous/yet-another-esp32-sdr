@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The project was called espsdr-web until 28 December 2026. What a browser
+// The project was called espsdr-web until December 28, 2026. What a browser
 // remembered under the old name (theme, layout, settings, saved filters,
 // baselines) is copied to the new name once, so nothing resets. The old
 // entries are left where they are. Loaded as a plain script at the top of

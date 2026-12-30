@@ -78,9 +78,9 @@ export function initTonePanel({ canSerial }) {
   });
   // Disconnecting turns the output off, unless the board has been set to run by itself: then it is left as it is.
   let standalone = false;
-  ui.Disconnect.addEventListener('click', async () => { clearInterval(timer); await port.close(standalone ? null : 'OFF'); setOn(false); ui.State.textContent = standalone ? 'Disconnected; the board carries on by itself.' : 'Disconnected; the output was turned off.'; ui.Status.textContent = ''; });
+  ui.Disconnect.addEventListener('click', async () => { clearInterval(timer); await port.close(standalone ? null : 'OFF'); setOn(false); ui.State.textContent = standalone ? 'Disconnected; the board continues by itself.' : 'Disconnected; the output was turned off.'; ui.Status.textContent = ''; });
   const holder = registerHolder({ tab: 'Test tone', holding: () => port.open, board: () => chip, release: async why => { clearInterval(timer); await port.close(standalone ? null : 'OFF'); setOn(false); ui.Status.textContent = '';
-    ui.State.textContent = 'Disconnected' + why + (standalone ? ' The board carries on by itself.' : ' Its output was turned off.'); } });
+    ui.State.textContent = 'Disconnected' + why + (standalone ? ' The board continues by itself.' : ' Its output was turned off.'); } });
   ui.Start.addEventListener('click', () => send(toneCommand(Number(ui.Mhz.value), Number(ui.Atten.value))));
   ui.PktStart.addEventListener('click', () => send(packetCommand(Number(ui.PktCh.value), ui.PktRate.value, Number(ui.Atten.value), 100)));
   ui.Off.addEventListener('click', async () => { try { await port.ask('OFF'); ui.State.textContent = 'Off.'; await refresh(); } catch (e) { ui.State.textContent = e.message; } });

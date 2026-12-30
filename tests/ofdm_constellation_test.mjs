@@ -1,4 +1,4 @@
-// The per-subcarrier view of a Wi-Fi OFDM frame and the "nothing normalised"
+// The per-subcarrier view of a Wi-Fi OFDM frame and the "nothing normalized"
 // packet export, on the synthetic fixture (whose payloads are real BPSK, QPSK,
 // 16-QAM and 64-QAM with pilots).
 //   node tests/ofdm_constellation_test.mjs
@@ -49,12 +49,12 @@ const ps = packetSamples(frame, p, Infinity);
 const k0 = ps.keptIndex[0] - x.channel.firstSample;
 assert.ok(Math.abs(x.channel.samples[2 * k0] * x.gate.plotScale - ps.iq[0]) < 1e-4 && x.gate.plotScale !== 1, 'the scatter is the channel samples times plotScale');
 assert.equal(x.gate.keptSamples, ps.kept);
-// 3. OFDM: equalised = raw bin / channel estimate, turned by the pilot phase. All three are in the file.
+// 3. OFDM: equalized = raw bin / channel estimate, turned by the pilot phase. All three are in the file.
 const y = x.ofdm.symbols[1], m = x.ofdm.dataSubcarriers[10], bin = (m + 64) % 64;
 const [rr, ri] = [y.rawBins[2 * bin], y.rawBins[2 * bin + 1]], [hr, hi] = [x.ofdm.channelEstimate[2 * bin], x.ofdm.channelEstimate[2 * bin + 1]];
 const hm = hr * hr + hi * hi, er = (rr * hr + ri * hi) / hm, ei = (ri * hr - rr * hi) / hm, c = Math.cos(-y.pilotPhaseRad), s = Math.sin(-y.pilotPhaseRad);
-assert.ok(Math.abs(er * c - ei * s - y.equalised[20]) < 1e-3 && Math.abs(er * s + ei * c - y.equalised[21]) < 1e-3, 'equalised can be rebuilt from the raw bins, the channel estimate and the pilot phase');
-assert.ok(Math.abs(y.equalised[20] * x.ofdm.plotScale - o.iq[96 + 20]) < 1e-4, 'the plotted point is the equalised one times plotScale');
+assert.ok(Math.abs(er * c - ei * s - y.equalised[20]) < 1e-3 && Math.abs(er * s + ei * c - y.equalised[21]) < 1e-3, 'equalized can be rebuilt from the raw bins, the channel estimate and the pilot phase');
+assert.ok(Math.abs(y.equalised[20] * x.ofdm.plotScale - o.iq[96 + 20]) < 1e-4, 'the plotted point is the equalized one times plotScale');
 assert.equal(x.ofdm.modulation, '16-QAM'); assert.equal(x.ofdm.idealPoints.length, 16); assert.equal(x.ofdm.symbols[0].rawBins.length, 128);
 assert.ok(JSON.stringify(x).length < 3e6);
 // a packet that is not OFDM: no ofdm section, the rest still there

@@ -23,7 +23,7 @@ export const CAPTURES_PER_TUNING = 16;     // many short looks: traffic that com
 export const SAMPLES = 2048;                // per look
 export const SURVEY_CAPTURES = 6;
 export const DC_GUARD_MHZ = 0.3;        // the receiver's own DC spur sits in the middle of every capture
-// Either side of the tuning that is used. It was 8 until the readings of 28 December 2026 (S3 at 40 MS/s, C5 at
+// Either side of the tuning that is used. It was 8 until the readings of December 28, 2026 (S3 at 40 MS/s, C5 at
 // 20 MS/s) showed a spur of the receiver's own 7 to 8 MHz either side of every tuning: it stood several dB out
 // of the floor wherever two tunings met, and the survey took it for a signal. 6 keeps a clear megahertz from it.
 export const MAX_HALF_MHZ = 6;
@@ -53,7 +53,7 @@ export function bandInRange(family, band) {
   return a == null || b == null ? null : a && b;
 }
 
-/** The presets for a family: bands the chip is not known to receive, and the wide optional one, are listed but not ticked. */
+/** The presets for a family: bands the chip is not known to receive, and the wide optional one, are listed but not checked. */
 export function defaultBands(family) {
   return BAND_PRESETS.map(({ optional, ...b }) => ({ ...b, use: !optional && (bandInRange(family, b) ?? b.first < 4900) }));
 }
@@ -237,7 +237,7 @@ export const surveyRetune = row => row.mhz + (row.peakMHz < row.mhz ? -SURVEY_SH
  * A signal on the air stays at its frequency when the receiver is retuned; something the receiver
  * makes itself stays at the same distance from the tuning, so it turns up at another frequency.
  *   still there at the same frequency            -> confirmed
- *   gone from there, and there at the same offset -> artefact: made by the receiver, not counted as a signal
+ *   gone from there, and there at the same offset -> artifact: made by the receiver, not counted as a signal
  *   in neither place                              -> once: traffic that came and went; still a signal, seen one time of two
  * A wide signal covers both places and is confirmed, which is right.
  */

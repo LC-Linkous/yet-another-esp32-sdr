@@ -2,7 +2,7 @@
 
 /*
  * dom.js — the small helpers every view module shares: a query shortcut,
- * CSS-variable lookup for canvas colours, DPR-aware canvas sizing, and the
+ * CSS-variable lookup for canvas colors, DPR-aware canvas sizing, and the
  * serial log writer.
  */
 

@@ -86,7 +86,7 @@ export function explain(flag, ctx = {}) {
   if (flag.kind === 'quiet') {
     // for a silence, `others.after` is what was heard from everyone else in its most recent part (ctx.recentS seconds), not since it began
     if (ctx.paused) return { cause: 'Captures are paused on this page, so nothing is being received from anyone.', evidence: { paused: true } };
-    if (ctx.newAddress) return { cause: 'It may have changed its address: a new address with the same advertising data has appeared. Tick "carry over" on the follow bar to let the follow move to it.', evidence: { new_address_with_same_data: true } };
+    if (ctx.newAddress) return { cause: 'It may have changed its address: a new address with the same advertising data has appeared. Check "carry over" on the follow bar to let the follow move to it.', evidence: { new_address_with_same_data: true } };
     if (o && o.before >= 10 && o.after === 0) return { cause: 'Nothing at all is being heard: the receiver stopped, or was paused or retuned.', evidence: { others_before: o.before, others_after: 0 } };
     if (o && o.after >= 3) return { cause: `Other devices are still heard (${o.after} packets in the last ${Math.round(ctx.recentS ?? 0) || 'few'} s): this one is out of range, switched off, or on another channel.`, evidence: { others_recent: o.after, seconds: Math.round(ctx.recentS ?? 0) } };
     return null;

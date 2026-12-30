@@ -1,5 +1,5 @@
 // The signal source's packets, as the firmware's C code builds them, put on a
-// synthetic air and run through the real decoders: is the source recognised,
+// synthetic air and run through the real decoders: is the source recognized,
 // with the right ID and sequence number?
 //   python3 tools/synth_xwsrc.py --out /tmp/xwsrc && node tests/xwsource_air_test.mjs /tmp/xwsrc
 // Without a directory it makes one itself when python3 and numpy are there,
@@ -27,15 +27,15 @@ const run = (file, id, centerMHz) => decodeFrame({ iq: load(file), rateHz: about
 const ble = run('ble.ci8', 'ble-adv', about.ble.center_mhz);
 assert.equal(ble.length, 1, 'the BLE advertisement decodes with a good checksum');
 const sb = sourceOf(ble[0]);
-assert.ok(sb, 'and is recognised as a signal source packet');
+assert.ok(sb, 'and is recognized as a signal source packet');
 assert.equal(sb.kind, 'ble'); assert.equal(sb.id, about.record.id); assert.equal(sb.seq, about.record.seq); assert.equal(sb.powerDbm, about.record.power);
 
 const z = run('z154.ci8', 'ieee802154', about.z154.center_mhz);
 assert.equal(z.length, 1, 'the 802.15.4 frame decodes with a good checksum');
 const sz = sourceOf(z[0]);
-assert.ok(sz, 'and is recognised as a signal source packet');
+assert.ok(sz, 'and is recognized as a signal source packet');
 assert.equal(sz.kind, 'z154'); assert.equal(sz.id, about.record.id & 0xff); assert.equal(sz.seq, about.record.seq & 0xffff); assert.equal(sz.seqBits, 16);
 
 // an ordinary packet from someone else is not mistaken for ours
 assert.equal(sourceOf({ decoder: 'ble-adv', raw: '4209112233445566020106' }), null);
-console.log('xwsource_air_test: the firmware\'s BLE and 802.15.4 packets decode from the air and are recognised (ID, sequence number, power)');
+console.log('xwsource_air_test: the firmware\'s BLE and 802.15.4 packets decode from the air and are recognized (ID, sequence number, power)');

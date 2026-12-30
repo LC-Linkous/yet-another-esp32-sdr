@@ -44,7 +44,7 @@ const COMPANIES = { 0x0006: 'Microsoft', 0x004c: 'Apple', 0x0075: 'Samsung', 0x0
 export function whitenBits(bits, channel) {
   // Seed (Core Vol 6 Part B 3.2): position 0 is 1, positions 1 to 6 hold the
   // channel index with its most significant bit in position 1. This register
-  // shifts towards bit 6 and outputs bit 6, so bit k is position k and the
+  // shifts toward bit 6 and outputs bit 6, so bit k is position k and the
   // channel goes in bit-reversed. (Until December 2026 this was 0x40 | channel,
   // and the fixture generator had the same seed, so the tests passed and no
   // real packet ever passed its CRC. Found from a recording on an ESP32-S3:
@@ -109,9 +109,9 @@ export function parseAdFields(bytes) {
   return out;
 }
 
-/** Matched-filter the discriminator: a centred [1,2,1]/4, about the shape of
+/** Matched-filter the discriminator: a centered [1,2,1]/4, about the shape of
  * the BT=0.5 frequency pulse at 4 samples/symbol. Averages discriminator
- * noise without smearing neighbouring symbols. */
+ * noise without smearing neighboring symbols. */
 function smooth(d) {
   const out = new Float32Array(d.length);
   out[0] = d[0]; out[d.length - 1] = d[d.length - 1];

@@ -23,7 +23,7 @@ export class TraceSet {
   get full() { return this.traces.length >= this.max; }
   /** Device keys being traced, each once, in letter order. */
   deviceKeys() { return [...new Set(this.list().map(t => t.key))]; }
-  /** The letter a device is shown under where one colour must stand for it: its first trace. */
+  /** The letter a device is shown under where one color must stand for it: its first trace. */
   letterOf(key) { return this.forDevice(key)[0]?.id ?? null; }
 
   /**

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The yet-another-esp32-sdr signal source, seen from the page: recognising its test
+ * The yet-another-esp32-sdr signal source, seen from the page: recognizing its test
  * packets among decoded ones, and writing the settings block the Firmware
  * page puts on the board.
  *

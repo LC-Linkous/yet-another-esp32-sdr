@@ -10,7 +10,7 @@
  * left alone, so turning calibration on never changes those numbers.
  *
  * It's a single-point, single-tone reference, so integrated-power readouts
- * (e.g. power between two markers) become approximate dBm; they're labelled
+ * (e.g. power between two markers) become approximate dBm; they're labeled
  * dBm all the same, which is the honest level of precision here.
  */
 

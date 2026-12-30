@@ -8,7 +8,7 @@ records only what this page relies on.
 
 The page is written and tested against **ESP-SDR burst protocol 6, as of
 upstream commit [`3ab3b65`](https://github.com/ESPARGOS/esp-sdr/commit/3ab3b65bb62f2d9427ee33c2c3b627427e729294)
-(16 November 2026)**, frozen here on 5 December 2026. "Compatible" means the
+(November 16, 2026)**, frozen here on December 5, 2026. "Compatible" means the
 commands in this file behave as described here. It does not mean everything
 upstream does, and it does not move when upstream moves.
 
@@ -30,7 +30,7 @@ change, decide one of:
 
 - **Follow**: change the page (and fixture, and this file) to match, then re-pin.
 - **Ignore**: it does not touch a command the page uses; re-pin.
-- **Differ on purpose**: keep the baseline behaviour, say so in this file, re-pin.
+- **Differ on purpose**: keep the baseline behavior, say so in this file, re-pin.
 
 Re-pinning is `node tools/upstream_watch.mjs --update`, committed with a line
 in `CHANGELOG.md` saying which of the three it was.
@@ -51,7 +51,7 @@ the board's clock (microseconds since power-up) when the capture finished;
 the receiver gain index (bits 20..26 of each sample) of the first sample, the
 lowest, the highest and how many times it changed within the capture; and
 how many samples had bit 27 set, a flag the chips raise on some samples
-while a signal arrives (measured 22 December 2026 on the C3, S3 and C5; its
+while a signal arrives (measured December 22, 2026, on the C3, S3 and C5; its
 meaning is not documented). Builds before that date send `XW1` without
 `flagged` and with the flag left inside the gain values; the page takes it
 off and marks those values approximate. The board turns this off again
@@ -67,7 +67,7 @@ memory now and at its lowest, and captures sent whole or not. It is the one
 command that reads the temperature sensor, so the page never asks it by
 itself: only from *Check hardware*, *Check a board*, and the main tool's
 *Board health* button, which asks once when pressed and every 30 s only
-after "keep reading" has been ticked.
+after "keep reading" has been checked.
 `XW_LABEL?` answers `XW_LABEL <label>` or `XW_LABEL -`; `XW_LABEL <label>`
 stores 1 to 24 of `A-Z a-z 0-9 . _ -` (first a letter or digit) in the
 board's flash and `XW_LABEL -` removes it. The page reads the label when it

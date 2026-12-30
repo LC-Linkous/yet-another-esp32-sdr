@@ -14,19 +14,20 @@ from ESP-SDR's.
 
 | # | Date | What | Files | Run on |
 |---|---|---|---|---|
+| 8 | 2026-12-30 | A build says which profile it is, not only which chip | 1 | not built yet |
 | 7 | 2026-12-30 | Two build profiles for boards with a USB-to-serial chip (Heltec WiFi LoRa 32 V3 and V2) | 3 | not built yet, not run on a board |
-| 6 | 2026-12-29 | Notices: every changed file says it was changed | 13 | no behaviour to run; built 29 December |
-| 5 | 2026-12-29 | ESP-SDR's own tests pass again; capability words moved to the end of `CAPS` | 6 | a PC; built 29 December, not yet on a board |
-| 4 | 2026-12, late | `XW_WHEN`: capture at a time or on a pin, clocks tied by a wire | 8 | a PC; built 29 December, not yet on a board |
-| 3 | 2026-12-27 | `XW_GATE`: wait on the board for a signal | 6 | ESP32-C3, C5, C6, S3 (28 December) |
-| 2 | 2026-12-27 | `XW_HEALTH?` and `XW_LABEL` | 9 | ESP32-C3, C5, C6, S3 (28 December) |
-| 1 | 2026-12-08, revised 12-22 | `XW_META`: capture details | 6 | ESP32-C3, C5, S3 (22 December), C6 (28 December) |
+| 6 | 2026-12-29 | Notices: every changed file says it was changed | 13 | no behavior to run; built December 29 |
+| 5 | 2026-12-29 | ESP-SDR's own tests pass again; capability words moved to the end of `CAPS` | 6 | a PC; built December 29, not yet on a board |
+| 4 | 2026-12, late | `XW_WHEN`: capture at a time or on a pin, clocks tied by a wire | 8 | a PC; built December 29, not yet on a board |
+| 3 | 2026-12-27 | `XW_GATE`: wait on the board for a signal | 6 | ESP32-C3, C5, C6, S3 (December 28) |
+| 2 | 2026-12-27 | `XW_HEALTH?` and `XW_LABEL` | 9 | ESP32-C3, C5, C6, S3 (December 28) |
+| 1 | 2026-12-08, revised 12-22 | `XW_META`: capture details | 6 | ESP32-C3, C5, S3 (December 22), C6 (December 28) |
 
 "Run on" is what `hardware-log/README.md` at the top of the repository
 records; the reports themselves are there. Changes 1 to 6 are in the build
-the workflow made from this directory on 29 December 2026 (18:42 UTC, from
+the workflow made from this directory on December 29, 2026 (18:42 UTC, from
 commit `37d12ab` of this repository) for the ESP32-C3, C5, C6 and S3.
-Changes 4 and 5 have not run on a board yet. Change 7 adds two builds that
+Changes 4 and 5 have not run on a board yet. Changes 7 and 8 add two builds that
 the workflow has not made yet.
 
 What all of them have in common:
@@ -45,6 +46,29 @@ What all of them have in common:
 
 The commands themselves are documented in
 [docs/protocol.md](docs/protocol.md), section "ya-esp32-sdr additions".
+
+## 8. A build says which profile it is (2026-12-30)
+
+- Each build carries a small record of itself: revision, time and profile.
+  ESP-SDR fills in the profile with the chip's name, which was right while
+  every chip had one profile.
+- Change 7 gave two chips a second profile. A build of `esp32s3bridge`
+  would have called itself `esp32s3`, and ESP-SDR's exporter refuses a build
+  whose record names another profile than the one asked for. So the two new
+  builds would have failed at the export step.
+- Now the profile is taken from the name of the settings file being built,
+  `sdkconfig.defaults.<profile>`, which is how `tools/build_firmware.py`
+  already names a profile. When no such file is given it is the chip's name,
+  as before, so ESP-SDR's own profiles are unchanged.
+- The board reports the same name in `VERSION?`, which is how the page's
+  *Check a board* knows a board runs the build for USB-to-serial chips.
+
+Checked with CMake on made-up paths only. Not built yet with ESP-IDF, where
+the one open point is whether the settings file's path is visible at that
+place in the build; if it is not, the name falls back to the chip's and the
+export step fails as before, with nothing published.
+
+Files: `main/CMakeLists.txt`.
 
 ## 7. Build profiles for boards with a USB-to-serial chip (2026-12-30)
 
@@ -87,7 +111,7 @@ Files: `firmware-targets.json`, `sdkconfig.defaults.esp32bridge` (new),
   lead to their unmodified firmware. The rest of the README is theirs,
   unchanged.
 - The three added files say they are not part of ESP-SDR, who holds the
-  copyright (LC Linkous, 2026) and that they carry ESP-SDR's licence.
+  copyright (LC Linkous, 2026) and that they carry ESP-SDR's license.
 
 Files: `README.md`, `docs/protocol.md`, `main/CMakeLists.txt`,
 `main/common/burst_capture.h`, `main/common/burst_commands.h`,
@@ -116,7 +140,7 @@ and capture code on a PC, without ESP-IDF, and the additions needed ESP-IDF.
 - `docs/protocol.md` says "at the end of".
 
 For a chip, the compiled code differs from change 4 only in the `CAPS`
-strings. Built with ESP-IDF for the four chips on 29 December 2026. Not yet
+strings. Built with ESP-IDF for the four chips on December 29, 2026. Not yet
 run on a board.
 
 Files: `docs/protocol.md`, `main/common/burst_capture.h`,
@@ -143,7 +167,7 @@ About 150 lines of code, most of them in one new file.
   call the receiver's own `capture()`.
 
 Checked on a PC by `firmware/test/sdrxw_host.c` with a made-up pin and a
-clock that runs. Built with ESP-IDF for the four chips on 29 December 2026.
+clock that runs. Built with ESP-IDF for the four chips on December 29, 2026.
 Not yet run on a board.
 
 Files: `docs/protocol.md`, `main/common/burst_commands.h`,
@@ -170,7 +194,7 @@ listens 2 to 8 % of the time. Looping on the board should raise that to
 somewhere between 13 % (C3) and 53 % (C5 at 4 MS/s). Those are bounds worked
 out from measurements of the stock firmware, not measurements of this.
 
-On boards (28 December 2026): the command answers on all four chips built.
+On boards (December 28, 2026): the command answers on all four chips built.
 How much listening time it gains has not been measured yet.
 
 Files: `docs/protocol.md`, `main/common/burst_capture.h`,
@@ -194,7 +218,7 @@ About 190 lines, most of them in one new file.
 It uses Espressif's public API only (`esp_reset_reason`, the temperature
 sensor driver, `heap_caps`, NVS).
 
-On boards (28 December 2026): both commands answer on all four chips built,
+On boards (December 28, 2026): both commands answer on all four chips built,
 in 1 to 4 ms. Temperatures were read on the C3, C6 and S3, and the S3's
 reading fell when the chip was cooled.
 
@@ -218,7 +242,7 @@ About 60 lines.
 - `INFO` turns it off.
 - One capability word, `XW_META`, and a section in `docs/protocol.md`.
 
-Revised on 22 December after its first run on three chips: the gain index is
+Revised on December 22 after its first run on three chips: the gain index is
 taken from bits 20..26, and bit 27 is counted separately.
 
 Files: `docs/protocol.md`, `main/common/burst_capture.h`,

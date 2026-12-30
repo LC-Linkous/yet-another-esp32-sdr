@@ -21,7 +21,7 @@ import { receives, RX_RANGES } from '../device/ranges.js';
 import { BANDS } from '../plot/bands.js';
 
 export const USABLE = 0.8;          // the middle four fifths of a capture is used; the edges are where the receiver's filter rolls off
-export const MAX_SURVEY_RATE = 16e6; // surveys run at 16 MS/s or less: the receivers' own spur 7 to 8 MHz off centre then falls outside what is used
+export const MAX_SURVEY_RATE = 16e6; // surveys run at 16 MS/s or less: the receivers' own spur 7 to 8 MHz off center then falls outside what is used
 export const BIN_MHZ = 0.25;
 export const BUSY_DB = 10;          // a channel is busy in a capture when its power is this far above that capture's floor
 
@@ -44,7 +44,7 @@ export function surveyRate(rates) { const ok = rates.filter(r => r <= MAX_SURVEY
 /**
  * @param range   { lo, hi } MHz
  * @param boards  [{ id, family, rates: [Hz] }]
- * @returns { ok, why, steps: { id: { rate, centres: [MHz] } }, notes }
+ * @returns { ok, why, steps: { id: { rate, centers: [MHz] } }, notes }
  *   The range is cut into equal shares, one per board that can receive there; each board steps across its share.
  */
 export function planSurvey(range, boards) {
@@ -86,7 +86,7 @@ export class Stitch {
     this.channels = channels.map(c => ({ ...c, seen: 0, busy: 0, sum: 0, max: -Infinity }));
     this.captures = 0; this.by = new Map();
   }
-  /** One capture: bins in dBFS, lowest frequency first. Only the middle of it is used, and never the centre bin (the receiver's own DC). */
+  /** One capture: bins in dBFS, lowest frequency first. Only the middle of it is used, and never the center bin (the receiver's own DC). */
   add(bins, centreMHz, rateHz, board = null) {
     const n = bins.length, span = rateHz / 1e6, f0 = centreMHz - span / 2, half = span / 2 * USABLE, dc = n >> 1;
     const cell = new Float64Array(this.n), cells = new Uint16Array(this.n); let a = this.n, z = -1;
@@ -167,7 +167,7 @@ export function emitters(stitch, { aboveDb = 12, limit = 12 } = {}) {
 }
 function looksLike(lo, hi, width, steady) {
   const mid = (lo + hi) / 2, nearest = (list, tol) => list.map(c => ({ c, d: Math.abs(c.mhz - mid) })).filter(x => x.d <= tol).sort((a, b) => a.d - b.d)[0]?.c;
-  if (width >= 14 && width <= 26) { const w = nearest(mid > 4900 ? BANDS.wifi5.channels : BANDS.wifi.channels, 4); if (w) return `Wi-Fi on channel ${w.ch}`; if (mid > 5600) return 'analogue video, or Wi-Fi off the usual channels'; return 'something about as wide as Wi-Fi, off the usual channels'; }
+  if (width >= 14 && width <= 26) { const w = nearest(mid > 4900 ? BANDS.wifi5.channels : BANDS.wifi.channels, 4); if (w) return `Wi-Fi on channel ${w.ch}`; if (mid > 5600) return 'analog video, or Wi-Fi off the usual channels'; return 'something about as wide as Wi-Fi, off the usual channels'; }
   if (width > 26) return mid > 2400 && mid < 2500 && !steady ? 'several overlapping signals, or a wide one such as a microwave oven' : 'a wide signal, or several side by side';
   if (width >= 0.75 && width <= 3.5) {
     const b = nearest(BANDS.ble.channels.filter(c => c.key), 1), z = nearest(BANDS.z154.channels, 1);

@@ -8,7 +8,7 @@
  *
  *   Wi-Fi     ch 1–13 at 2407 + 5·ch MHz, ~20 MHz wide (ch 14, 2484, Japan/11b only)
  *   Wi-Fi 5   ch 36–64, 100–144 and 149–165 at 5000 + 5·ch MHz, 20 MHz apart and
- *             20 MHz wide, so unlike 2.4 GHz neighbours do not overlap. Only a
+ *             20 MHz wide, so unlike 2.4 GHz neighbors do not overlap. Only a
  *             board that receives 5 GHz (the C5) ever has these inside its span.
  *   BLE       40 channels, 2 MHz apart from 2402; advertising on 37 / 38 / 39
  *             = 2402 / 2426 / 2480 MHz, deliberately in the gaps between Wi-Fi 1/6/11

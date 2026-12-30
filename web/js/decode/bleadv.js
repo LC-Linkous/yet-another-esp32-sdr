@@ -11,7 +11,7 @@
  * `kind` is one word (bthome, ruuvi, ibeacon, eddystone, remoteid), `text`
  * is what the Info column shows, `values` holds the readings by name.
  * Every reader checks lengths before it reads and returns null on anything
- * it does not recognise: a packet that is not one of these stays as it was.
+ * it does not recognize: a packet that is not one of these stays as it was.
  *
  * Where each layout comes from:
  *   BTHome v2      bthome.io/format (service data 0xFCD2)

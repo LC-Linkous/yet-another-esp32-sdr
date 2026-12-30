@@ -13,7 +13,7 @@ assert.deepEqual(gainSteps(0, 60, 1), [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 
 
 // ---- finding the tone ----
 let seed = 77; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-// a capture's spectrum: noise at floorDb per bin, a tone at toneMHz spread over a Hann window's three bins, the receiver's centre spike
+// a capture's spectrum: noise at floorDb per bin, a tone at toneMHz spread over a Hann window's three bins, the receiver's center spike
 function spectrum(centre, rate, toneMHz, toneDb, { n = 1024, floorDb = -95 } = {}) {
   const bins = new Float32Array(n), per = rate / 1e6 / n, pos = (toneMHz - (centre - rate / 2e6)) / per;
   for (let k = 0; k < n; k++) { let p = 10 ** (floorDb / 10) * (0.6 + 0.8 * rnd()); if (toneDb != null) { const d = Math.abs(k - pos); if (d < 2) p += 10 ** (toneDb / 10) * Math.cos(Math.PI * d / 4) ** 4 / 1.5; } if (k === n >> 1) p += 1e-3; bins[k] = 10 * Math.log10(p); }
@@ -21,7 +21,7 @@ function spectrum(centre, rate, toneMHz, toneDb, { n = 1024, floorDb = -95 } = {
 }
 let pk = tonePeak(spectrum(2441, 16e6, 2440.012, -40), 2441, 16e6, 2440);
 assert.equal(pk.found, true); assert.ok(Math.abs(pk.levelDb + 40) < 1.5, `level ${pk.levelDb}`); assert.ok(Math.abs(pk.offsetKHz - 12) < 5, `offset ${pk.offsetKHz} kHz, a bin is 15.6`); assert.ok(Math.abs(pk.floorDb + 95) < 1.5); assert.ok(pk.snrDb > 50);
-// the receiver's own centre spike is never taken for the tone, even when the tone is expected right beside it
+// the receiver's own center spike is never taken for the tone, even when the tone is expected right beside it
 pk = tonePeak(spectrum(2440, 16e6, null, null), 2440, 16e6, 2440); assert.equal(pk.found, false, 'only the spike is there'); assert.ok(pk.snrDb == null || pk.snrDb < MIN_SNR_DB);
 // no tone: not found, and the floor is still reported
 pk = tonePeak(spectrum(2441, 16e6, null, null), 2441, 16e6, 2440); assert.equal(pk.found, false); assert.ok(Math.abs(pk.floorDb + 95) < 1.5);

@@ -41,7 +41,7 @@ eq('ch in 36..48 && !(addr == aa:bb:*) && crc', [3]); eq("name contains 'heart' 
 eq('rssi > -60 && snr > 15', [0], 'a packet with no snr passes no comparison on it');
 
 // mistakes: said, never thrown, and nothing is hidden by a filter that could not be read
-for (const [text, says] of [['rssi >', /value is missing/], ['rssi > loud', /is a number/], ['colour == red', /not a field/], ['type == ble &&', /ends too soon/], ['(type == ble', /bracket is not closed/], ['type == "ble', /quote is not closed/],
+for (const [text, says] of [['rssi >', /value is missing/], ['rssi > loud', /is a number/], ['color == red', /not a field/], ['type == ble &&', /ends too soon/], ['(type == ble', /bracket is not closed/], ['type == "ble', /quote is not closed/],
   ['type > ble', /is text/], ['rssi contains 4', /needs a text field/], ['addr in 1..5', /needs a number field/], ['ch in 5', /36\.\.48/], ['crc == maybe', /yes or no/], ['crc > ok', /yes or no/], ['type == ble rssi > 3', /not expected there/], ['== ble', /field name was expected/], ['has 5', /followed by a field/], ['type == ble ) ', /not expected there/]]) {
   const f = compile(text); assert.equal(f.ok, false, text); assert.equal(f.mode, 'expr'); assert.match(f.error, says, `${text}: ${f.error}`); assert.ok(P.every(p => f.test(p, cells(p)))); n++;
 }

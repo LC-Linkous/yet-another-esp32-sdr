@@ -1,6 +1,6 @@
 // The firmware's real C source, run on this PC (firmware/test/run.sh), and
 // what it printed read with the page's own code: every frame line the sniffer
-// printed must parse, the signal source's packets must be recognised in them,
+// printed must parse, the signal source's packets must be recognized in them,
 // and both STATUS replies must hold every field the Firmware page shows.
 //   node tests/firmware_host_test.mjs
 // Needs a C compiler and a POSIX shell; says so and passes where there is none
@@ -40,7 +40,7 @@ for (const used of page.match(/\bst\.[a-z0-9_.]+/g)) {                          
 }
 const version = replies(srcPart).find(l => l.startsWith('VERSION ')); assert.equal(JSON.parse(version.slice(8)).image, 'sigsrc');
 
-// ---- sniffer: every frame line parses, the source's packets are recognised on all three radios ----
+// ---- sniffer: every frame line parses, the source's packets are recognized on all three radios ----
 const frameLines = snfPart.split('\n').filter(l => l.startsWith('F '));
 assert.ok(frameLines.length >= 30);
 const tally = new SniffTally(), ours = { W: 0, B: 0, Z: 0 };
@@ -49,7 +49,7 @@ for (const line of frameLines) {
   assert.ok(describe(f).what); tally.add(f);
   if (f.source) { ours[f.kind]++; assert.equal(f.source.seq, 77); assert.equal(f.source.id, f.kind === 'Z' ? 0x34 : 0x1234); assert.equal(f.source.powerDbm, -4); }
 }
-assert.ok(ours.W >= 2 && ours.B >= 2 && ours.Z >= 2, 'source packets recognised from the sniffer on Wi-Fi, BLE and 802.15.4: ' + JSON.stringify(ours));
+assert.ok(ours.W >= 2 && ours.B >= 2 && ours.Z >= 2, 'source packets recognized from the sniffer on Wi-Fi, BLE and 802.15.4: ' + JSON.stringify(ours));
 const cut = parseFrameLine(frameLines.find(l => / 40 08000000ffffffffffff025857123401$/.test(l)));
 assert.equal(cut.cut, true); assert.equal(cut.source, null, 'a frame cut before the record is not claimed as ours');
 assert.equal(tally.summary().sources.length, 3);

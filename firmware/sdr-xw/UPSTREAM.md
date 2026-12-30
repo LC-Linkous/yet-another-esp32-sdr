@@ -13,9 +13,9 @@ work. This file says exactly what was copied and how the copy is kept honest;
 | Project | ESP-SDR, by ESPARGOS |
 | Authors | Florian Euchner, Zoltan Doczi, 14sea and the other contributors named in [README.md](README.md#contributors) and in the original's history |
 | Repository | <https://github.com/ESPARGOS/esp-sdr> |
-| Commit copied | `3ab3b65bb62f2d9427ee33c2c3b627427e729294` (16 November 2026, "Fix capture clock stalls on C5 and C61") |
-| Copied on | 29 December 2026 |
-| Licence | GNU General Public License, version 3 or (at your option) any later version. [LICENSE](LICENSE) is their file, unchanged. |
+| Commit copied | `3ab3b65bb62f2d9427ee33c2c3b627427e729294` (November 16, 2026, "Fix capture clock stalls on C5 and C61") |
+| Copied on | December 29, 2026 |
+| License | GNU General Public License, version 3 or (at your option) any later version. [LICENSE](LICENSE) is their file, unchanged. |
 | Project page | <https://espargos.net/espsdr/> |
 
 The copy is every file ESP-SDR tracks at that commit: all eleven firmware
@@ -100,11 +100,11 @@ have not been built with this project's changes.
 
 `tools/upstream_watch.mjs` reports monthly when ESP-SDR has moved.
 
-## Licence of this directory
+## License of this directory
 
 All of it, ESP-SDR's source and this project's changes to it alike, is under
 the GNU General Public License, version 3 or (at your option) any later
-version. That is ESP-SDR's licence, and the changes are offered under the
+version. That is ESP-SDR's license, and the changes are offered under the
 same terms so that ESPARGOS can take any of them back. The rest of the
 yet-another-esp32-sdr repository is GPL-3.0-only; that does not apply here.
 

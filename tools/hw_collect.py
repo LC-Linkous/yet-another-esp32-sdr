@@ -434,7 +434,7 @@ def main():
     ap.add_argument("--no-decode", action="store_true", help="do not run node over the captures afterwards")
     ap.add_argument("--selftest", action="store_true", help="run against a made-up board, to check this script and its files")
     a = ap.parse_args()
-    for stream in (sys.stdout, sys.stderr):      # a console that cannot show a character prints a stand-in for it, and carries on
+    for stream in (sys.stdout, sys.stderr):      # a console that cannot show a character prints a stand-in for it, and continues
         try:
             stream.reconfigure(errors="replace")
         except (AttributeError, ValueError):

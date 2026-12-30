@@ -51,7 +51,7 @@ export function createPanes(container, store, { key = 'panes', defaults = [], la
     container.dataset.layout = st.layout;
     for (let i = 0; i < st.layout; i++) {
       const pane = document.createElement('section');
-      pane.className = 'pane' + (st.min[i] ? ' minimised' : ''); pane.dataset.view = st.views[i];
+      pane.className = 'pane' + (st.min[i] ? ' minimized' : ''); pane.dataset.view = st.views[i];
       const head = document.createElement('div');
       head.className = 'pane-head'; head.setAttribute('role', 'group'); head.setAttribute('aria-label', `Window ${i + 1} view`);
       for (const k of keys) {
@@ -63,11 +63,11 @@ export function createPanes(container, store, { key = 'panes', defaults = [], la
       }
       // a window not in use folds down to its row of buttons; its view keeps running and is only not shown
       const fold = document.createElement('button');
-      fold.type = 'button'; fold.className = 'small panemin'; fold.textContent = st.min[i] ? 'Restore' : '–'; fold.setAttribute('aria-label', st.min[i] ? `Restore window ${i + 1}` : `Minimise window ${i + 1}`); fold.setAttribute('aria-expanded', String(!st.min[i]));
+      fold.type = 'button'; fold.className = 'small panemin'; fold.textContent = st.min[i] ? 'Restore' : '–'; fold.setAttribute('aria-label', st.min[i] ? `Restore window ${i + 1}` : `Minimize window ${i + 1}`); fold.setAttribute('aria-expanded', String(!st.min[i]));
       fold.title = st.min[i] ? `Show window ${i + 1} again` : `Fold window ${i + 1} down to this row`;
       fold.addEventListener('click', () => { st.min[i] = !st.min[i]; build(); });
       head.appendChild(fold);
-      if (st.min[i]) { const note = document.createElement('span'); note.className = 'hint panenote'; note.textContent = `${blocks.get(st.views[i]).dataset.label || st.views[i]}, minimised`; head.insertBefore(note, head.firstChild); pane.append(head); }
+      if (st.min[i]) { const note = document.createElement('span'); note.className = 'hint panenote'; note.textContent = `${blocks.get(st.views[i]).dataset.label || st.views[i]}, minimized`; head.insertBefore(note, head.firstChild); pane.append(head); }
       else pane.append(head, blocks.get(st.views[i]));
       container.appendChild(pane);
     }
@@ -76,7 +76,7 @@ export function createPanes(container, store, { key = 'panes', defaults = [], la
 
   function setView(i, k) {
     if (!blocks.has(k) || i >= st.layout) return;
-    if (st.views[i] === k) { if (st.min[i]) { st.min[i] = false; build(); } return; }      // choosing a minimised window's own view opens it
+    if (st.views[i] === k) { if (st.min[i]) { st.min[i] = false; build(); } return; }      // choosing a minimized window's own view opens it
     st.min[i] = false;
     const other = st.views.findIndex((v, j) => j < st.layout && v === k);
     if (other >= 0) st.views[other] = st.views[i];                  // already on screen: swap

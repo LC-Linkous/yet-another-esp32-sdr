@@ -75,9 +75,20 @@ idf_component_register(SRCS "${receiver}" ${sources}
 # is also the artifact exporter's source of revision and UTC build time.
 idf_build_get_property(version_python PYTHON)
 set(version_header "${CMAKE_CURRENT_BINARY_DIR}/generated/build_version.h")
+# ya-esp32-sdr change 8: the profile is the one being built, which is not always the chip. A chip can have a second
+# profile (esp32s3bridge beside esp32s3), and tools/build_firmware.py names a profile only through the defaults file
+# it passes, sdkconfig.defaults.<profile>. The exporter refuses a build whose embedded profile is not the one asked for.
+set(esp_sdr_profile "${IDF_TARGET}")
+idf_build_get_property(esp_sdr_defaults SDKCONFIG_DEFAULTS)
+foreach(defaults_file IN LISTS esp_sdr_defaults SDKCONFIG_DEFAULTS)
+    if(defaults_file MATCHES "sdkconfig\\.defaults\\.(${IDF_TARGET}[a-z0-9]*)$")
+        set(esp_sdr_profile "${CMAKE_MATCH_1}")
+        break()
+    endif()
+endforeach()
 add_custom_target(esp_sdr_build_version
     COMMAND "${version_python}" "${PROJECT_DIR}/tools/generate_version.py"
-        --root "${PROJECT_DIR}" --profile "${IDF_TARGET}" --output "${version_header}"
+        --root "${PROJECT_DIR}" --profile "${esp_sdr_profile}" --output "${version_header}"
     BYPRODUCTS "${version_header}"
     VERBATIM)
 add_dependencies(${COMPONENT_LIB} esp_sdr_build_version)

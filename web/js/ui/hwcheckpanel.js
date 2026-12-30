@@ -88,7 +88,7 @@ export function initHwPanel({ canSerial, open }) {
       const facts = [['Board', `${info.device}, ${info.identity}`], ['Build', info.build?.revision ? `${info.build.revision.slice(0, 8)}${info.build.revision.endsWith('-dirty') ? '-dirty' : ''}, ${info.build.build_timestamp || info.build.build_date || 'date not given'}` : 'does not say'],
         ['Seen to receive', rangeText(dev.family) || 'not measured for this chip'], ['Sweeps at', `${rate / 1e6} MS/s, ${CAPTURES_PER_TUNING} short captures per tuning`],
         ['Gain', dev.hasGain ? `manual, index ${dev.gainMin} to ${dev.gainMax}` : 'automatic only on this firmware: it can hide a change, so treat the antenna check as a hint'],
-        ['Antenna switch', sw ? 'pins 3 and 14 are free: tick the box below if this is a XIAO ESP32-C6' : dev.family === 'C6' ? 'this firmware does not offer pins 3 and 14, so the switch cannot be driven from here' : 'none on this board: change the surroundings by hand']];
+        ['Antenna switch', sw ? 'pins 3 and 14 are free: check the box below if this is a XIAO ESP32-C6' : dev.family === 'C6' ? 'this firmware does not offer pins 3 and 14, so the switch cannot be driven from here' : 'none on this board: change the surroundings by hand']];
       ui.Board.replaceChildren(...facts.map(([k, v]) => { const li = el('li'); li.append(el('b', null, k + ': '), v); return li; }));
       bands = load(dev.family); drawBands(); readings = []; survey = []; health = []; settled.clear(); drawResults(); drawSurvey(); ui.Label.value = dev.label || ''; setOn(true);
       await askHealth(); say('Connected. Nothing is transmitted: this firmware only receives.');
@@ -109,7 +109,7 @@ export function initHwPanel({ canSerial, open }) {
   function drawHealth(items) { ui.Health.replaceChildren(...items.map(x => { const li = el('li', 'diag-' + x.level); li.append(el('span', 'mark', MARK[x.level]), ' ' + x.text); return li; })); }
   async function askHealth() {
     if (!dev.hasHealth) { drawHealth([{ level: 'info', text: 'This firmware does not report board health (restart cause, temperature, memory). The SDR receiver, ya-esp32-sdr build does, from the build that adds XW_HEALTH.' }]); return; }
-    try { const h = await dev.boardHealth(); health.push({ at: new Date().toISOString(), ...h }); drawHealth([...(dev.label ? [{ level: 'info', text: `This board is labelled ${dev.label}.` }] : []), ...healthFindings(h)]); }
+    try { const h = await dev.boardHealth(); health.push({ at: new Date().toISOString(), ...h }); drawHealth([...(dev.label ? [{ level: 'info', text: `This board is labeled ${dev.label}.` }] : []), ...healthFindings(h)]); }
     catch (e) { drawHealth([{ level: 'fail', text: 'The board lists XW_HEALTH but did not answer it properly: ' + e.message }]); }
     setOn(!!dev);
   }
@@ -142,7 +142,7 @@ export function initHwPanel({ canSerial, open }) {
   // ---- band readings and the antenna check ----
   async function read(state) {
     const use = bands.filter(b => b.use);
-    if (!use.length) { say('Tick at least one band.'); return; }
+    if (!use.length) { say('Check at least one band.'); return; }
     const bad = use.find(bandProblem); if (bad) { say(`"${bad.name}": ${bandProblem(bad)}.`); return; }
     await work('Reading', async () => {
       const began = performance.now();
@@ -215,7 +215,7 @@ export function initHwPanel({ canSerial, open }) {
     for (const { band, verdict: v } of a.rows) if (v) lines.push(verdictLine(band, v, luck));
     const head = { pass: 'PASS: a signal follows the change, so the antenna is receiving.' + (a.rows.some(r => r.verdict && !['follows', 'quiet'].includes(r.verdict.kind)) ? ' That is good enough. The bands in yellow have not passed: too few readings yet, or no steady change.' : ''), unclear: 'UNCLEAR: something changes, but not clearly. Make the change bigger (nearer to or further from a router, or a window) and measure again.',
       fail: `FAIL: there are signals, and none follows the change by ${FOLLOWS_DB} dB. Check the antenna is seated and that the change is a real one.`, more: 'NOT SURE YET: with this few readings, traffic that comes and goes could do the same by luck. Keep alternating the two buttons.',
-      quiet: 'NOTHING TO TEST WITH: no signal stood out in any band. Try nearer to a Wi-Fi router, or tick a band that has something in it.' }[a.overall];
+      quiet: 'NOTHING TO TEST WITH: no signal stood out in any band. Try nearer to a Wi-Fi router, or check a band that has something in it.' }[a.overall];
     ui.Verdict.className = 'hwverdict' + (a.overall ? ' hw-' + a.overall : '');
     const list = el('ul', 'hwbands'); list.append(...lines.map(l => { const li = el('li', 'hwk-' + l.kind); li.append(el('b', null, l.name), el('span', 'hwres', l.result)); if (l.detail.length) { const d = el('ul', 'hint'); d.append(...l.detail.map(t => el('li', null, t))); li.append(d); } return li; }));
     const [word, ...rest] = (head || '').split(': ');

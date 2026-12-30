@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
  * LTE cell search: which cell a downlink carrier belongs to, from the two
- * synchronisation signals every LTE cell sends every 5 ms in the middle
+ * synchronization signals every LTE cell sends every 5 ms in the middle
  * 0.93 MHz of its carrier (3GPP TS 36.211, 6.11).
  *
  *   PSS  one of three Zadoff-Chu sequences on 62 subcarriers: gives the
@@ -20,7 +20,7 @@
  * and takes the best fit.
  *
  * The radio tunes in whole megahertz and LTE carriers sit on a 100 kHz grid,
- * so the carrier's centre is looked for on that grid up to searchKHz either
+ * so the carrier's center is looked for on that grid up to searchKHz either
  * side of where the board is tuned. An LTE base station holds its frequency
  * to 0.05 parts in a million, far better than the board's crystal, so the
  * distance left over between the carrier and the grid is the board's own
@@ -28,7 +28,7 @@
  *
  * Read: the cell's identity, duplex, prefix, half-frame and frequency. Not
  * read: anything the cell broadcasts (its bandwidth, operator, system
- * information), and 5G NR, whose synchronisation block is a different signal.
+ * information), and 5G NR, whose synchronization block is a different signal.
  */
 import { channelize } from './dsp.js';
 
@@ -113,7 +113,7 @@ const locks = new Map();      // per tuned frequency: the grid step the carrier 
 
 /**
  * @param frame { iq, rateHz, centerHz, t }
- * options.searchKHz: how far either side of the tuned frequency to look for the carrier's centre, on the 100 kHz grid (default 500)
+ * options.searchKHz: how far either side of the tuned frequency to look for the carrier's center, on the 100 kHz grid (default 500)
  * options.minPss, minSss: how good a fit must be (0 to 1)
  */
 export function decodeLte(frame, _ctx, { searchKHz = 500, minPss = 0.4, minSss = 0.5, remember = true } = {}) {

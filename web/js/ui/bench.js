@@ -20,7 +20,7 @@
 import { sourceOf, sequenceStats } from '../decode/xwsource.js';
 
 export const TONE_MIN_MHZ = 2402, TONE_MAX_MHZ = 2480, TONE_STEP_MHZ = 2, TONE_MAX_ATTEN_DB = 40;
-export const TUNE_OFF_MHZ = 1;       // receivers are tuned this far above the tone, so it stays clear of their own centre spike
+export const TUNE_OFF_MHZ = 1;       // receivers are tuned this far above the tone, so it stays clear of their own center spike
 export const MIN_SNR_DB = 10;        // a peak less than this over the floor is not taken for the tone
 
 /** Which transmitting image answered INFO: { kind: 'tone' | 'source', version, chip, id } or null. */
@@ -39,11 +39,11 @@ const median = v => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1;
 
 /**
  * The tone in one capture. bins: dBFS, lowest frequency first. Looks within `searchMHz` of where it should be.
- * Returns { found, levelDb (power in the peak and its two neighbours each side), mhz, offsetKHz (found minus expected),
+ * Returns { found, levelDb (power in the peak and its two neighbors each side), mhz, offsetKHz (found minus expected),
  * floorDb, snrDb }. `found` is false when nothing there stands MIN_SNR_DB over the floor.
  */
 export function tonePeak(bins, centreMHz, rateHz, expectMHz, { searchMHz = 0.6 } = {}) {
-  const n = bins.length, span = rateHz / 1e6, perBin = span / n, at = f => (f - (centreMHz - span / 2)) / perBin, dc = n >> 1;      // bin k is centred on (lowest frequency + k bins): bin n/2 is the centre
+  const n = bins.length, span = rateHz / 1e6, perBin = span / n, at = f => (f - (centreMHz - span / 2)) / perBin, dc = n >> 1;      // bin k is centered on (lowest frequency + k bins): bin n/2 is the center
   const a = Math.max(1, Math.floor(at(expectMHz - searchMHz))), z = Math.min(n - 2, Math.ceil(at(expectMHz + searchMHz)));
   const sorted = Float32Array.from(bins).sort(), floorDb = sorted[Math.floor(n * 0.2)];
   let k = -1; for (let i = a; i <= z; i++) if (Math.abs(i - dc) > 1 && (k < 0 || bins[i] > bins[k])) k = i;
@@ -83,7 +83,7 @@ export function gainTable(points) {
 }
 
 /**
- * The receiver's response across its span. points: [{ x (tone's offset from the receiver's centre, MHz), found, levelDb }].
+ * The receiver's response across its span. points: [{ x (tone's offset from the receiver's center, MHz), found, levelDb }].
  * Returns { rows: [{ offsetMHz, relDb }], width3Db (MHz, null if the edges were not reached), rippleDb (over the middle half), tiltDb, note }
  */
 export function passband(points, rateHz) {
@@ -114,7 +114,7 @@ export function sweepNote(sweep, delta = null) {
   return s;
 }
 
-/** Tone frequencies for a sweep, and offsets for a passband at a rate (the middle 90 % of the span, leaving out the centre). */
+/** Tone frequencies for a sweep, and offsets for a passband at a rate (the middle 90 % of the span, leaving out the center). */
 export const sweepFrequencies = (lo = TONE_MIN_MHZ, hi = TONE_MAX_MHZ, step = TONE_STEP_MHZ) => { const out = []; for (let f = toneGrid(lo); f <= toneGrid(hi); f += step) out.push(f); return out; };
 export function passbandOffsets(rateHz, count = 18) { const half = rateHz / 2e6 * 0.9, out = []; for (let i = 0; i < count; i++) { const x = +(-half + 2 * half * i / (count - 1)).toFixed(2); if (Math.abs(x) >= 0.4) out.push(x); } return out; }
 export function gainSteps(min, max, step = 1, count = 16) { const by = Math.max(step, Math.ceil((max - min) / (count - 1) / step) * step), out = []; for (let g = min; g <= max; g += by) out.push(g); if (out[out.length - 1] !== max) out.push(max); return out; }

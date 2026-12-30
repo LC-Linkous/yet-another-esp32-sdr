@@ -7,12 +7,12 @@
  *
  * Lanes:
  *   level    the packet's strength, in the unit the table shows
- *   offset   how far its carrier sat from the channel centre, kHz. For Wi-Fi
+ *   offset   how far its carrier sat from the channel center, kHz. For Wi-Fi
  *            OFDM this is the decoder's own estimate; for the others it is the
  *            mean frequency of the packet's samples, which is the carrier
  *            offset when the data is balanced (BLE and 802.15.4 whiten or
  *            spread their data, so it nearly is)
- *   I/Q error  for Wi-Fi OFDM, the error of the equalised subcarriers against
+ *   I/Q error  for Wi-Fi OFDM, the error of the equalized subcarriers against
  *            the ideal constellation (EVM), dB. For BLE and 802.15.4, whose
  *            signals should have a constant envelope, how much the envelope
  *            wobbled, dB. Lower is cleaner in both; they are not the same
@@ -42,7 +42,7 @@ export function measure(s, strong = false) {
   let re = 0, im = 0, sum = 0, sum2 = 0, n = 0;
   for (let j = 1; j < idx.length; j++) {
     const k = idx[j], m = Math.hypot(I[k], Q[k]); sum += m; sum2 += m * m; n++;
-    if (idx[j - 1] !== k - 1) continue;                                  // only neighbours: a gap in the kept samples is not a phase step
+    if (idx[j - 1] !== k - 1) continue;                                  // only neighbors: a gap in the kept samples is not a phase step
     re += I[k] * I[k - 1] + Q[k] * Q[k - 1]; im += Q[k] * I[k - 1] - I[k] * Q[k - 1];
   }
   const mean = sum / n, sd = Math.sqrt(Math.max(0, sum2 / n - mean * mean));

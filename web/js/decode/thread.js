@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * thread.js — recognise the 6LoWPAN framing Thread uses, out of an 802.15.4
+ * thread.js — recognize the 6LoWPAN framing Thread uses, out of an 802.15.4
  * MAC payload. Thread carries IPv6 over 6LoWPAN (RFC 6282); the first
  * byte(s) are a 6LoWPAN dispatch that says how the IPv6 header is carried.
  * Payloads above that are usually encrypted (MAC-layer and/or application),

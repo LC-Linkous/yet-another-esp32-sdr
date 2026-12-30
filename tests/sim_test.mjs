@@ -36,7 +36,7 @@ assert.ok(clipped, 'gain 60 on a busy channel should clip within five bursts');
 const agc = await sdr.capture({ frequency: 2437, gainMode: 'HARDWARE' });
 assert.ok(agc.iq.every(v => Math.abs(v) < 0.95), 'AGC keeps the burst under full scale');
 
-// Narrowing the analog filter sinks the band edges relative to the centre.
+// Narrowing the analog filter sinks the band edges relative to the center.
 const open_ = await sdr.capture({ frequency: 2442, rate: 80e6, bandwidth: 0, fft: 2048 });
 const narrow = await sdr.capture({ frequency: 2442, rate: 80e6, bandwidth: 16, fft: 2048 });
 const edge = ps => { let s = 0; for (let i = 0; i < 64; i++) s += ps[i] + ps[ps.length - 1 - i]; return s / 128; };

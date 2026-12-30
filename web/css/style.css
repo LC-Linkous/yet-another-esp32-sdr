@@ -12,7 +12,7 @@
      magenta  the live terminal (the serial log)
      green    works now: connected, ok, demo mode
 
-   The greys carry a blue tint (taken from the LED I–V Lab's dark theme)
+   The grays carry a blue tint (taken from the LED I–V Lab's dark theme)
    rather than the landing page's neutral near-black, so a demo reads as a
    workbench page and the landing page reads as a cover.
    ============================================================================ */
@@ -613,7 +613,7 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .pktactions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .pktactions .hint { margin: 0; font-size: 13px; }
 
-/* ---- 5 GHz: range note, greyed presets; decoder note; packet-only scatter ---- */
+/* ---- 5 GHz: range note, grayed presets; decoder note; packet-only scatter ---- */
 .tunerange { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--yellow); border-radius: var(--radius-sm); background: var(--yellow-dim); color: var(--text); font-size: 14px; }
 .preset:disabled { opacity: .6; cursor: not-allowed; }
 .decnote { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
@@ -639,7 +639,7 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .tracelegend .hint { margin: 0; font-size: 12px; font-family: var(--sans, inherit); }
 .legenditem { display: inline-flex; align-items: center; gap: 5px; }
 
-/* the letter of a trace: white on its colour, always with the letter */
+/* the letter of a trace: white on its color, always with the letter */
 .tracekey { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; height: 1.5em; padding: 0 4px; border-radius: 4px; color: #fff; font: 700 12px var(--mono); text-shadow: 0 0 2px rgba(0,0,0,.55); }
 .tracekey[data-trace="B"] { color: #1a1200; text-shadow: none; }
 
@@ -693,7 +693,7 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .tracechips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .tracechip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 3px; border-radius: 999px; font: 400 12px var(--mono); }
 .tracechip .x { color: var(--faint); font-size: 14px; line-height: 1; }
-/* rows that belong to a traced device carry its colour at the left edge */
+/* rows that belong to a traced device carry its color at the left edge */
 .pkttable tbody tr[data-trace] td:first-child { box-shadow: inset 4px 0 0 var(--trace-row); }
 .pkttable tbody tr[data-trace="A"] { --trace-row: #3b82f6; }
 .pkttable tbody tr[data-trace="B"] { --trace-row: #f59e0b; }
@@ -878,7 +878,7 @@ tr.hwhit td:first-child { font-weight: 600; }
 .pane #trackView { height: calc(var(--pane-h) - 62px); }
 #trackView:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* minimise: panels and windows fold down to their headers */
+/* minimize: panels and windows fold down to their headers */
 .panel.minimised > :not(.panelhead) { display: none !important; }
 .panel.minimised { padding-bottom: 10px; }
 .panel.minimised > .panelhead { margin-bottom: 0; }

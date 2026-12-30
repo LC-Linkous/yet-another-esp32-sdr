@@ -1,5 +1,5 @@
 // collectDiagnostics against a fake board: every query is asked, timings and
-// replies recorded, ERR replies kept as data, test captures summarised, and
+// replies recorded, ERR replies kept as data, test captures summarized, and
 // the simulator path marks commands as skipped.
 //   node tests/diag_test.mjs
 import assert from 'node:assert/strict';

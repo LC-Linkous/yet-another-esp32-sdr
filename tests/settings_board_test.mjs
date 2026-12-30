@@ -49,4 +49,4 @@ assert.deepEqual(replay, [['Source', 'Recording'], ['Device', 'Replaying demo'],
 const exposed = { C3: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], S3: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39, 40, 41, 42, 45, 46, 47, 48] };   // GPIO? replies in hardware-log/, 2026-12-05
 for (const [family, pins] of Object.entries(BOOT_PINS)) for (const pin of pins) assert.ok(exposed[family].includes(pin), `${family} GPIO ${pin}`);
 assert.deepEqual(Object.keys(BOOT_PINS).sort(), ['C3', 'S3']);
-console.log('settings + board ok: file sanitised and round-tripped, board facts for board and recording');
+console.log('settings + board ok: file sanitized and round-tripped, board facts for board and recording');

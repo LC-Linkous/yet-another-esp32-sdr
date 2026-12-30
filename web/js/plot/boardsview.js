@@ -16,7 +16,7 @@ import { cssVar, fit } from './dom.js';
 import { stretches, layout, columns, levelRange } from './boardsaxis.js';
 
 const EXTRA = ['#a78bfa', '#fb923c', '#60a5fa', '#f87171', '#34d399', '#e879f9'];
-/** A colour per board letter, the same wherever the board is drawn. */
+/** A color per board letter, the same wherever the board is drawn. */
 export function boardColour(id) {
   const i = Math.max(0, (id || 'A').charCodeAt(0) - 65) % 10;
   return i < 4 ? cssVar(['--cyan', '--magenta', '--green', '--yellow'][i]) : EXTRA[i - 4];
@@ -39,7 +39,7 @@ export class BoardsView {
   /** Which board is drawn at this point of the canvas (CSS pixels), or null. */
   boardAt(x, y) { let best = null; for (const h of this.hit) if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1 && (!best || h.rank < best.rank)) best = h; return best ? best.id : null; }
 
-  /** The board's trace reduced to n columns and eased towards the newest capture. */
+  /** The board's trace reduced to n columns and eased toward the newest capture. */
   trace(b, n) {
     const now = columns(b.last.bins, n), key = `${b.id}|${n}|${b.last.center}|${b.last.rate}`; let s = this.smooth.get(b.id);
     if (!s || s.key !== key) { s = { key, t: null, v: now }; this.smooth.set(b.id, s); }

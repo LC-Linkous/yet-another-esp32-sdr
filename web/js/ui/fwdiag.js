@@ -12,7 +12,7 @@
  */
 import { healthFindings } from './hwcheck.js';
 
-export const DIAG_FORMAT = 3;        // 2: SYNC is tried for several seconds; crash text is recognised; the test tone's radio state is read. 3: the link is recorded (the chip's USB, or a USB-to-serial chip and the rate found)
+export const DIAG_FORMAT = 3;        // 2: SYNC is tried for several seconds; crash text is recognized; the test tone's radio state is read. 3: the link is recorded (the chip's USB, or a USB-to-serial chip and the rate found)
 /** Espressif's USB vendor number: a port with it is the chip's own USB. */
 const ESPRESSIF_USB = 0x303a;
 /** Rates tried on a port that is a USB-to-serial chip, in order: this project's own images' console, then the receiver's (ESP-SDR's, this project's builds for slow serial chips, and the one ESP-SDR's viewer switches to). */
@@ -119,8 +119,8 @@ export function judge(run, published = () => null) {
     add('fail', sync?.reply ? 'The board echoed SYNC but did not answer INFO.' : bridge ? `The board did not answer at any rate tried (${rates} baud).` : 'The board did not answer at all.');
     if (bridge) add('info', 'The port is a USB-to-serial chip, so only firmware that talks on the chip\'s UART can be reached through it: the SDR receiver. The signal source, sniffer and test tone talk on the chip\'s own USB, which this socket is not wired to. On a Heltec WiFi LoRa 32 V3 or V2, flash "SDR receiver, ya-esp32-sdr build": the flasher writes the build for boards like this.');
     add('info', run.stray.some(l => /waiting for download/i.test(l)) ? 'It printed "waiting for download": it is in the ROM bootloader, not running firmware. Unplug and replug it without holding BOOT, or flash an image.'
-      : boot ? 'It printed boot text and then stayed silent: the firmware on it is not one of this project\'s images, or it is crashing at start. Flash an image with "erase the whole flash first" ticked.'
-      : 'Nothing was printed either, in ' + Math.round(run.steps.reduce((a, s) => a + s.ms, 0) / 1000) + ' s of asking. Check that no other tab or program holds the port and try another cable (some carry power only). If you have just flashed the test tone: its build before 27 December 2026 set the radio up before starting its console, and a board where that step does not finish looks exactly like this. Flash the current build, which answers first and reports the radio separately.');
+      : boot ? 'It printed boot text and then stayed silent: the firmware on it is not one of this project\'s images, or it is crashing at start. Flash an image with "erase the whole flash first" checked.'
+      : 'Nothing was printed either, in ' + Math.round(run.steps.reduce((a, s) => a + s.ms, 0) / 1000) + ' s of asking. Check that no other tab or program holds the port and try another cable (some carry power only). If you have just flashed the test tone: its build before December 27, 2026, set the radio up before starting its console, and a board where that step does not finish looks exactly like this. Flash the current build, which answers first and reports the radio separately.');
     return { image: null, findings: f };
   }
   if (id.kind === 'unknown') { add('fail', `The board answers, but INFO said "${id.said}", which is not ESP-SDR or one of this project's images.`); return { image: null, findings: f }; }
@@ -133,7 +133,7 @@ export function judge(run, published = () => null) {
   // ---- every question answered? A reply that never comes is the classic sign of a line too long for the board's serial buffer ----
   const unanswered = run.steps.filter(s => s.reply == null && !s.cmd.startsWith('SYNC ') && id.kind !== 'silent');
   for (const s of unanswered.filter((x, i) => unanswered.findIndex(y => y.cmd === x.cmd) === i)) add('fail', `No answer to ${s.cmd} within ${Math.round(s.ms)} ms${unanswered.filter(y => y.cmd === s.cmd).length > 1 ? ' (asked twice)' : ''}, though other commands were answered.` +
-    (/STATUS\?|VERSION\?|LIMITS\?/.test(s.cmd) ? ' These replies are the long ones: builds of the signal source and test tone before 22 December 2026 dropped any reply over 256 bytes. Flash the current build.' : ''));
+    (/STATUS\?|VERSION\?|LIMITS\?/.test(s.cmd) ? ' These replies are the long ones: builds of the signal source and test tone before December 22, 2026, dropped any reply over 256 bytes. Flash the current build.' : ''));
   const slow = run.steps.filter(s => s.reply != null && s.ms > 500);
   if (slow.length) add('warn', `Slow answers: ${slow.map(s => `${s.cmd} ${Math.round(s.ms)} ms`).join(', ')}. Normal is a few ms.`);
   if (run.stray.length) add('info', `Text the board sent unasked (boot messages): ${run.stray.slice(0, 3).map(l => `"${l.slice(0, 60)}"`).join(', ')}.`);
@@ -163,7 +163,7 @@ export function judge(run, published = () => null) {
       else add(Number(m[2]) >= 2 ? 'ok' : 'warn', Number(m[2]) >= 2 ? `Capture details: version ${m[2]}.` : 'Capture details: version 1, which reports the gain 128 too high while a signal arrives. The page corrects for it; flashing the current build fixes it at the source.');
       if (!/^XW_TIME \d+$/.test(time || '')) add('warn', 'XW_TIME? was not answered: board time is unavailable.');
       const label = /^XW_LABEL (\S+)$/.exec(step('XW_LABEL?')?.reply || '');
-      if (label && label[1] !== '-') add('info', `This board is labelled ${label[1]}.`);
+      if (label && label[1] !== '-') add('info', `This board is labeled ${label[1]}.`);
       if ((run.caps || []).includes('XW_HEALTH')) {
         const h = json(step('XW_HEALTH?')?.reply, 'XW_HEALTH');
         if (!h) add('fail', 'CAPS lists XW_HEALTH but XW_HEALTH? was not answered properly.'); else for (const f of healthFindings(h)) add(f.level, f.text);
@@ -172,7 +172,7 @@ export function judge(run, published = () => null) {
     { const v2 = json(step('VERSION?')?.reply, 'VERSION'), prof = v2 && v2.profile;
       if (prof && /bridge$/.test(prof) && link.kind === 'usb') add('warn', `This is the build for boards behind a USB-to-serial chip (${prof}), on a board reached by its own USB. It works here; its UART starts at 921600 baud, which only matters to something wired to the UART pins.`);
       if (bridge && link.baud === 2000000 && id.kind === 'sdr') add('info', 'It answers at 2 Mbaud, so this serial chip is a fast one: the full capture rate is available.'); }
-    add('info', 'To test capturing itself, run the self-test in the main tool\'s Diagnostics tab.');
+    add('info', 'To test capturing itself, run the self-test mostly tool\'s Diagnostics tab.');
   }
   if (id.kind === 'sigsrc') {
     const [a, b] = all('STATUS?').map(s => json(s.reply, 'STATUS'));

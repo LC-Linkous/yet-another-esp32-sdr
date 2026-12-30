@@ -8,10 +8,10 @@
 
 import { cssVar } from './dom.js';
 
-// Waterfall colour maps (0..1 -> rgb). "classic" fades the bottom of the range
+// Waterfall color maps (0..1 -> rgb). "classic" fades the bottom of the range
 // into a dark ground so quiet bins recede, then runs blue -> green -> yellow ->
 // red. The others are for eyes that confuse red and green: viridis and cividis
-// rise steadily in lightness from dark blue to yellow, and grey is lightness
+// rise steadily in lightness from dark blue to yellow, and gray is lightness
 // alone. Chosen on the Settings tab; setColormap() switches every plot.
 const STOPS = {
   viridis: ['440154', '482878', '3e4989', '31688e', '26828e', '1f9e89', '35b779', '6ece58', 'b5de2b', 'fde725'],
@@ -23,10 +23,10 @@ const rgb = h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), pars
 const RAMPS = Object.fromEntries(Object.entries(STOPS).map(([k, v]) => [k, v.map(rgb)]));
 let current = 'classic';
 const changed = new Set();
-/** Choose the map. Returns false for a name that is not one. Rows already drawn keep their colours until they scroll away. */
+/** Choose the map. Returns false for a name that is not one. Rows already drawn keep their colors until they scroll away. */
 export function setColormap(name) { if (!COLORMAPS.includes(name)) return false; if (name !== current) { current = name; for (const f of changed) f(name); } return true; }
 export const colormap = () => current;
-/** Be told when the map changes (a plot that keeps a table of colours rebuilds it). */
+/** Be told when the map changes (a plot that keeps a table of colors rebuilds it). */
 export const onColormap = f => { changed.add(f); };
 function classic(t) {
   const r = 255 * Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 3)));
@@ -112,7 +112,7 @@ export class WaterfallView {
   }
 
   /**
-   * A small coloured tick at the left edge of a row already on screen:
+   * A small colored check at the left edge of a row already on screen:
    * `rowsAgo` captures back from the newest (0 = the top row). Painted into
    * the bitmap, so it scrolls away with the capture it marks. `lane` shifts
    * it right, so ticks of different traces on one capture sit side by side.

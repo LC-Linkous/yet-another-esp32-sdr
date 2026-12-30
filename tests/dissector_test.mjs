@@ -7,7 +7,7 @@ import { dissect6LoWPAN } from '../web/js/decode/thread.js';
 // Zigbee NWK data: FC=0x0208 (type data, version 2, security), dst 0x1234, src 0x5678, radius 30, seq 7
 const znwk = [0x08, 0x02, 0x34, 0x12, 0x78, 0x56, 30, 7, 0xaa, 0xbb];
 const z = dissectZigbeeNwk(znwk);
-assert.ok(z, 'Zigbee NWK recognised');
+assert.ok(z, 'Zigbee NWK recognized');
 assert.equal(z.proto, 'Zigbee');
 assert.equal(z.dst, '0x1234'); assert.equal(z.src, '0x5678');
 assert.equal(z.radius, 30); assert.equal(z.nwkSeq, 7);

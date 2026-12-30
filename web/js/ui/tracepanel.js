@@ -14,8 +14,8 @@ import { LevelView, HeardView } from '../plot/tracesview.js';
 import { DeviceBook, deviceKey } from './devices.js';
 import { packetSamples } from './constellation.js';
 
-// One colour and one dash pattern per letter, so traces can be told apart
-// without relying on colour alone. Mid-tones that read on both themes.
+// One color and one dash pattern per letter, so traces can be told apart
+// without relying on color alone. Mid-tones that read on both themes.
 export const TRACE_STYLE = {
   A: { color: '#3b82f6', dash: [] },
   B: { color: '#f59e0b', dash: [7, 3] },
@@ -110,7 +110,7 @@ export function initTracePanel(o) {
       const mode = el('button', 'small'); mode.type = 'button';
       mode.addEventListener('click', () => { if (t.mode === 'pinned') traces.follow(t.id); else if (!traces.pin(t.id).packet) { log('[trace] nothing to stay on yet: no packet from this device so far'); return; } changed(`[trace] ${t.id} ${t.mode === 'pinned' ? 'stays on this packet' : 'follows the newest packet'}`); });
       const more = el('button', 'small', 'Keep this one too'); more.type = 'button';
-      more.title = 'Keep this packet in a trace of its own, while this trace carries on. Use it to put several packets of one device side by side.';
+      more.title = 'Keep this packet in a trace of its own, while this trace continues. Use it to put several packets of one device side by side.';
       more.addEventListener('click', () => { if (t.packet) tracePacket(t.packet, t.frame); });
       const hold = el('button', 'small', 'Hold'); hold.type = 'button'; hold.title = 'Freeze the spectrum on the capture this packet came from';
       hold.addEventListener('click', () => { if (t.packet && t.frame) o.hold(t.packet, t.frame); });
@@ -212,7 +212,7 @@ export function initTracePanel(o) {
       if (r.letters !== letters) {
         r.letters = letters; r.chips.replaceChildren(...mine.map(m => chip(m.id)));
         if (mine.length) r.tr.dataset.trace = mine[0].id; else delete r.tr.dataset.trace;
-        r.seen = -1;                                        // the sparkline takes the trace's colour
+        r.seen = -1;                                        // the sparkline takes the trace's color
       }
       if (r.btn.disabled !== full) r.btn.disabled = full;
       r.btn.title = full ? 'All four traces are in use' : mine.length ? 'Add another trace on this device' : 'Follow this device\'s newest packet';

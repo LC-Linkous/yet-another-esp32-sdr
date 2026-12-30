@@ -16,7 +16,7 @@ assert.deepEqual(parseRecord(hex(v.record_full)), want);
 assert.equal(parseRecord(hex('585702013412efcdab89fc25')), null, 'another version is not ours');
 assert.equal(parseRecord(hex('5857010934')), null);
 
-// each frame the firmware builds is recognised, and nothing else is
+// each frame the firmware builds is recognized, and nothing else is
 assert.deepEqual(fromBle(hex(v.ble_adv_data)), want);
 assert.deepEqual(fromBle(hex('4225' + 'aabbccddeeff' + v.ble_adv_data)), want, 'inside a whole advertising PDU too');
 assert.equal(fromBle(hex('0201060aff4c001005')), null, 'an Apple advertisement is not ours');

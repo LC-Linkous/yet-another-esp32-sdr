@@ -83,7 +83,7 @@ eq([choose(4, 2), choose(6, 3), choose(8, 4), choose(5, 0)], [6, 20, 70, 1]); eq
   ok(pass >= 240, `a steady signal that follows the change is found through random traffic: ${pass} of 300`);
 }
 
-// the receiver's own spur, 7 to 8 MHz either side of every tuning (seen on an S3 and a C5 on 28 December 2026), is outside what is used
+// the receiver's own spur, 7 to 8 MHz either side of every tuning (seen on an S3 and a C5 on December 28, 2026), is outside what is used
 for (const rate of [40e6, 20e6]) {
   const band = { first: 2496, last: 2690 }, r = new BandReading(band);
   for (const c of plan(band, rate)) r.fold(c, flat(-64, { [bin(7.5, rate)]: -40, [bin(-7.5, rate)]: -40, [bin(7.9, rate)]: -40, [bin(-7.1, rate)]: -40 }), rate);

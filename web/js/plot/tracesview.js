@@ -2,7 +2,7 @@
 /**
  * Two plots that compare traced devices over the same stretch of time:
  *   LevelView  each device's signal level, one point per decoded packet
- *   HeardView  one lane per device with a tick per decoded packet, and how
+ *   HeardView  one lane per device with a check per decoded packet, and how
  *              long ago each was last heard
  * Both take the same input, so they line up when stacked:
  *   series: [{ label, color, dash, points: [{ t, rssi }] }]   (t in seconds)

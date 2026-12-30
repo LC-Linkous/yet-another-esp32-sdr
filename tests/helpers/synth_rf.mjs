@@ -10,7 +10,7 @@ export function noise(n, level, seed = 1) { const g = rng(seed), iq = new Float3
 
 /**
  * Add a GFSK burst to iq (interleaved, sample rate `rate`).
- * bits: in the order sent. at: sample where it begins. offsetHz: its carrier against the capture's centre.
+ * bits: in the order sent. at: sample where it begins. offsetHz: its carrier against the capture's center.
  * symbolRate, dev (peak deviation in Hz), bt (filter), amp.
  */
 export function addGfsk(iq, rate, bits, { at = 0, offsetHz = 0, symbolRate = 1e6, dev = 250e3, bt = 0.5, amp = 0.25, ramp = 8 } = {}) {

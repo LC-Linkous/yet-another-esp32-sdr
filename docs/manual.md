@@ -15,7 +15,7 @@ recordings, so the addresses in them are made up.
 
 > The pictures in this manual were taken before the page got its sidebar and tabs. Every control in them is still there, under the same name; where it sits is described in [The top of the page](#the-top-of-the-page).
 
-> This project was called espsdr-web until 28 December 2026. Reports, recordings and settings files saved under that name still open, and what your browser remembered carries over. The short form of the name, used in file names and for the firmware build, is ya-esp32-sdr.
+> This project was called espsdr-web until December 28, 2026. Reports, recordings and settings files saved under that name still open, and what your browser remembered carries over. The short form of the name, used in file names and for the firmware build, is ya-esp32-sdr.
 
 ## Contents
 
@@ -156,11 +156,11 @@ level of its last capture.
 - **Selecting a board starts the views again** and sets the controls to
   what that board was running with. A recording in progress stops, since a
   recording is of one board, and so does a Follow. The packet list and the
-  census are of every board, and carry on.
+  census are of every board, and continue.
 - **Pause, Interrupt and Reset act on the selected board.** The self-test
   pauses the other boards while it runs, because it times the USB link.
 - **Disconnect** (or the × on an entry) removes one board; if it was the
-  selected one, the page moves to its neighbour. *Disconnect all* removes
+  selected one, the page moves to its neighbor. *Disconnect all* removes
   them all. Opening a recording replaces every board.
 
 #### One packet list
@@ -228,7 +228,7 @@ These need the ya-esp32-sdr receiver build with `XW_WHEN` (change 4 in
   millisecond is enough; at 16 MS/s and above use the wire.
 - **Tie clocks with a wire** (Compare boards tab). Connect one free pin of
   one board to one free pin of each other board, and all grounds. Choose
-  the board that sends the pulses and the pin numbers, and tick the box.
+  the board that sends the pulses and the pin numbers, and check the box.
   That board sends a pulse every 2 s and each other board notes its own
   clock at the edge. The table shows each board's offset, how well the
   pulses fit (µs) and the two crystals' difference (ppm). Captures of wired
@@ -308,7 +308,7 @@ Which firmware a board runs decides what is available:
 
 **Show all** in the board list opens the **Boards** view in a window (it is
 also in every window's row of views). It draws each board's newest
-spectrum, in that board's colour.
+spectrum, in that board's color.
 
 - **One row each:** a row per board with its chip, frequency, sample rate
   and captures a second, each on its own frequency axis. All rows share one
@@ -360,7 +360,7 @@ it fills in faster.
 What it shows:
 
 - **The plot.** Filled: the mean over every look. Line: the highest
-  level seen (max hold). A coloured bar along the bottom shows where each
+  level seen (max hold). A colored bar along the bottom shows where each
   board is looking now. Click the plot to tune the selected board there
   (when no survey is running).
 - **Quietest channels**, for choosing one: Wi-Fi among 1, 6 and 11, and
@@ -382,8 +382,8 @@ What to keep in mind:
   capture. A signal that comes and goes is seen only if it is on while a
   board is there. Run longer to catch more.
 - Surveys run at 16 MS/s or less and use the middle four fifths of each
-  capture. That keeps the receivers' own centre spike and the spur 7 to
-  8 MHz off centre out of the result.
+  capture. That keeps the receivers' own center spike and the spur 7 to
+  8 MHz off center out of the result.
 - Levels are each board's own dBFS. Where two boards' shares meet, a
   step in the floor is a difference in gain. Use the same fixed gain.
 - While a survey runs, the selected board's other views, the decoder and
@@ -392,7 +392,7 @@ What to keep in mind:
 - 5 GHz ranges need an ESP32-C5, and reach 5805 MHz. Boards whose chip
   has not been seen to receive a range sit it out.
 - Not built: classes beyond width and position (a microwave oven or
-  analogue video is only suggested, not recognised).
+  analog video is only suggested, not recognized).
 
 #### Measuring with a board that transmits
 
@@ -462,7 +462,7 @@ tabs, on the right.
 
   | Tab | What it shows |
   |---|---|
-  | Plots | spectrum and waterfall, the windows, and the packet table under them while *packets under the plots* is ticked |
+  | Plots | spectrum and waterfall, the windows, and the packet table under them while *packets under the plots* is checked |
   | Packets | the packet table at full height |
   | Devices | the device list, then the windows (where the Track view opens when you follow a device) |
   | Measure | buttons that open the Survey, Measure and Boards views, Compare boards and the self-test, then the windows and the dock |
@@ -474,8 +474,8 @@ tabs, on the right.
   page's address (`…/#packets`), so a link or a reload lands on it.
 - **Board health** (ya-esp32-sdr build): press it for why the board last
   restarted, its temperature, memory, and captures sent. The button then
-  shows the temperature and *ok*, *look* or *problem*. Tick *keep reading
-  every 30 s* to have it stay current; it is off until you tick it.
+  shows the temperature and *ok*, *look* or *problem*. Check *keep reading
+  every 30 s* to have it stay current; it is off until you check it.
 - **The line under the bar** says what the page is doing right now:
   capturing, waiting on the board for a signal, measuring the noise, paused,
   holding one capture, which decoder is running, whether a device is
@@ -484,7 +484,7 @@ tabs, on the right.
   the sidebar away and gives the plots its width. A line at the right of the *I want to* row then still shows
   the frequency, rate, gain, send mode and decoder. The sidebar hides by
   itself while a device is followed and comes back when the follow ends.
-- **Minimise** on a panel (spectrum, dock, console) folds it down to its
+- **Minimize** on a panel (spectrum, dock, console) folds it down to its
   title; the small **–** on a window folds that window. Everything keeps
   running while folded, and what is folded is remembered.
 
@@ -573,18 +573,18 @@ other 37 channels.
 
 - The pointer (`ADV_EXT_IND`) is always read: the Info column says which
   channel the advertisement continues on, on which PHY, and how much later.
-- Tick **Extended (other channels)** beside the decoder to also look on
+- Check **Extended (other channels)** beside the decoder to also look on
   every other channel inside the span. Advertisements found there read
   `AUX_ADV_IND`, with their address, name and payload like any other. Tune
   so the channel the pointer named is inside the span; a wider sample rate
   holds more channels (seven at 16 MS/s).
 - It is off by default because each channel looked at costs decoding
   time, and a decoder slower than the captures arrive drops captures.
-- With the box ticked, the other channels are searched at both 1 Msym/s
+- With the box checked, the other channels are searched at both 1 Msym/s
   and 2 Msym/s (the 2M PHY), which needs a sample rate of 8 MS/s or a
   multiple of it. A packet read at 2 Msym/s says so (`phy: 2M`). The I/Q
   views and the device report's sample measurements are for 1 Msym/s only.
-- **Long range (coded)**, a second tick box, also looks for the Coded PHY
+- **Long range (coded)**, a second checkbox, also looks for the Coded PHY
   on the channels being looked at. Each bit is sent as 8 or 2 symbols, and
   the decoder takes that coding off before reading the packet as usual; a
   packet read this way says `phy: coded S=8` or `coded S=2`.
@@ -769,7 +769,7 @@ also sets *Send* to "only captures where a signal starts".
 
 **When the address changes.** Many BLE devices change their address every
 few minutes so that they cannot be tracked. By default the follow stays on
-the one address and says when it has gone quiet. Tick *carry over when its
+the one address and says when it has gone quiet. Check *carry over when its
 address changes* and the follow moves to a new address, but only when all of
 this holds: both addresses are BLE random addresses of the same packet type;
 the advertising data is identical, byte for byte, and at least 8 bytes long;
@@ -780,7 +780,7 @@ data. Each time it carries over, the log says from which address to which
 and why. It can still be wrong (two identical devices swapping places would
 fool it), which is why it is a switch and off by default. Where it cannot
 work, the bar says why: the device has a fixed address, is not BLE, or
-advertises too little to be recognised by.
+advertises too little to be recognized by.
 
 A follow ends with *Stop following*, or when you connect again.
 
@@ -795,7 +795,7 @@ lanes:
 | Lane | What it is |
 |---|---|
 | level | the packet's strength, in the unit the table shows |
-| offset | how far its carrier sat from the channel centre, kHz |
+| offset | how far its carrier sat from the channel center, kHz |
 | I/Q error | how clean the packet was, dB; lower is cleaner |
 | gap | seconds since the previous packet from the device |
 
@@ -806,7 +806,7 @@ lanes:
   following the newest packet.
 - *Last* sets how far back the track looks: 60 s, 5 min, 30 min, or
   everything since the follow began (up to 2000 packets).
-- **Trail** (a tick box on the I/Q scatter): the last 30 packets from the
+- **Trail** (a checkbox on the I/Q scatter): the last 30 packets from the
   device stay faintly behind the current one, older ones fainter, so drift
   and spread show. Live mode is not affected.
 
@@ -838,7 +838,7 @@ figures.
 
 | Line | What it is | How to read it |
 |---|---|---|
-| Carrier offset | How far the device sits from its channel's centre, in kHz and ppm | Includes the receiver's own crystal error. Compare devices on one receiver, or one device on two. |
+| Carrier offset | How far the device sits from its channel's center, in kHz and ppm | Includes the receiver's own crystal error. Compare devices on one receiver, or one device on two. |
 | Drift | Change of that offset per minute | A device warming up drifts; so does the receiver. |
 | Deviation | How far the frequency swings either side (BLE only; nominal 250 kHz) | Reads up to a tenth high on a weak signal. |
 | Modulation error | How far the samples sit from where they should, in dB and percent | Includes the receiver's noise: the stronger the signal, the truer. |
@@ -856,7 +856,7 @@ figures.
   board on one channel with auto tune off, or adding boards on the same
   channel, catches more.
 - **Stand-in or real address.** By default the device is called device-1
-  and its name is replaced by its length: safe to show. Tick **real address
+  and its name is replaced by its length: safe to show. Check **real address
   and name** for your own devices; the file name then says `real`, and the
   report should stay private.
 - **Measured on the selected board's captures.** Frequency, deviation,
@@ -904,7 +904,7 @@ What gets flagged:
 | the board restarted | a Signal source board's packet number went back |
 
 How it does on made-up data (a steady device with planted changes; 60 runs
-of 300 to 400 packets each, 27 December 2026). Real devices will differ:
+of 300 to 400 packets each, December 27, 2026). Real devices will differ:
 
 | | low | medium | high |
 |---|---|---|---|
@@ -966,7 +966,7 @@ a changed address, each flag with its numbers, baselines frozen and chosen).
   `device-1`, `device-2` and so on: the same stand-in for the same device
   throughout one log, and meaningless outside it. Advertised names are left
   out. A log made this way can be shown in a demo or shared.
-- **With real addresses (my own devices)**: tick this before starting a log
+- **With real addresses (my own devices)**: check this before starting a log
   to have addresses and names written as they are. The first line of the
   file then says so. Such a log holds other people's addresses too if their
   devices were followed: keep it out of the repository.
@@ -1019,7 +1019,7 @@ for.
 
 ## Traces
 
-A trace follows one device or keeps one packet, with its own colour in the
+A trace follows one device or keeps one packet, with its own color in the
 table and its own column in the *Trace* workspace. Start one from an opened
 packet row or from the Devices tab.
 
@@ -1067,16 +1067,16 @@ The **Settings** tab has four parts: *General*, *Advanced*, *Board* and
 **General**
 
 - **Remembered controls**: the page remembers the Tune, Display, Decode,
-  Advanced and recording controls between visits. Untick *Remember settings
+  Advanced and recording controls between visits. Uncheck *Remember settings
   on this device* to stop and remove what was stored. *Export* and *Import*
   move them between computers as a small file; *Reset* puts them back.
 - **Look**: how the page is drawn, on every page of the site.
 
   | Choice | Options |
   |---|---|
-  | Tone | *Follow this computer* (its light or dark setting), Dark, Light, or Sepia, a warm paper colour |
+  | Tone | *Follow this computer* (its light or dark setting), Dark, Light, or Sepia, a warm paper color |
   | Contrast | *Follow this computer* (its more or less contrast setting, otherwise Standard), Soft, Standard, High |
-  | Waterfall colours | Classic (blue, green, yellow, red); Viridis and Cividis, which get steadily lighter from dark blue to yellow and suit eyes that confuse red and green; Grey |
+  | Waterfall colors | Classic (blue, green, yellow, red); Viridis and Cividis, which get steadily lighter from dark blue to yellow and suit eyes that confuse red and green; Gray |
   | Text size | Small, Normal, Large. The whole page scales, plots included |
   | Font | the page's own (Atkinson Hyperlegible) or the computer's |
   | Reduce motion | no transitions or blinking, whatever the computer says |
@@ -1109,7 +1109,7 @@ The **Settings** tab has four parts: *General*, *Advanced*, *Board* and
   default is the tab you were on. A link that names a tab still wins.
 - **Addresses in the files you make**: off, the event log and the device
   report start with stand-ins such as `device-1`, safe to show. On, they
-  start with real addresses and names, for your own devices. Either tick box
+  start with real addresses and names, for your own devices. Either checkbox
   can still be changed where it sits. Recordings and packet exports always
   hold real addresses.
 - **What this browser keeps for the page**: every stored entry in plain
@@ -1128,7 +1128,7 @@ The row of tabs under the dock.
 | Trace averaging | off, short, medium or high: how many captures the spectrum trace is averaged over |
 | Band overlay | channel marks for Wi-Fi, BLE or 802.15.4 on the spectrum |
 | Trace | live alone, or with a peak hold that decays, a frozen maximum, or a frozen minimum; *Reset hold* starts the hold again |
-| persistence | colours each point by how often the spectrum has been there lately, so rare bursts stay visible under the trace |
+| persistence | colors each point by how often the spectrum has been there lately, so rare bursts stay visible under the trace |
 
 **Advanced**
 
@@ -1154,7 +1154,7 @@ board: a level left on one can stop it starting.
 Decode, Advanced and Recording controls and the options inside the windows.
 *Export* and *Import* move them between browsers; *Reset to defaults* puts
 them back. Kept separately, and not in the exported file: the theme, the
-window layout, which panels are minimised, saved filters, baselines, the
+window layout, which panels are minimized, saved filters, baselines, the
 band table from Check hardware, and the census and follow switches.
 
 **Diagnostics**: the next section.
@@ -1176,8 +1176,8 @@ is where to look while a test runs and where to get its data from.
 - **Put to use in this session** ticks each thing off once the page has
   seen it happen: a real board, two at once, shared packets, a crystal
   rate, timed captures, the wire, each kind of packet, a survey, a
-  measurement, a device report. What is not ticked has not been tried in
-  this session. Hover a ticked one for the figure behind it.
+  measurement, a device report. What is not checked has not been tried in
+  this session. Hover a checked one for the figure behind it.
 - **Decoded in this session** counts packets by kind.
 - **What is being tested**: a line of your own that goes into the report.
 - **Session report (.json)** writes down everything the page is doing at
@@ -1200,7 +1200,7 @@ is where to look while a test runs and where to get its data from.
 | Survey | Range, coverage, floor, quietest channels, what stands out, the channel table |
 | Measurement | The last one from the Measure view |
 | Timed captures | Capture together, the wire and aiming: how many, how well they fit |
-| Put to use, decoded | The ticked list and the counts by kind |
+| Put to use, decoded | The checked list and the counts by kind |
 | Collection | The figures of a timed collection, when the report came from Collect |
 | Log | The last 200 lines, including ones the log is set not to show |
 
@@ -1226,7 +1226,7 @@ and is safe to share.
 
 ## The Firmware tab
 
-The firmware tools are the **Firmware** tab of the main area. The sidebar is not shown on this tab, because none of its controls act here. They were a page of their own until 29 December 2026; a link to the old page, `firmware.html`, lands on the tab. The tool's own connection (the top bar) and the connections these tabs make are separate, so the tool can hold a receiver while a tab here drives a signal source or a sniffer on another port. To flash a board the tool is connected to, disconnect it in the top bar first.
+The firmware tools are the **Firmware** tab of the main area. The sidebar is not shown on this tab, because none of its controls act here. They were a page of their own until December 29, 2026; a link to the old page, `firmware.html`, lands on the tab. The tool's own connection (the top bar) and the connections these tabs make are separate, so the tool can hold a receiver while a tab here drives a signal source or a sniffer on another port. To flash a board the tool is connected to, disconnect it in the top bar first.
 
 ![Flash a board: one tab per firmware image](../media/firmware-flash.png)
 
@@ -1321,7 +1321,7 @@ Other people's devices have addresses, and an address identifies a device.
 Senders are written in several forms, and stand-ins replace all of them:
 addresses like `C6:BA:4D:F7:89:50`, 802.15.4 short addresses, `nrf-…`,
 `bt-…` (half of a Bluetooth Classic address) and `ant-…` (an ANT+ sensor's
-number). Until 30 December 2026 the event log left `nrf-…` as it was: a log
+number). Until December 30, 2026, the event log left `nrf-…` as it was: a log
 of nRF24 devices made before then holds their addresses even when its first
 line says stand-ins. LTE cells (`cell-301`) are masts, not people's devices,
 and are left as they are.
@@ -1365,7 +1365,7 @@ Serial/JTAG). Later runs are listed in `hardware-log/README.md`.
 | 16 MS/s (C3, S3) | 1.02 ms | 2.0 % |
 | 4 MS/s (C5) | 4.10 ms | 8.2 % |
 
-- A frame longer than one capture can be recognised but never checked: a
+- A frame longer than one capture can be recognized but never checked: a
   1 Mbit/s Wi-Fi beacon (2 to 4 ms) does not fit at 16 MS/s.
 - On a busy 5 GHz channel, 23 of 50 captures held any signal.
 
@@ -1378,7 +1378,7 @@ Serial/JTAG). Later runs are listed in `hardware-log/README.md`.
 | Wi-Fi 802.11b | ESP32-S3 | ACK, RTS and CTS frames with a good FCS. Beacons are found but never fit in one capture |
 | 802.15.4 | none yet | Nothing was on the air in any run |
 | nRF24, BLE extended and 2M, Wi-Fi OFDM payloads and 802.11n/ac fields | none yet | Checked against made-up signals only |
-| ANT+, Bluetooth Classic, BLE long range, LTE cell search | none yet | Added 30 December 2026. Checked against made-up signals only; `tools/hw_collect.py` records what a check on real air needs |
+| ANT+, Bluetooth Classic, BLE long range, LTE cell search | none yet | Added December 30, 2026. Checked against made-up signals only; `tools/hw_collect.py` records what a check on real air needs |
 
 ### Levels
 
@@ -1402,7 +1402,7 @@ Serial/JTAG). Later runs are listed in `hardware-log/README.md`.
 | Chip | Measured to receive |
 |---|---|
 | ESP32-C3, ESP32-S3 | 1850 to 2750 MHz. Nothing at 5 GHz: captures succeed and hold noise. |
-| ESP32-C5 | 2200 to 2650 MHz and 5180 to 5805 MHz. Frames were decoded on channel 161 (5805 MHz) on 7 December. Channel 165 (5825 MHz) shows signal but no confirmed frame. |
+| ESP32-C5 | 2200 to 2650 MHz and 5180 to 5805 MHz. Frames were decoded on channel 161 (5805 MHz) on December 7. Channel 165 (5825 MHz) shows signal but no confirmed frame. |
 
 ## B. How the firmware additions work
 
@@ -1414,7 +1414,7 @@ the page can do. The commands themselves are in `PROTOCOL.md`.
 The ya-esp32-sdr build of the receiver is ESPARGOS's ESP-SDR with this
 project's additions. Its source is in `firmware/sdr-xw/`: a copy of ESP-SDR
 at the pinned commit, changed in ten files, with three files added. It is
-their work and carries their licence.
+their work and carries their license.
 
 - **`UPSTREAM.md`** in that directory says what was copied, from which
   commit, and how the copy is checked.
@@ -1496,9 +1496,9 @@ Two tests decide whether a capture holds a signal. With a fixed gain it is
 the size of the samples against a level. With automatic gain the level says
 little, so it is a flag the chips set on samples taken while a signal
 arrives (bit 27 of each sample). That flag was found by measurement on the
-C3, S3 and C5 on 22 December 2026 and is not documented by Espressif. It is
+C3, S3 and C5 on December 22, 2026, and is not documented by Espressif. It is
 not silent on quiet air everywhere: an ESP32-S3 at 80 MS/s showed 17
-flagged samples in 105 of 109 captures on 28 December, with the gain moving
+flagged samples in 105 of 109 captures on December 28, with the gain moving
 several times inside every capture. So the page first asks the board what
 its quiet captures hold and sets the count clear of that, and the self-test
 records the figure for each rate. If the flag turns out not to separate
@@ -1645,12 +1645,12 @@ ten minutes after a green deploy wants a hard reload (Ctrl+F5).
 
 - Watching a frequency or band for changes, to narrow where to capture.
 - The board's temperature in the offset cause; a chart of how many devices
-  are here over time; a tick box to leave the census out of the log.
+  are here over time; a checkbox to leave the census out of the log.
 - Band presets taken from your own tuning surveys.
 - Gain calibration with the test tone; the test tone on the ESP32-C6; faster
   sample rates on the C3 and S3; the board's own spectrum (`SPEC`) and the
   S3's continuous stream (`IQS`) in the page.
-- Colouring rules for the packet table; dragging a time span on the
+- Coloring rules for the packet table; dragging a time span on the
   waterfall; aligning several captures of one packet type; measurement
   cursors on a time axis.
 - Payloads of 802.11n and newer; following an extended advertisement's pointer to its channel by itself; a Bluetooth Classic packet's header; what an LTE cell broadcasts, and 5G; a timed start and BLE transmit power for

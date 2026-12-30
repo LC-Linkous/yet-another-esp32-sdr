@@ -10,8 +10,8 @@ OFDM symbols for exactly the airtime the header announces (cut off by the end
 of the burst), because the decoder checks a header against how long the frame
 is really on the air. Independent of the JS decoder: its own STF/LTF, Barker-
 free OFDM modulator (numpy IFFT), convolutional encoder and interleaver — so
-decoding it in CI cross-checks both. Captured at 20 MS/s, channel centred (the
-802.11 DC subcarrier is null, so a centre-tuned capture loses nothing).
+decoding it in CI cross-checks both. Captured at 20 MS/s, channel centered (the
+802.11 DC subcarrier is null, so a center-tuned capture loses nothing).
 """
 import argparse
 import io
@@ -148,7 +148,7 @@ def make_burst(rng, snr_db):
     rate = int(rng.choice(RATES))
     length = int(rng.integers(1, 2000))
     ch = int(rng.choice(list(WIFI)))
-    center = WIFI[ch]                                        # centre-tuned (DC null)
+    center = WIFI[ch]                                        # center-tuned (DC null)
     wave = frame(rate, length)
     start = int(rng.integers(600, BURST - 1200))            # the header always fits; long payloads run off the end
     wave = np.concatenate([wave, payload(rng, rate, length)])[:BURST - start]

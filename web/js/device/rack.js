@@ -80,7 +80,7 @@ export class Rack {
     return next;
   }
   /**
-   * Make a board the one the page acts on. `keep` is what the board being left should carry on with
+   * Make a board the one the page acts on. `keep` is what the board being left should continue with
    * (the page's capture settings as they stand); the board being selected goes back to following the controls,
    * and what it had been running with is returned so that the controls can be set to it.
    */

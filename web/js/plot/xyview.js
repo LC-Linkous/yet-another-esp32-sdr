@@ -9,7 +9,7 @@ const nice = (lo, hi, want) => { const raw = (hi - lo) / want, mag = 10 ** Math.
 
 export class XYView {
   constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.data = null; }
-  /** data: { series: [{ id, colour, points: [{ x, y }] }], xLabel, yLabel, empty } */
+  /** data: { series: [{ id, color, points: [{ x, y }] }], xLabel, yLabel, empty } */
   set(data) { this.data = data; this.draw(); }
   draw() {
     const { canvas, ctx, data } = this; if (!canvas.clientWidth) return;

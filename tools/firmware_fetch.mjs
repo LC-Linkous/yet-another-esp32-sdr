@@ -11,7 +11,7 @@
 //
 // With GITHUB_TOKEN or GH_TOKEN set (the Pages deploy sets it) the asset is
 // found and downloaded through the GitHub API, by its id. Without one it comes
-// from the public download address, which on 22 December 2026 served the
+// from the public download address, which on December 22, 2026, served the
 // previous file for a while after a release's asset had been replaced: the
 // site went out with a week-old build while every workflow was green. For the
 // same reason, what was unpacked is checked against index.json afterwards

@@ -5,10 +5,10 @@ come from, and the source of the ones written here.
 
 | File | What |
 |---|---|
-| `index.json` | The images: id, what each is, its licence, its source, which chips it is built for, and the release it is published as. The build workflow and the Firmware page both read it. |
-| `PROVENANCE.md` | Per image: upstream, commit, licence, what was changed. Updated in the same commit as any change. |
+| `index.json` | The images: id, what each is, its license, its source, which chips it is built for, and the release it is published as. The build workflow and the Firmware page both read it. |
+| `PROVENANCE.md` | Per image: upstream, commit, license, what was changed. Updated in the same commit as any change. |
 | `fetch_esp_dsp.py` | Fetches Espressif's esp-dsp at the commit ESP-SDR pins, for a build of `sdr-xw/`. |
-| `LICENSE` | Which licence covers which image. |
+| `LICENSE` | Which license covers which image. |
 
 ## How an image gets from here to a board
 
@@ -32,7 +32,7 @@ this project's own (GPL-3.0-only). See `tone/README.md`.
 
 `sdr-xw/`: **ESPARGOS's ESP-SDR, modified.** A copy of its source at the
 pinned commit with this project's additions, built as this project's build of
-the receiver. It is their work, under their licence (GPL-3.0-or-later).
+the receiver. It is their work, under their license (GPL-3.0-or-later).
 `sdr-xw/UPSTREAM.md` says exactly what was copied and how the copy is checked;
 `sdr-xw/CHANGES.md` is the change log, one entry per change; `sdr-xw/README.md`
 is ESP-SDR's own README with a note on top.

@@ -3,7 +3,7 @@
 captures (the page's own recording format) plus an .expected.json listing the
 packets a correct decoder must find.
 
-Each burst is 16 380 samples at 16 MS/s — one S3 burst — centred 2 MHz above
+Each burst is 16 380 samples at 16 MS/s — one S3 burst — centered 2 MHz above
 one of the three advertising channels, holding one whole ADV packet at a
 random position, with random carrier offset (±30 kHz), random timing phase,
 and complex white noise set by --snr (SNR measured in the 1 MHz channel).

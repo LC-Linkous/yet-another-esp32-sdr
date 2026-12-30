@@ -12,7 +12,7 @@ export const KEY_START = 'ya-esp32-sdr.startTab', KEY_REAL = 'ya-esp32-sdr.realA
 /**
  * @param o.settings   the settings store: read() -> { id: value }, use(settings) -> number changed
  * @param o.forgetFolder()  drop the choice of recordings folder
- * @param o.onLook()        colours or sizes changed: redraw the plots
+ * @param o.onLook()        colors or sizes changed: redraw the plots
  */
 export function initGeneral({ settings, log = () => {}, forgetFolder = async () => {}, onLook = () => {}, doc = document, env = globalThis } = {}) {
   const $ = s => doc.querySelector(s), ls = env.localStorage;
@@ -61,7 +61,7 @@ export function initGeneral({ settings, log = () => {}, forgetFolder = async () 
   $('#setupName').addEventListener('input', () => say(''));
   $('#setupName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#setupSave').click(); });
 
-  // ---- look: tone, contrast, text size, font, motion (js/look.js), and the waterfall's colours ----
+  // ---- look: tone, contrast, text size, font, motion (js/look.js), and the waterfall's colors ----
   const look = env.yaLook;
   if (look && $('#lookTone')) {
     const fields = [['#lookTone', 'theme'], ['#lookContrast', 'contrast'], ['#lookText', 'textSize'], ['#lookFont', 'font']];

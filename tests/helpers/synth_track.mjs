@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Made-up packet histories for one device, with known things planted in them, to measure the anomaly watcher against.
-// The noise is modelled on what the Track view shows for a steady device; nothing here was recorded off the air.
+// The noise is modeled on what the Track view shows for a steady device; nothing here was recorded off the air.
 export function rng(seed) { let s = seed >>> 0 || 1; const u = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32; const g = () => Math.sqrt(-2 * Math.log(u() || 1e-12)) * Math.cos(2 * Math.PI * u()); return { u, g }; }
 
 /**

@@ -44,7 +44,7 @@ const DECODER_NOTE = {
 // so it tunes dead-centre and the spike lands on an unused bin.
 // Bluetooth Classic sits on every whole megahertz, so there is nowhere to put the spike: it is left on one channel.
 const HOP_OFFSET = { 'wifi-ofdm': 0, 'bt-classic': 0, 'lte': 0 }, HOP_OFFSET_DEFAULT = 2;
-/** How far off a channel's centre the radio is tuned for a decoder, in MHz (keeps the chip's DC spike out of the channel). */
+/** How far off a channel's center the radio is tuned for a decoder, in MHz (keeps the chip's DC spike out of the channel). */
 export const hopOffset = decoder => HOP_OFFSET[decoder] ?? HOP_OFFSET_DEFAULT;
 
 const MAX_KEPT = 5000;     // packets kept for export
@@ -58,9 +58,9 @@ const HOP_DWELL_MS = 3000; // dwell per channel in auto mode — wall-clock, so 
 // works (the decoder channelizes without decimation), and again the lowest is
 // the longest window — used by Wi-Fi, which needs ~20 MHz of span but no exact
 // ratio. Either way the toggle picks the lowest qualifying rate (audit item 4).
-// `edge`: how far from the edge of the span the channel's centre must stay
+// `edge`: how far from the edge of the span the channel's center must stay
 // (the same figure each decoder uses to decide a channel is inside the span).
-// Because the radio is tuned off the channel's centre (hopOffset), the span
+// Because the radio is tuned off the channel's center (hopOffset), the span
 // must reach offset + edge to either side: a rate that is a valid multiple
 // but too narrow for that puts the channel out of the span. That was the case
 // for BLE and 802.15.4 at 4 MS/s on the ESP32-C5, which decoded nothing there
@@ -137,7 +137,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   const sides = new Map(), matcher = new Matcher(), coverage = new Coverage(), pairs = new PairStats();
   // The second step of the common clock: each board's offset from the first, from the packets they share. Worked out
   // again at most once a second. Matching goes on using the boards' own clocks, so a wrong offset can never stop
-  // packets from being recognised as shared (which is what the offsets are made from).
+  // packets from being recognized as shared (which is what the offsets are made from).
   let aligned = new Map(), alignedAt = 0;
   function alignment() { const now = performance.now(); if (now - alignedAt > 1000) { alignedAt = now; aligned = pairs.offsets(); } return aligned; }
   function align(p) { const o = alignment().get(p.board); if (o && Number.isFinite(p.tc)) { p.tcAligned = +(p.tc - o.ms / 1000).toFixed(6); p.tcAlignedUnc = +Math.max(0.01, o.spread).toFixed(3); } }
@@ -339,7 +339,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     tr.addEventListener('contextmenu', e => { const td = e.target.closest('td[data-field]'); if (td && cellMenu(p, td.dataset.field, e.clientX, e.clientY)) e.preventDefault(); });
     tr.className = (p.crcOk ? 'pkt' : 'pkt pkt-bad') + (state.heldPacket === p ? ' held' : '') + (state.selected === p ? ' selected' : '');
     tr._packet = p;
-    const letter = traceOf(p); if (letter) tr.dataset.trace = letter;   // tinted with its trace's colour
+    const letter = traceOf(p); if (letter) tr.dataset.trace = letter;   // tinted with its trace's color
     tr.tabIndex = 0; tr.setAttribute('aria-expanded', 'false');
     const pick = () => { const opening = !tr.classList.contains('open'); if (opening) select(p); toggleRow(tr, p); };
     tr.addEventListener('click', pick);
@@ -424,7 +424,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     const ch = plan[state.hopI++ % plan.length];
     const offMHz = HOP_OFFSET[state.decoder] ?? HOP_OFFSET_DEFAULT;
     setFrequency(ch.mhz + offMHz);
-    log(`[auto] ch ${ch.ch} (${ch.mhz} MHz${offMHz ? `, +${offMHz} MHz off` : ', centred'})`);
+    log(`[auto] ch ${ch.ch} (${ch.mhz} MHz${offMHz ? `, +${offMHz} MHz off` : ', centered'})`);
   }
 
   // Optimize the sample rate for the active decoder (audit item 4): a toggle,
@@ -434,7 +434,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   function applyRateOpt() {
     if (!ui.optRate.checked || state.decoder === 'off' || !session.connected || session.simulated || session.replay) return;
     const pref = preferredRate(state.decoder, rates());
-    if (pref && setRate(pref)) log(`[decode] rate → ${pref / 1e6} MS/s · ${(16380 / pref * 1e3).toFixed(1)} ms/burst (longer listen window; untick "Optimize rate" to keep your rate)`);
+    if (pref && setRate(pref)) log(`[decode] rate → ${pref / 1e6} MS/s · ${(16380 / pref * 1e3).toFixed(1)} ms/burst (longer listen window; uncheck "Optimize rate" to keep your rate)`);
   }
 
   // ---- controls ----

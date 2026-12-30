@@ -8,7 +8,7 @@
  * It behaves like a XIAO ESP32-S3 burst receiver and models, roughly: Wi-Fi
  * 1/6/11 and BLE advertising as bursts of packets; the three S3 sample rates;
  * the analog filter; hardware AGC vs manual gain (with clipping); and 8/10-bit
- * quantisation. Spectrum views only — it never pretends to produce decodable
+ * quantization. Spectrum views only — it never pretends to produce decodable
  * packets; decoders are tested against SigMF fixtures instead.
  */
 

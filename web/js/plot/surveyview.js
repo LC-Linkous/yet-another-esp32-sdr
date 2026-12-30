@@ -2,7 +2,7 @@
 /**
  * The Survey view: the stitched spectrum of a survey (ui/survey.js). The
  * mean is the filled trace, the max hold the line above it; channels worth
- * naming are ticked along the top, and what stands out is numbered to match
+ * naming are checked along the top, and what stands out is numbered to match
  * the list under the plot.
  */
 import { cssVar, fit } from './dom.js';
@@ -30,7 +30,7 @@ export class SurveyView {
     for (let d = min; d <= max; d += max - min > 60 ? 20 : 10) { ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(left, Y(d) + 0.5); ctx.lineTo(right, Y(d) + 0.5); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillText(String(d), left - 5, Y(d)); }
     const step = [5, 10, 20, 50, 100, 200].find(st => (s.hi - s.lo) / st * 52 <= right - left) || 500; ctx.textAlign = 'center';
     for (let f = Math.ceil(s.lo / step) * step; f <= s.hi; f += step) { ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.moveTo(X(f) + 0.5, top); ctx.lineTo(X(f) + 0.5, bottom); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = cssVar('--muted'); ctx.fillText(String(f), X(f), bottom + 10); }
-    // the channels people plan around, ticked along the top
+    // the channels people plan around, checked along the top
     ctx.fillStyle = cssVar('--faint'); let lastX = -Infinity;
     for (const c of s.channels) { if (!c.key || c.set === '802.15.4' || c.set === 'BLE') continue; const x = X(c.mhz); if (x - lastX < 30) continue; lastX = x; ctx.fillText(String(c.ch), x, 8); ctx.globalAlpha = 0.5; ctx.fillRect(x, 14, 1, 5); ctx.globalAlpha = 1; }
     // mean (filled) and max hold (line); a gap where nothing has looked yet

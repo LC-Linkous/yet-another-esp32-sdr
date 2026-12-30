@@ -13,7 +13,7 @@
  * One point is this project's own: the C5's upper edge is 5805 MHz, not
  * upstream's 5800, because an ESP32-C5 decoded Wi-Fi frames whose announced
  * airtime matched their measured length on channel 161 (5805 MHz) on
- * 8 December 2026 (hardware-log/). Channel 165 (5825 MHz) showed signal but
+ * December 8, 2026 (hardware-log/). Channel 165 (5825 MHz) showed signal but
  * no confirmed frame, so it stays outside.
  */
 export const RX_RANGES = {

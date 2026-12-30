@@ -68,7 +68,7 @@ await r.disconnect();
   assert.deepEqual(c.gainUsed, { first: 43, min: 41, max: 79, changes: 9, flagged: null, flagSeen: true, approximate: true });   // 207 - 128
   await old.disconnect();
   assert.deepEqual(gainFromHeader(1, [76, 76, 76, 0, null]), { first: 76, min: 76, max: 76, changes: 0, flagged: null, flagSeen: false, approximate: false });
-  // the values the C3, S3 and C5 reported on 22 December: every one over 127 is a valid index once the flag is off
+  // the values the C3, S3 and C5 reported on December 22: every one over 127 is a valid index once the flag is off
   for (const [limit, values] of [[79, [192, 199, 206, 207]], [82, [195, 206, 210]], [80, [187, 201, 203, 208]]]) for (const v of values) assert.ok(gainFromHeader(1, [76, 70, v, 5, null]).max <= limit);
 }
 

@@ -6,7 +6,7 @@ Takes the bytes the firmware's C code wrote to fixtures/xwsrc_vectors.json,
 modulates them with the same modulators the decoder fixtures use, and writes
 one raw capture each (interleaved signed 8-bit I/Q, 16380 samples, 16 MS/s,
 tuned 2 MHz above the channel). tests/xwsource_air_test.mjs then runs the
-real decoders on them and checks the source is recognised.
+real decoders on them and checks the source is recognized.
 
     python3 tools/synth_xwsrc.py --out /tmp/xwsrc
 """

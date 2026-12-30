@@ -1,5 +1,5 @@
 // The sniffer firmware's frame lines, as the page reads them: parsing,
-// recognising the signal source's packets (built from the firmware's own
+// recognizing the signal source's packets (built from the firmware's own
 // vectors), describing other frames, and the tallies.
 //   node tests/sniffer_test.mjs
 import assert from 'node:assert/strict';
@@ -42,4 +42,4 @@ const zs = s.sources.find(x => x.kind === '802.15.4');
 assert.equal(zs.packets, 5); assert.equal(zs.seen, 5); assert.equal(zs.span, 8, 'sequence numbers 0, 1, 3, 5, 7 after the first'); assert.equal(zs.share, 0.625);
 assert.equal(zs.medianRssiDbm, -43); assert.equal(zs.sentPowerDbm, -4); assert.deepEqual(zs.byChannel, { 15: 5 });
 assert.ok(!JSON.stringify(s).includes('0a:0b'), 'no addresses in the summary');
-console.log('sniffer_test: frame lines parse, source packets are recognised from the firmware\'s own bytes, tallies hold counts only');
+console.log('sniffer_test: frame lines parse, source packets are recognized from the firmware\'s own bytes, tallies hold counts only');

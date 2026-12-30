@@ -41,7 +41,7 @@ export const buildFile = (settings, version) => JSON.stringify({ app: 'yet-anoth
 export function parseFile(text) {
   const data = JSON.parse(text);
   if (data && typeof data === 'object' && data.settings && typeof data.settings === 'object') {
-    if (data.app && !['yet-another-esp32-sdr', 'espsdr-web'].includes(data.app)) throw new Error(`this file is for ${data.app}, not yet-another-esp32-sdr`);   // espsdr-web: this project's name until 28 December 2026
+    if (data.app && !['yet-another-esp32-sdr', 'espsdr-web'].includes(data.app)) throw new Error(`this file is for ${data.app}, not yet-another-esp32-sdr`);   // espsdr-web: this project's name until December 28, 2026
     return data.settings;
   }
   return data;

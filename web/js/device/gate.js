@@ -10,7 +10,7 @@
  *    (bit 27 of a sample), because the gain follows the signal and the level
  *    of the samples says little. The flag is not silent on quiet air on every
  *    chip and rate: an ESP32-S3 at 80 MS/s showed 17 flagged samples in almost
- *    every capture (28 December 2026). So a few short gates that nothing can
+ *    every capture (December 28, 2026). So a few short gates that nothing can
  *    pass are run first, the board says how many flagged looks its captures
  *    held, and the count asked for is set clear of the quietest of them.
  *  - Fixed gain: the test is the size of the samples against a level, and the

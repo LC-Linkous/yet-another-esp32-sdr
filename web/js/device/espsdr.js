@@ -513,7 +513,7 @@ export class EspSdr {
     this.hasGate = caps.includes('XW_GATE');       // XW_GATE: the board sends only a capture that holds a signal (./gate.js)
     this.hasHealth = caps.includes('XW_HEALTH'); this.hasLabel = caps.includes('XW_LABEL'); this.label = null;
     if (this.hasLabel) {
-      try { await this._cmd('XW_LABEL?'); const m = /^XW_LABEL (\S+)$/.exec(await this._line()); this.label = m && m[1] !== '-' ? m[1] : null; if (this.label) this.onLog('← this board is labelled ' + this.label); }
+      try { await this._cmd('XW_LABEL?'); const m = /^XW_LABEL (\S+)$/.exec(await this._line()); this.label = m && m[1] !== '-' ? m[1] : null; if (this.label) this.onLog('← this board is labeled ' + this.label); }
       catch { /* a label is optional */ }
     }
     return { link: this.link, identity: info, label: this.label, capture_details: this.xwMeta, protocol: this.protocol, build: this.build, family: this.family, device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins };

@@ -336,7 +336,7 @@ $('#iqExport').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = iqExportUrl;
   a.download = `ya-esp32-sdr-packet-${String(p.type || 'packet').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-capture${p.burst}-${data.exported.replace(/[:T]/g, '-').slice(0, 19)}.json`;
   document.body.appendChild(a); a.click(); a.remove();
-  log(`[export] ${a.download}: capture samples, channel samples` + (data.ofdm ? `, ${data.ofdm.symbolsInCapture} OFDM symbols raw and equalised` : '') + ', nothing normalised');
+  log(`[export] ${a.download}: capture samples, channel samples` + (data.ofdm ? `, ${data.ofdm.symbolsInCapture} OFDM symbols raw and equalized` : '') + ', nothing normalized');
 });
 $('#iqMode').addEventListener('change', () => { refreshPacketIq(); refreshSelection(); });
 $('#pktClear').addEventListener('click', () => { tracePanel.clear(); refreshSelection(); });
@@ -420,7 +420,7 @@ function applyLimits(info) {
   bw.replaceChildren(new Option('Auto (calibrated)', 'auto'), ...steps.map(m => new Option(`${m} MHz${m === lim[1] ? ' (widest)' : ''}`, m)));
   bw.value = [...bw.options].some(o => o.value === keepBw) ? keepBw : 'auto';
   bw.disabled = !lim;
-  if (!lim) bw.title = 'This firmware does not report a characterised filter (LIMITS? bandwidth is null).';
+  if (!lim) bw.title = 'This firmware does not report a characterized filter (LIMITS? bandwidth is null).';
 }
 
 // ---- main loop ----
@@ -572,7 +572,7 @@ async function start(useSim, player = null) {
 // ---- several boards (device/rack.js) ----
 // "+ Board" connects one more and keeps the others. Every board runs its own capture loop; the views, the
 // controls, the decoder, the recorder, the console and the self-test belong to the selected one. A board that is
-// not selected carries on with the settings it had when it was left, and the list shows that it is alive.
+// not selected continues with the settings it had when it was left, and the list shows that it is alive.
 const simNote = b => (b.kind === 'sim' && !/simulated/i.test(b.device ?? '') ? ' (simulated)' : '');
 const boardTitle = b => b.title + simNote(b);
 function applySettings(s) {
@@ -592,7 +592,7 @@ function selectBoard(board) {
   spectrum.reset(); occupancy.reset(); packets.refreshHint();
   $('#capPause').textContent = board.paused ? 'Resume captures' : 'Pause captures'; $('#capPause').setAttribute('aria-pressed', String(board.paused));
   setStatus(board.info.label ? `${board.info.device} “${board.info.label}”` : board.info.device, true);
-  if (from) log(`[boards] now on ${boardTitle(board)}; ${boardTitle(from)} carries on at ${keep.frequency} MHz`);
+  if (from) log(`[boards] now on ${boardTitle(board)}; ${boardTitle(from)} continues at ${keep.frequency} MHz`);
   drawRack();
 }
 async function addBoard(useSim) {
@@ -843,7 +843,7 @@ function drawTransmitters() {
     const item = document.createElement('span'); item.className = 'rackitem';
     const name = document.createElement('span'); name.className = 'name'; name.textContent = `${t.id} · ${t.title}${t.sending ? (t.kind === 'tone' ? ` · tone on at ${t.sending.mhz} MHz` : ' · sending') : ''}`; item.append(name);
     if (t.kind === 'source') for (const [text, fn] of [['Start', () => t.start()], ['Stop', () => t.stop()]]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'small'; b.textContent = text; b.addEventListener('click', async () => { try { await fn(); log(`[measure] ${t.id}: ${text.toLowerCase()} sent`); } catch (e) { log('⚠ [measure] ' + e.message); } drawTransmitters(); }); item.append(b); }
-    const off = document.createElement('button'); off.type = 'button'; off.className = 'rackx'; off.textContent = '×'; off.title = `Disconnect ${t.id}${t.kind === 'tone' ? ' (its output is turned off)' : ' (it carries on as it was)'}`; off.setAttribute('aria-label', `Disconnect ${t.id}`);
+    const off = document.createElement('button'); off.type = 'button'; off.className = 'rackx'; off.textContent = '×'; off.title = `Disconnect ${t.id}${t.kind === 'tone' ? ' (its output is turned off)' : ' (it continues as it was)'}`; off.setAttribute('aria-label', `Disconnect ${t.id}`);
     off.addEventListener('click', async () => { if (bench.running) bench.running.abort = true; await t.close(); dropTransmitter(t); });
     item.append(off); return item;
   }));
@@ -862,7 +862,7 @@ $('#bnAdd').addEventListener('click', async () => {
 $('#bnStop').addEventListener('click', () => { if (bench.running) bench.running.abort = true; });
 const benchSeries = (r, y = 'levelDb') => Object.entries(r.boards).map(([id, b]) => ({ id, colour: boardColour(id), points: b.points.filter(p => p.found).map(p => ({ x: p.x, y: p[y] })) }));
 function showBench(r, done = false) {
-  const labels = { level: ['receiver', 'tone level, dBFS'], gain: ['gain index', 'tone level, dBFS'], passband: ['tone offset from the receiver\'s centre, MHz', 'dB against the middle'], sweep: ['tone frequency, MHz', 'tone level, dBFS'] }[r.kind];
+  const labels = { level: ['receiver', 'tone level, dBFS'], gain: ['gain index', 'tone level, dBFS'], passband: ['tone offset from the receiver\'s center, MHz', 'dB against the middle'], sweep: ['tone frequency, MHz', 'tone level, dBFS'] }[r.kind];
   let series = benchSeries(r);
   if (r.kind === 'passband' && done) series = Object.entries(r.boards).map(([id, b]) => ({ id, colour: boardColour(id), points: (b.summary?.rows || []).map(q => ({ x: q.offsetMHz, y: q.relDb })) }));
   if (r.kind === 'sweep' && done && bench.reference) { labels[1] = 'against the reference, dB'; series = Object.entries(r.boards).map(([id, b]) => ({ id, colour: boardColour(id), points: (b.delta || []).map(q => ({ x: q.x, y: q.deltaDb })) })); }
@@ -878,7 +878,7 @@ async function runBench(kind) {
   if (survey.running) stopSurvey('a measurement started');
   const F = Bench.toneGrid(Number($('#bnMhz').value) || 2440), A = Math.min(Bench.TONE_MAX_ATTEN_DB, Math.max(0, Number($('#bnAtten').value) || 0)); $('#bnMhz').value = F; $('#bnAtten').value = A;
   const run = bench.running = { abort: false }, sel = rack.selected, what = { level: 'level and frequency', gain: 'gain steps', passband: 'passband', sweep: 'sweep' }[kind];
-  // each receiver at a rate of 16 MS/s or less (the spur 7 to 8 MHz off centre stays clear) and at a fixed gain: its own slider's index
+  // each receiver at a rate of 16 MS/s or less (the spur 7 to 8 MHz off center stays clear) and at a fixed gain: its own slider's index
   const r = { kind, toneMHz: F, attenDb: A, boards: {} }, per = new Map();
   for (const b of boards) {
     const now = (b === sel ? settings() : b.settings) ?? {}, rate = surveyRate(b.info?.rates ?? [16e6]), gain = Number.isFinite(Number(now.gain)) ? Number(now.gain) : 40;
@@ -933,7 +933,7 @@ setInterval(() => { if (!document.hidden) { drawCatch(); if (benchView.data) ben
 drawTransmitters();
 
 // ---- survey: the boards stepped across a wide range, and one spectrum stitched from it (ui/survey.js) ----
-const SURVEY_DWELL = 3;                 // captures used at each step; the one straight after a retune is not used
+const SURVEY_DWELL = 3;                 // captures used at each step; the one right after a retune is not used
 const survey = { running: false, stitch: null, log: new OccupancyLog(), range: null, found: [], started: 0 };
 const surveyView = new SurveyView($('#surveyView'), mhz => { if (!survey.running && session.connected) tuneTo(mhz); });
 $('#svRange').append(...SURVEY_RANGES.map(r => new Option(r.label, r.id)));
@@ -1050,7 +1050,7 @@ async function stop(silent, board = rack.selected, { handOver = true } = {}) {
   if (!wasSelected) { if (!silent) log(`[boards] ${boardTitle(board)} disconnected`); drawRack(); return; }
   spectrum.reset();
   occupancy.reset();
-  if (next && handOver) { log(`[boards] ${boardTitle(board)} disconnected`); selectBoard(next); return; }   // others are still connected: the page moves to the neighbour
+  if (next && handOver) { log(`[boards] ${boardTitle(board)} disconnected`); selectBoard(next); return; }   // others are still connected: the page moves to the neighbor
   if (!silent) { setStatus('Not connected', false); log('Disconnected.'); }
   drawRack();
 }
@@ -1183,7 +1183,7 @@ $('#tuneBack').addEventListener('click', () => {
 });
 
 // ---- theme: dark by default, light on request ----
-// The plots read their colours from the CSS variables on every draw, so they
+// The plots read their colors from the CSS variables on every draw, so they
 // follow the theme at the next capture without being told.
 initTheme($('#themeToggle'));
 
@@ -1409,7 +1409,7 @@ $('#bandJump').addEventListener('change', () => {
 fillBands();
 
 // ---- board health, in the top bar (XW_HEALTH? of the ya-esp32-sdr receiver build) ----
-// Read when asked. "Keep reading" asks every 30 s; it is off until ticked, because each reading uses the chip's temperature sensor.
+// Read when asked. "Keep reading" asks every 30 s; it is off until checked, because each reading uses the chip's temperature sensor.
 let healthTimer = null, healthBusy = false;
 function boardChipReset() {
   const can = !!session.radio?.hasHealth; clearInterval(healthTimer); healthTimer = null;
@@ -1641,7 +1641,7 @@ function drawFollow() {
   $('#followCarry').disabled = !s.canCarry; $('#followCarryLabel').classList.toggle('off', !s.canCarry);
   $('#followTune').disabled = s.mhz == null || session.replay || session.simulated;
   $('#followNote').textContent = (quiet ? 'Quiet for a while: it may be out of range, on another channel, or using a new address. ' : '')
-    + (!s.canCarry ? `Carry over is not offered: ${s.whyNotCarry}.` : quiet && !follower.carry ? 'Tick "carry over" to let the follow move to a changed address.' : '');
+    + (!s.canCarry ? `Carry over is not offered: ${s.whyNotCarry}.` : quiet && !follower.carry ? 'Check "carry over" to let the follow move to a changed address.' : '');
 }
 function noteFollow(p) {
   if (!follower.active) return;
@@ -1738,7 +1738,7 @@ async function linkLost(radio, e) {
 // ---- hardware self-test (Diagnostics tab) ----
 // The page's loop is paused while the test owns the radio, except for the one
 // step that measures the loop itself. Afterwards the board's limits are read
-// again (the test resets it) and captures carry on with the page's settings.
+// again (the test resets it) and captures continue with the page's settings.
 selfTest = initSelfTest({
   log, session,
   run: async (options, progress, cancelled) => {
@@ -1883,7 +1883,7 @@ initShell({
 savedSettings = initSettings({ log, version: VERSION });
 // Settings, General: saved setups, the tab to open on, addresses by default, and what this browser keeps.
 initGeneral({ settings: savedSettings, log, forgetFolder: async () => { await recordings.folder.forget(); recordings.draw(); }, onLook: () => dispatchEvent(new Event('resize')) });
-addEventListener('ya-look', () => dispatchEvent(new Event('resize')));   // the plots read their colours from the page: draw again
+addEventListener('ya-look', () => dispatchEvent(new Event('resize')));   // the plots read their colors from the page: draw again
 
 // Browser capability hint
 if (!navigator.serial) $('#nowebserial').hidden = false;

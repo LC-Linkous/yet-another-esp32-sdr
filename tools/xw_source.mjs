@@ -14,7 +14,7 @@
 // upstream file is present; each one is byte for byte upstream's unless it is
 // listed as changed; and nothing else is in the directory but the files listed
 // as added and this project's own records. Text is compared with line ends
-// normalised, so a Windows checkout gives the same answer.
+// normalized, so a Windows checkout gives the same answer.
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname, relative, sep } from 'node:path';

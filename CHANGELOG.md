@@ -2,6 +2,36 @@
 
 ## [Unreleased] — task-first layout
 
+### The Heltec builds would have failed at the export step
+
+- A build of the receiver for boards behind a USB-to-serial chip
+  (`esp32s3bridge`, `esp32bridge`) recorded itself as the plain chip
+  (`esp32s3`, `esp32`), and ESP-SDR's exporter refuses a build whose record
+  names another profile than the one asked for. Found by reading the build
+  scripts, before any Heltec build was published.
+- The profile now comes from the settings file being built (change 8 in
+  `firmware/sdr-xw/CHANGES.md`). Not yet built with ESP-IDF.
+
+### American spelling on the page
+
+- **The page, the About page, the README and the manual now use American
+  spelling**: color, center, gray, minimize, labeled, canceled, neighbor,
+  license and the rest. "Check" and "checked" for a box are now "check" and
+  "checked", and a "checkbox" is a checkbox.
+- Only words a reader sees were changed, and comments. Names inside the
+  code, stored settings, file names and report fields are as they were, so
+  nothing remembered in a browser or saved in a file stops working: the
+  gray color map is still stored as `grey`, and minimized panels under
+  `minimised`.
+- **Dates read month first**: "December 30, 2026" in place of
+  "30 December 2026", on the page and in every document.
+- **The records and the tools follow**: this changelog, the hardware log's
+  table, the protocol notes, the license notes, the firmware's provenance
+  and change log, and the messages and comments of the tools in `tools/`.
+- Left as they are: the report files in `hardware-log/` (they are evidence),
+  ESP-SDR's own files in `firmware/sdr-xw`, the text of licenses where it
+  is quoted, and this project's firmware sources.
+
 ### Heltec WiFi LoRa 32 V2, V3 and V4: the 2.4 GHz receiver
 
 - **Two new builds of the receiver** for boards whose USB socket goes
@@ -52,7 +82,7 @@
   half of an address it is made from (`bt-5A11C3`), or that devices are
   looking for each other. Reads nothing after it. The sync word is checked
   against the specification's two printed values.
-- **BLE long range** (a tick box on the BLE decoder). The Coded PHY at 8
+- **BLE long range** (a checkbox on the BLE decoder). The Coded PHY at 8
   and at 2 symbols a bit, with a Viterbi decoder on the symbols' values:
   made-up packets at 8 symbols a bit read at 4 dB over the noise. A packet
   at 8 is 1.2 to 1.6 ms long, so it is read whole only on an ESP32-C5 at
@@ -92,7 +122,7 @@
   collapsed when you go back.
 - **`firmware/sdr-xw/CHANGES.md` and `firmware/PROVENANCE.md` no longer say
   "not yet built".** The workflow built the receiver from the copy in the
-  repository on 29 December 2026 (18:42 UTC, commit `37d12ab`) for all four
+  repository on December 29, 2026 (18:42 UTC, commit `37d12ab`) for all four
   chips, and published it. Timed capture and the fix for ESP-SDR's tests
   are built but have not run on a board.
 
@@ -152,7 +182,7 @@
   its controls act there. It comes back, as it was left, on the other tabs.
 - `node tools/serve.mjs --page firmware` opens the tab.
 
-### Look: tone, contrast, colours, text size
+### Look: tone, contrast, colors, text size
 
 - **The page now follows the computer** until you choose: its light or dark
   setting, and its more or less contrast setting. Before, it always opened
@@ -160,11 +190,11 @@
 - **Tone**: Dark, Light, and a new **Sepia** (warm paper, brown-black ink).
 - **Contrast**: Soft, Standard, High. High is the palette of the last
   contrast change; Standard is now the default; Soft lifts the dark
-  backgrounds, greys the light ones and quietens the accents.
+  backgrounds, grays the light ones and quietens the accents.
 - All nine combinations are measured, in the stylesheet by a test and in a
   browser on 457 text elements: text is 4.5:1 or better everywhere, 7:1 on
   High.
-- **Waterfall colours**: Classic, Viridis, Cividis and Grey. The three new
+- **Waterfall colors**: Classic, Viridis, Cividis and Gray. The three new
   ones get lighter all the way up, so a stronger signal is never darker,
   and do not rely on telling red from green.
 - **Text size** (Small, Normal, Large: the page scales, and click-to-tune
@@ -179,11 +209,11 @@
 ### A fuller Settings tab
 
 - The settings tabs are now **General, Advanced, Board, Diagnostics**, with
-  General first. General is in labelled groups, as on the Firmware page.
+  General first. General is in labeled groups, as on the Firmware page.
 - **Saved setups**: the remembered controls under a name, with *Use* and
   *Delete*, up to 24. A setup holds what a settings file holds.
 - **Open on**: the tab the page starts on, or the tab you were on.
-- **Addresses in the files you make**: one tick box that sets whether the
+- **Addresses in the files you make**: one checkbox that sets whether the
   event log and the device report start with stand-ins (the default) or
   real addresses.
 - **What this browser keeps for the page**: every stored entry in plain
@@ -241,7 +271,7 @@
   them, a fuller Settings tab, and a start screen. The manual's pictures
   show the earlier layout.
 
-### Firmware page: controls in labelled groups
+### Firmware page: controls in labeled groups
 
 - Every tab under *Check a board* (Check a board, Check hardware, Signal
   source, Test tone, Sniffer) now has its controls in bordered groups with
@@ -264,13 +294,13 @@
   2:1.
 - **Backgrounds** are a little further apart: darker in the dark theme,
   slightly greyer page behind white panels in the light one.
-- **Status colours** (pass, caution, fail, on the Firmware page and in the
+- **Status colors** (pass, caution, fail, on the Firmware page and in the
   board list) were fixed greens, ambers and reds that did not change with
   the theme; green was 3.4:1 and amber 2.5:1 on white. They are theme
-  colours now, at 5.8:1 or better.
-- **Plot grid lines** keep their own quieter colour, so the trace stays on
+  colors now, at 5.8:1 or better.
+- **Plot grid lines** keep their own quieter color, so the trace stays on
   top. Disabled controls are less faded, and the keyboard focus ring is 3 px.
-- The pictures in the manual were taken with the earlier colours.
+- The pictures in the manual were taken with the earlier colors.
 - The controls panel and the spectrum panel below it now have the same
   14 px gap as every other pair of panels; they used to touch.
 
@@ -345,7 +375,7 @@
   Mbit/s (BPSK to 64-QAM, all three coding rates), when a capture holds
   the frame and its check sum is right. A second fixture from the
   independent Python synthesiser has two frames at each rate; all 16 read.
-- **BLE 2M PHY**: with *Extended (other channels)* ticked, the other
+- **BLE 2M PHY**: with *Extended (other channels)* checked, the other
   channels are searched at 2 Msym/s as well.
 - **nRF24 Enhanced ShockBurst**, a new decoder, at 1 and 2 Mbit/s. Found
   by energy, preamble, a length that matches the burst, and the two-byte
@@ -356,7 +386,7 @@
   the air); ANT+ (its on-air format is not published and I could not
   verify it); Bluetooth Classic (hops 1600 times a second over 79
   channels, a project of its own); LTE cell search (a different kind of
-  receiver: correlation against synchronisation signals 5 ms apart).
+  receiver: correlation against synchronization signals 5 ms apart).
 
 ### Diagnostics tab
 
@@ -365,7 +395,7 @@
   how it is timed, its crystal, and temperature, free memory and uptime
   from the board. The session report and its summary moved here from
   Settings.
-- **Put to use in this session**: a ticked list of what the page has seen
+- **Put to use in this session**: a checked list of what the page has seen
   happen (boards, shared packets, timed captures, the wire, each kind of
   packet, survey, measurement, device report), so what is still untried
   on hardware is plain. It goes into the report.
@@ -407,7 +437,7 @@
   streams, width, short guard interval and more), each only when its CRC is
   right. 802.11ax and 802.11be are still told apart but not read.
 - **Bluetooth extended advertising**: the pointer on 37 to 39 says where
-  the advertisement continues; with **Extended (other channels)** ticked,
+  the advertisement continues; with **Extended (other channels)** checked,
   the decoder also reads advertisements on the other 37 channels inside
   the span (1M PHY).
 - A new fixture, `fixtures/wifiofdm_frames_15db`, written by an independent
@@ -427,7 +457,7 @@
   jitter, channels used.
 - Saves as a printable page (.html) or as data (.json).
 - The device is named by a stand-in unless **real address and name** is
-  ticked; the file says which.
+  checked; the file says which.
 - The sending interval is found from gaps that are several intervals long,
   and is not given when it cannot be told.
 - Each tracked packet now also carries its deviation and ramp times.
@@ -550,7 +580,7 @@
   console, Board health and self-test belong to it. The others keep
   capturing with the settings they were left with. Selecting another moves
   the page there and sets the controls to what that board was running.
-- Disconnecting the selected board moves the page to its neighbour. A
+- Disconnecting the selected board moves the page to its neighbor. A
   board whose link fails is dropped without stopping the others. The
   self-test pauses the other boards while it times the link.
 - With one board the page is as before, apart from the two small buttons.
@@ -567,7 +597,7 @@
   BLE decoder already had.
 - **The page's one connection is now a board in a rack**
   (`web/js/device/rack.js`). Nothing looks or behaves differently: it is
-  the first step towards holding several boards at once, taken alone so
+  the first step toward holding several boards at once, taken alone so
   that anything it broke would show. Each board has its own capture loop
   and its own measurements for waiting on a signal.
 
@@ -575,7 +605,7 @@
 
 - **Fixed: false peaks where two tunings met.** The receiver makes a spur
   of its own 7 to 8 MHz either side of wherever it is tuned (seen on an S3
-  at 40 MS/s and a C5 at 20 MS/s on 28 December). The sweep used 8 MHz
+  at 40 MS/s and a C5 at 20 MS/s on December 28). The sweep used 8 MHz
   either side, so the spur landed in the cells at every join and at the
   start of every band, several dB above the floor. It now uses 6 MHz. A
   band takes a third more tunings.
@@ -629,7 +659,7 @@
 - **Fixed: after a deploy, a browser could run the new page with old copies
   of some of its scripts.** Only the first script of each page carried a
   version in its address; the sixty files it imports did not, and a browser
-  keeps each for a while. On 28 December this showed the new Firmware page
+  keeps each for a while. On December 28 this showed the new Firmware page
   with the old Check hardware and Check a board tabs. The deploy now puts
   the commit into every script and stylesheet address
   (`tools/stamp_site.mjs`), the decode worker included.
@@ -655,7 +685,7 @@
   when no band is following the change.
 - Reports gain the seconds each reading took.
 
-### From the four-chip round (28 December, third round)
+### From the four-chip round (December 28, third round)
 
 - **One connection for the Firmware page.** A tab left connected (Check
   hardware, in the report) kept the port, so the next tab could not open
@@ -669,7 +699,7 @@
 - All four chips ran diagnostics and Check hardware on the new build.
   `hardware-log/README.md` has what they showed.
 
-### From the S3 and C6 runs (28 December, second round)
+### From the S3 and C6 runs (December 28, second round)
 
 - **Check a board: on to the next board.** After one board, the tab could not
   be pointed at another: its first button was hidden, and *Check again*
@@ -683,14 +713,14 @@
 - Check hardware ran on an S3 for the first time, and the C6 answered the
   health command. `hardware-log/README.md` has what they showed.
 
-### From the first S3 run of the new firmware (28 December)
+### From the first S3 run of the new firmware (December 28)
 
 - **Check a board lets the port go when the check ends.** It used to keep it
   until Disconnect, which blocked the main tool and the other tabs. *Check
   again* and the command box now reopen it by themselves; the command box
   lets go after ten quiet seconds.
 - **Let the decoder tune again**: after *Take manual control* there was no
-  button to hand tuning back. The note above the controls now always says
+  button at hand tuning back. The note above the controls now always says
   who is tuning and offers the way to the other.
 - **The gate no longer trusts the chip's signal flag blindly.** The S3
   recording showed 17 flagged samples in nearly every capture at 80 MS/s, so
@@ -754,7 +784,7 @@
   Lines. Chrome and Edge add to a file you choose every five seconds;
   elsewhere it is kept in memory for *Download log*.
 - Addresses are written as stand-ins (`device-1`, …) and advertised names
-  left out, unless *with real addresses (my own devices)* is ticked before
+  left out, unless *with real addresses (my own devices)* is checked before
   the log starts. The file's first line says which it is.
 - The page check now refuses an id used twice in a page. Writing this, the
   new Download button took the id of the console's, and drove that instead.
@@ -777,15 +807,15 @@
 
 ### Main page: less to scroll, more said
 
-- **Minimise**: the spectrum, dock and console panels fold down to their
+- **Minimize**: the spectrum, dock and console panels fold down to their
   titles, and each window has a small – that folds it. Folded parts keep
   running and are remembered.
 - **Hide controls** folds the tuning strip to one line that still shows the
   settings; it folds by itself while a device is followed.
 - **Board health** button in the top bar (espsdr-web receiver build): press
   for restart cause, temperature, memory and captures sent; it then shows
-  the temperature and a verdict. Reading every 30 s is a tick box, off until
-  ticked, because each reading uses the chip's temperature sensor.
+  the temperature and a verdict. Reading every 30 s is a checkbox, off until
+  checked, because each reading uses the chip's temperature sensor.
 - **A status line** under the top bar says what the page is doing:
   capturing, waiting on the board for a signal, measuring the noise, paused,
   holding, decoding, following, filtering.
@@ -852,7 +882,7 @@
 
 - The tab rows on the Firmware page and the Advanced / Recording / Board /
   Settings / Diagnostics row on the main page sit on a darker strip; the
-  selected tab takes the pane's colour with an accent line on top.
+  selected tab takes the pane's color with an accent line on top.
 
 ### Documentation
 
@@ -863,7 +893,7 @@
 ### Build: one site deploy per firmware run, not five
 
 - Each of the five publish jobs started the Pages deploy itself, so a push
-  produced six deploy runs within minutes, some cancelled while waiting.
+  produced six deploy runs within minutes, some canceled while waiting.
   The firmware workflow now asks for one deploy when all publish jobs have
   ended, if at least one published. A push still deploys the site once
   straight away (without the new builds) and once after the builds.
@@ -874,7 +904,7 @@
   sending, looks at each capture itself, and sends the first one that holds
   a signal. The 43 ms a capture takes to reach the computer is then spent
   only on captures worth having.
-- **Send** control in the main tool, next to the gain: *every capture*,
+- **Send** control mostly tool, next to the gain: *every capture*,
   *only captures with a signal*, *only captures where a signal starts*.
   Enabled when the board lists `XW_GATE`. With hardware AGC the test is the
   chip's signal flag; with manual gain the page first takes six plain
@@ -955,25 +985,25 @@
   build will finally show.
 - **Running without a computer.** The tone can be set to start by itself at
   power-up and to repeat (on for the hold time, off for the repeat time):
-  tick boxes on the Test tone card when flashing, or *Save to the board* in
+  checkboxes on the Test tone card when flashing, or *Save to the board* in
   the Test tone panel, or `AUTOSTART`, `REPEAT`, `SAVE`. Out of the box it is
   still silent until told. Disconnecting the panel leaves a board that runs
   by itself running.
 - **Firmware diagnostics** keeps asking for about eight seconds before
-  calling a board silent (opening the port restarts many boards), recognises
+  calling a board silent (opening the port restarts many boards), recognizes
   crash text, reads the tone's radio state and power-up settings, and names
   the first tone build when it meets one. Report format 2.
 - **Firmware page, less scrolling:** the four board tools (Check a board,
   Signal source, Test tone, Sniffer) are one tabbed card. Each tab keeps its
   own connection while hidden and shows a dot when connected; the tab is
-  remembered. The troubleshooting text and each card's source and licence
+  remembered. The troubleshooting text and each card's source and license
   particulars fold away, and each card shows its build date.
 
 ### Fixed: the site could go out with an old firmware build while every workflow was green
 
-- On 22 December the espsdr-web receiver build was rebuilt with the ESP32-C6
+- On December 22 the espsdr-web receiver build was rebuilt with the ESP32-C6
   and published correctly, but the Firmware page still showed the build of
-  16 December and said "no build for esp32c6". The release was right; the
+  December 16 and said "no build for esp32c6". The release was right; the
   site's copy was not. The deploy that followed the upload by a few seconds
   fetched the file being replaced.
 - The firmware workflow now waits until the public download address serves
@@ -1011,7 +1041,7 @@
   signal source and the sniffer (not yet the test tone). It has an 802.15.4
   radio, so it can be a second 802.15.4 source or sniffer. Each image now has
   its own chip list in the build workflow.
-- Hardware log: the four self-tests of 22 December.
+- Hardware log: the four self-tests of December 22.
 
 ### Test tone image, and firmware research (not yet run on hardware)
 
@@ -1094,7 +1124,7 @@
   see what each radio has sent and failed, change it, save it.
 - **Build**: two new jobs in the firmware workflow, separate from the stock
   image's, publishing release `firmware-sigsrc`.
-- **Receiver side**: the self-test's decoder check recognises the source's
+- **Receiver side**: the self-test's decoder check recognizes the source's
   packets and reports, per source, how many distinct ones it caught out of the
   stretch of sequence numbers they span (report format 6). Connecting the tool
   to a source board now says what it is instead of failing to sync.
@@ -1107,7 +1137,7 @@
 ### BLE and 802.15.4 on the ESP32-C5: wrong capture rate
 
 - The rate chooser picked 4 MS/s for BLE and 802.15.4 on the C5 (the lowest
-  multiple of 4 MS/s). The radio is tuned 2 MHz off a channel's centre to keep
+  multiple of 4 MS/s). The radio is tuned 2 MHz off a channel's center to keep
   the DC spike out, and at 4 MS/s that puts the channel outside the span, so
   **the BLE and 802.15.4 presets decoded nothing on a C5**. The chooser now
   requires the span to hold the off-tuned channel: 8 MS/s on the C5. Other
@@ -1116,12 +1146,12 @@
   against 89 and 123 on the C3 and S3.
 - **C5 range**: upper edge 5805 MHz (was 5800), from frames decoded on
   channel 161.
-- Hardware log: three format-5 self-test results (7 December). BLE is
+- Hardware log: three format-5 self-test results (December 7). BLE is
   confirmed on live air on the C3 and S3; the corrected OFDM decoder on the C5.
 
 ### Firmware: directory, build pipeline, Firmware page
 
-- **`firmware/`**: `index.json` (the images: what each is, licence, source,
+- **`firmware/`**: `index.json` (the images: what each is, license, source,
   chips, release), `PROVENANCE.md`, `LICENSE`, `README.md`. It holds no source
   or binaries yet.
 - **Build firmware workflow** (`.github/workflows/firmware.yml`, run by hand
@@ -1134,7 +1164,7 @@
   (`tools/firmware_fetch.mjs`), so binaries are served from the site's own
   origin and never committed. A missing release is skipped.
 - **Firmware page** (`web/firmware.html`, linked from the header): one card per
-  image with what it is, chips, licence, source links and build date. Flash
+  image with what it is, chips, license, source links and build date. Flash
   detects the chip on the chosen port, refuses if there is no build for it
   before anything is erased, checks each part against its SHA-256, writes and
   verifies it, and resets the board. Cards for the three planned images.
@@ -1149,7 +1179,7 @@
 
 - **I/Q scatter → "Selection, per subcarrier (Wi-Fi OFDM)"**: the selected
   frame's 48 data subcarriers for each data symbol in the capture, after
-  equalising, with circles where the rate's own constellation sits (BPSK,
+  equalizing, with circles where the rate's own constellation sits (BPSK,
   QPSK, 16-QAM or 64-QAM). The plain scatter of an OFDM frame is a disc; this
   is where the modulation shows. Nothing is decoded from the payload.
 - **Frame format** in the readout and the export: legacy 802.11a/g, 802.11n,
@@ -1158,10 +1188,10 @@
   recording the frames it calls 802.11ax all announce a length that is not a
   multiple of 3, which is that format's own rule and was not used to pick them.
 - **Export packet data** (I/Q scatter): one JSON for the selected packet with
-  every stage as measured and nothing normalised: the samples as captured, the
+  every stage as measured and nothing normalized: the samples as captured, the
   channel after filtering, which samples the scatter kept and the factor it
   scaled them by, and for OFDM the frequency offset, the channel estimate, and
-  per symbol the raw FFT bins, the pilot phase and the equalised subcarriers.
+  per symbol the raw FFT bins, the pilot phase and the equalized subcarriers.
   A test rebuilds each stage from the one before it.
 - The fixture `fixtures/wifiofdm_12db` now carries real BPSK / QPSK / 16-QAM /
   64-QAM payloads with pilots (regenerated).
@@ -1181,7 +1211,7 @@
 - `fixtures/ble_adv_15db` regenerated. `web/classic/` gets the corrected seed
   and nothing else.
 - **802.11b is confirmed on real air** by the same run: ACK, RTS and CTS
-  frames with a good FCS. Beacons are recognised but are longer than one
+  frames with a good FCS. Beacons are recognized but are longer than one
   capture (1.02 ms at 16 MS/s), so they can never be checked.
 - Self-test format 5: the decoder check reports packets cut off by the end of
   the capture separately from checksum failures, and the capture length.
@@ -1208,7 +1238,7 @@
   significant one. The generator of the test fixture
   (`tools/synth_80211g.py`) had the same mistake, so the tests agreed with
   each other. Every header decoded from real hardware before this change
-  (including the 5 GHz "frames" reported on 6 December) was nonsense that
+  (including the 5 GHz "frames" reported on December 6) was nonsense that
   happened to pass one parity bit. Found from a recording made by the
   self-test on an ESP32-C5; confirmed against the worked SIGNAL-field example
   in the 802.11 standard, which the corrected encoder reproduces bit for bit.
@@ -1229,7 +1259,7 @@
 - Self-test format 3: the sweep uses a capture rate the decoder can use on
   every chip (40 MS/s on the C3 and S3, where it had run at 16 MS/s and so
   could not have found a frame).
-- Hardware log: the three format-2 self-test results of 6 December.
+- Hardware log: the three format-2 self-test results of December 6.
 
 ### Self-test: pick the active channel, not the tallest peak
 
@@ -1286,7 +1316,7 @@
     I/Q scatter, Signal level, When heard. The time domain and the scatter
     each have a *Live / Selection* switch; on Selection they show the packet
     selected in the dock (or the newest that passes its filter).
-  - *Trace* shows up to four traces (A to D, each a colour and a dash
+  - *Trace* shows up to four traces (A to D, each a color and a dash
     pattern) as packet-only scatters with envelope and readings, beside the
     two comparison plots.
 - **A trace is a device plus a mode**: follow its newest packet, or stay on
@@ -1300,11 +1330,11 @@
   history, with a Trace button). Packets without an address are grouped by
   type and channel.
 - **Waterfall ticks**: captures that held a packet from a traced device are
-  marked at the waterfall's left edge in the trace's colour.
+  marked at the waterfall's left edge in the trace's color.
 - New: `web/js/ui/{devices,traces,tracepanel}.js`,
   `web/js/plot/tracesview.js`, `tests/traces_devices_test.mjs`.
 
-### Licence
+### License
 
 - The author's files are relicensed from GPL-2.0-only to **GPL-3.0-only**.
   `web/js/device/espsdr.js` stays GPL-3.0-or-later, so the project is now one
@@ -1338,7 +1368,7 @@
   protocol baseline, links (including hackrf-web) and credits. The header no
   longer links hackrf-web directly; the empty state links to the setup steps.
 - **5 GHz Wi-Fi (ESP32-C5).** *Scan 5 GHz* and *Decode 5 GHz Wi-Fi* presets,
-  greyed out unless the connected board receives there. Channels 36 to 165
+  grayed out unless the connected board receives there. Channels 36 to 165
   are in the channel picker, the Wi-Fi overlay and a new *Wi-Fi 5 GHz*
   occupancy band; the OFDM airtime decoder checks every 20 MHz channel in the
   span at 5 GHz, and auto-hop steps the 5 GHz channels when the radio is tuned
@@ -1437,7 +1467,7 @@ replay, a diagnostics panel, and four packet decoders — BLE advertising,
 airtime-by-rate — each validated in CI (15 gates) against an independent
 synthetic signal generator. Receive-only.
 
-Licence settled: **GPL-2.0-only** (`web/js/device/espsdr.js` stays
+License settled: **GPL-2.0-only** (`web/js/device/espsdr.js` stays
 GPL-3.0-or-later; see `LICENSES.md`). Open for the next release: real
 over-the-air hardware capture to turn the synthetic fixtures into recorded
 ones, and reconciling the GPLv2/GPLv3 split if redistribution is wanted.
@@ -1456,7 +1486,7 @@ The sections below record the work by phase, newest first.
   and L-SIG parity all agree — noise-only bursts yield nothing (0/300 measured).
 - Decoder selectable in the UI; the counter line shows **airtime by rate**.
   Auto-hop reuses the 1/6/11 plan but tunes OFDM dead-centre (its DC subcarrier
-  is null). The rate optimiser learns a "lowest multiple of 20 MHz" rule for
+  is null). The rate optimizer learns a "lowest multiple of 20 MHz" rule for
   OFDM (clean 20 MS/s baseband): 40 MS/s on the S3, 20 MS/s on the C5. OFDM has
   no MAC bytes, so export falls back from pcap to JSON for it.
 - `tools/synth_80211g.py`: independent numpy OFDM L-SIG generator (own STF/LTF,
@@ -1480,7 +1510,7 @@ The sections below record the work by phase, newest first.
   (`espnow.js`) parses the Espressif vendor action frame (OUI 0x18fe34) and
   pulls the payload byte-for-byte.
 - Decoder selectable in the UI; **Auto tune + hop** adds the Wi-Fi 1/6/11 plan.
-  The rate optimiser learns a "lowest rate ≥ 16 MHz" rule for Wi-Fi (it
+  The rate optimizer learns a "lowest rate ≥ 16 MHz" rule for Wi-Fi (it
   channelises without decimation, so it needs span, not an exact ratio) —
   16 MS/s on the S3, 20 MS/s on the C5. pcap export gains
   `LINKTYPE_IEEE802_11` (105): the MAC frame with its FCS re-appended.
@@ -1581,6 +1611,6 @@ The sections below record the work by phase, newest first.
   peak/max hold, persistence, two markers with Δ/power/SNR math, channel
   occupancy.
 - "Try without hardware": a simulated ESP32-S3 (spectrum views only).
-- Console with a send box that reads its replies; board I/O is serialised.
+- Console with a send box that reads its replies; board I/O is serialized.
 - Carried over from espsdr-demo v0.3 (same author); the beacon board, guided
   labs, data-logging zip and presenter mode stayed behind in the demo.

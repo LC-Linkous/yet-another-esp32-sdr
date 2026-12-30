@@ -1,6 +1,6 @@
 // How the page looks: the choice and what it comes to on this computer
 // (js/look.js), that every tone and contrast keeps text readable (measured
-// from the stylesheet's own colours), and the waterfall's colour maps.
+// from the stylesheet's own colors), and the waterfall's color maps.
 //   node tests/look_test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -66,7 +66,7 @@ for (const [name, p] of Object.entries(palettes)) {
 for (const tone of ['dark', 'light', 'sepia']) { const c = n => ratio(palettes[`${tone} ${n}`].text, palettes[`${tone} ${n}`].card); assert.ok(c('soft') < c('standard') && c('standard') < c('high'), `${tone}: soft is softer than standard, standard than high`); }
 for (const sel of [':root[data-text="large"] body', ':root[data-text="small"] body', ':root[data-font="system"]', ':root[data-motion="reduce"] *']) assert.ok(css.includes(sel), sel);
 
-// ---- the waterfall's colours ----
+// ---- the waterfall's colors ----
 assert.deepEqual(COLORMAPS, ['classic', 'viridis', 'cividis', 'grey']); assert.equal(colormap(), 'classic');
 assert.deepEqual(heat(0, 'classic'), [20, 26, 34]); assert.equal(heat(0.5, 'classic')[1], 255, 'classic is unchanged: a dark floor, green in the middle');
 assert.deepEqual(heat(0, 'viridis'), [0x44, 0x01, 0x54]); assert.deepEqual(heat(1, 'viridis'), [0xfd, 0xe7, 0x25]); assert.deepEqual(heat(0, 'cividis'), [0x00, 0x22, 0x4e]); assert.deepEqual(heat(1, 'cividis'), [0xfe, 0xe8, 0x38]);

@@ -2,7 +2,7 @@
 // How the page looks: tone (dark, light, sepia), contrast (soft, standard,
 // high), text size, font and motion. Loaded as a plain script in the <head> of
 // every page, before the stylesheet paints, so a page never flashes the wrong
-// colours first. With nothing chosen the page follows the computer: its light
+// colors first. With nothing chosen the page follows the computer: its light
 // or dark setting, and its "more contrast" / "less contrast" setting.
 (function () {
   var P = 'ya-esp32-sdr.', root = document.documentElement;

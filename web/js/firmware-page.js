@@ -43,7 +43,7 @@ async function card(image) {
   const more = el('details', 'fwmore'); more.append(el('summary', null, `For ${chipNames(image.profiles)} · ${image.licence}`)); root.append(more);
   more.append(facts([
     ['For', chipNames(image.profiles)],
-    ['Licence', image.licence],
+    ['License', image.licence],
     ['Source', src.length ? src : null],
     ['Changes from that source', image.source?.commit ? (image.source.modified ? 'listed change by change in CHANGES.md beside the source, linked above' : 'none: built as it is') : null],
     ['Built', first ? `${first.build_timestamp || first.build_date || 'date not recorded'}` : null],
@@ -111,7 +111,7 @@ function settingsForm(image) {
   const wifi = box('wifi', 'Wi‑Fi frames (experimental)', 'Raw frames on channels 1, 6 and 11 at 1 Mbit/s. Untested on real hardware: off unless you are testing it.', d.wifi);
   const cycle = box('cycle', 'one signal type at a time', 'On: each enabled signal type takes a 2 s turn. Off: all of them run at once and the radio arbitrates. Try on if the counters in STATUS? show failures.', d.cycle);
   const id = num('source ID', 'A number carried in every packet, to tell several sources apart.', d.id, 0, 65535);
-  const power = num('power (dBm)', 'Transmit power for 802.15.4 and Wi‑Fi, -24 to 20. BLE uses the radio\'s default. Keep it low with the boards close together: a receiver a few centimetres away clips.', d.powerDbm, -24, 20);
+  const power = num('power (dBm)', 'Transmit power for 802.15.4 and Wi‑Fi, -24 to 20. BLE uses the radio\'s default. Keep it low with the boards close together: a receiver a few centimeters away clips.', d.powerDbm, -24, 20);
   const cc = el('input'); cc.type = 'text'; cc.value = d.country; cc.size = 3; cc.maxLength = 2;
   const ccl = el('label', 'inline'); ccl.title = 'Two-letter country code for Wi‑Fi channel and power rules (US, DE, JP…). "01" is the world-safe default. You are responsible for transmitting within your local rules.'; ccl.append('Wi‑Fi country ', cc); root.append(ccl);
   root.append(el('p', 'hint', 'This image transmits. It uses short packets at a low rate, marks every packet as a test, and never uses 5 GHz channels that require radar detection (only ' + WIFI5_ALLOWED.join(', ') + ').'));
@@ -135,13 +135,13 @@ function toneSettingsForm() {
   const repeat = num('then off for (s)', 'After each run, wait this long and start again. 0: run once after power-up and stay off.', 5, 0, 3600);
   const sync = () => { const on = auto.checked, pk = output.value === 'wifi-packets'; for (const x of [output, atten, hold, repeat]) x.disabled = !on; mhz.disabled = !on || pk; channel.disabled = rate.disabled = !on || !pk; };
   auto.addEventListener('change', sync); output.addEventListener('change', sync); sync();
-  root.append(el('p', 'hint', 'With the box ticked this board transmits whenever it has power. A carrier blocks its frequency completely while it is on: keep it attenuated, off your own network\'s channels, and unplug it when you are done.'));
+  root.append(el('p', 'hint', 'With the box checked this board transmits whenever it has power. A carrier blocks its frequency completely while it is on: keep it attenuated, off your own network\'s channels, and unplug it when you are done.'));
   return { root, read: () => ({ autostart: auto.checked, output: auto.checked ? output.value : 'off', mhz: Number(mhz.value), channel: Number(channel.value), rate: rate.value, attenDb: Number(atten.value), holdS: Number(hold.value), repeatS: auto.checked ? Number(repeat.value) : 0 }) };
 }
 
 function planned(p) {
   const root = el('div', 'toolpane fwcard planned'); root.dataset.image = 'planned-' + p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'); root.dataset.name = p.name + ' (planned)'; root.dataset.unready = '1';
-  root.append(el('p', null, p.summary), facts([['Licence', p.licence], ['Status', 'planned, not built yet']]));
+  root.append(el('p', null, p.summary), facts([['License', p.licence], ['Status', 'planned, not built yet']]));
   return root;
 }
 

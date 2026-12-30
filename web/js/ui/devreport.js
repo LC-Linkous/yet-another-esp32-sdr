@@ -49,7 +49,7 @@ export function shape(s, { fsk = true, symbolRate = 1e6 } = {}) {
   // the power, smoothed over a quarter symbol, against the packet's own level
   const w = Math.max(1, sps >> 2), env = k => { let p = 0, m = 0; for (let j = Math.max(0, k - w); j <= Math.min(n - 1, k + w); j++) { p += I[j] * I[j] + Q[j] * Q[j]; m++; } return p / m; };
   const body = []; for (let j = Math.floor(idx.length * 0.2); j < idx.length * 0.8; j += 3) body.push(I[idx[j]] ** 2 + Q[idx[j]] ** 2); const level = median(body);
-  // From a point inside the packet, walk outwards (dir -1 towards its start, +1 towards its end) to where the power is
+  // From a point inside the packet, walk outwards (dir -1 toward its start, +1 toward its end) to where the power is
   // under a tenth of the packet's level, then back in to where it is over nine tenths: the time between the two.
   const edge = (from, dir) => {
     let k = from, steps = 0; const max = 12 * sps;

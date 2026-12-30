@@ -18,12 +18,12 @@ eq(rack.get('B'), b); eq(rack.get('Z'), null); eq(rack.of(c.radio), c); eq(rack.
 
 // selecting: the board left keeps running with the settings handed over; the one taken follows the controls again
 eq(rack.select(a), null); eq(a.settings, null);
-eq(rack.select(b, { frequency: 2402e6 }), null); eq(a.settings, { frequency: 2402e6 }, 'A carries on where the controls stood'); eq(b.settings, null);
+eq(rack.select(b, { frequency: 2402e6 }), null); eq(a.settings, { frequency: 2402e6 }, 'A continues where the controls stood'); eq(b.settings, null);
 eq(rack.select(a, { frequency: 2480e6 }), { frequency: 2402e6 }, 'what A had been running with comes back, for the controls'); eq(b.settings, { frequency: 2480e6 }); eq(a.settings, null);
 eq(rack.select(a, { frequency: 1 }), null, 'selecting the selected board changes nothing'); eq(a.settings, null);
 assert.throws(() => rack.select(new Board({ id: 'Q', radio: radio() })), /not in the rack/);
 
-// removing: a freed letter is used again; removing the selected board selects its neighbour
+// removing: a freed letter is used again; removing the selected board selects its neighbor
 eq(rack.remove(b), null, 'a board that was not selected: nothing to choose'); eq(rack.boards.map(x => x.id), ['A', 'C']); eq(rack.selected, a);
 const d = rack.add(radio(), 'board'); eq(d.id, 'B', 'the gap is filled');
 c.settings = { frequency: 7 }; rack.select(d, { frequency: 5 });

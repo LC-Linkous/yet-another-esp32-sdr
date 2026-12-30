@@ -1,6 +1,6 @@
 // The hardware self-test's sequence and report, against fake radios:
 // a healthy board, a simulator-like device with no commands, a board whose
-// port disappears on reset, and a cancelled run.
+// port disappears on reset, and a canceled run.
 //   node tests/selftest_test.mjs
 import assert from 'node:assert/strict';
 import { runSelfTest, spectrumStats, SELFTEST_FORMAT } from '../web/js/ui/selftest.js';
@@ -8,7 +8,7 @@ import { WIFI5_CHANNELS } from '../web/js/decode/ieee80211g.js';
 import { parseRecording, untar } from '../web/js/record/sigmf.js';
 import { readFileSync } from 'node:fs';
 
-// The decoder fixtures, by centre frequency: the fake radio plays them back when tuned there, so the
+// The decoder fixtures, by center frequency: the fake radio plays them back when tuned there, so the
 // decoder check runs the real decoders on signals with known contents.
 const onAir = new Map();
 for (const f of ['ble_adv_15db', 'ieee802154_15db']) {

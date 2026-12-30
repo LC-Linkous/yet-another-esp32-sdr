@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.70.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.70.0">
+<script src="js/look.js?v=1.72.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.72.0">
 </head>
 <body>
 <div class="wrap">
@@ -37,7 +37,7 @@
   <a href="#firmware">Firmware</a>
   <a href="#own">Run it on your computer</a>
   <a href="#kept">What is kept, and where</a>
-  <a href="#credits">Credits and licence</a>
+  <a href="#credits">Credits and license</a>
 </nav>
 
 <section class="panel" id="what">
@@ -133,7 +133,7 @@ node tools/serve.mjs</pre>
   </div>
   <ul>
     <li><strong>Every capture is 16,380 samples.</strong> The sample rate sets how much time and bandwidth that is.</li>
-    <li><strong>The ranges for the S3, C5 and C3 were measured by ESPARGOS.</strong> The C6's is from this project's readings of 28 December 2026.</li>
+    <li><strong>The ranges for the S3, C5 and C3 were measured by ESPARGOS.</strong> The C6's is from this project's readings of December 28, 2026.</li>
     <li><strong>5 GHz needs a C5.</strong> With one, <em>Scan 5 GHz</em> and <em>Decode 5 GHz Wi-Fi</em> unlock.</li>
     <li><strong>The C6 is the newest here</strong>, and the least tried.</li>
   </ul>
@@ -158,10 +158,10 @@ node tools/serve.mjs</pre>
       <table class="facts-table">
         <thead><tr><th>Board</th><th>Stock ESP-SDR</th><th>ya-esp32-sdr build</th></tr></thead>
         <tbody>
-          <tr><td>ESP32-S3</td><td>5 December 2026: every command matched</td><td>28 December 2026: every added command answered; hardware check run</td></tr>
-          <tr><td>ESP32-C5</td><td>5 December 2026: every command matched</td><td>28 December 2026: every added command answered; hardware check run</td></tr>
-          <tr><td>ESP32-C3</td><td>5 December 2026: every command matched</td><td>28 December 2026: every added command answered; hardware check run</td></tr>
-          <tr><td>ESP32-C6</td><td>not run yet</td><td>28 December 2026: every added command answered; one band reading and a survey</td></tr>
+          <tr><td>ESP32-S3</td><td>December 5, 2026: every command matched</td><td>December 28, 2026: every added command answered; hardware check run</td></tr>
+          <tr><td>ESP32-C5</td><td>December 5, 2026: every command matched</td><td>December 28, 2026: every added command answered; hardware check run</td></tr>
+          <tr><td>ESP32-C3</td><td>December 5, 2026: every command matched</td><td>December 28, 2026: every added command answered; hardware check run</td></tr>
+          <tr><td>ESP32-C6</td><td>not run yet</td><td>December 28, 2026: every added command answered; one band reading and a survey</td></tr>
         </tbody>
       </table>
     </div>
@@ -202,7 +202,7 @@ node tools/serve.mjs</pre>
 
   <h3 class="subhead">Where the receiver comes from</h3>
   <ul>
-    <li><strong>It is ESPARGOS's work.</strong> The tool is written against ESP-SDR burst protocol 6, at upstream commit <a href="https://github.com/ESPARGOS/esp-sdr/tree/3ab3b65bb62f2d9427ee33c2c3b627427e729294"><code>3ab3b65</code></a> (16 November 2026).</li>
+    <li><strong>It is ESPARGOS's work.</strong> The tool is written against ESP-SDR burst protocol 6, at upstream commit <a href="https://github.com/ESPARGOS/esp-sdr/tree/3ab3b65bb62f2d9427ee33c2c3b627427e729294"><code>3ab3b65</code></a> (November 16, 2026).</li>
     <li><strong>The ya-esp32-sdr build is a modified version, not theirs.</strong> It is built from a copy of their source in this repository. <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/firmware/sdr-xw/UPSTREAM.md">UPSTREAM.md</a> says what was copied; <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/firmware/sdr-xw/CHANGES.md">CHANGES.md</a> lists every change.</li>
     <li><strong>The added commands all start with <code>XW_</code>.</strong> The tool uses one only when the board lists it, so a stock board works as before.</li>
     <li><strong>A newer ESP-SDR may answer differently.</strong> The Board part of Settings says when your board differs from what the tool is tested against. ESPARGOS's own <a href="https://espargos.net/espsdr/app/flash.html">installer</a> puts their newest build on a board.</li>
@@ -272,11 +272,11 @@ idf.py -B build-c5 -p /dev/ttyACM0 flash</pre>
 </section>
 
 <section class="panel" id="credits">
-  <h2>Credits and licence</h2>
+  <h2>Credits and license</h2>
   <ul>
     <li><strong>ESP-SDR</strong>, the firmware and the discovery that makes this possible, is the work of <a href="https://espargos.net/espsdr/">ESPARGOS</a> and its contributors, licensed GPL-3.0-or-later.</li>
-    <li><strong>The receiver images</strong> built here are that firmware and keep that licence. So does the copy of its source in <code>firmware/sdr-xw/</code>, with their notices kept.</li>
-    <li><strong>The tool's serial client</strong> (<code>web/js/device/espsdr.js</code>) is adapted from their browser viewer and keeps that licence too.</li>
+    <li><strong>The receiver images</strong> built here are that firmware and keep that license. So does the copy of its source in <code>firmware/sdr-xw/</code>, with their notices kept.</li>
+    <li><strong>The tool's serial client</strong> (<code>web/js/device/espsdr.js</code>) is adapted from their browser viewer and keeps that license too.</li>
     <li><strong>Everything else</strong> is © 2026 LC Linkous, licensed GPL-3.0-only. <a href="https://github.com/LC-Linkous/yet-another-esp32-sdr/blob/main/LICENSES.md">LICENSES.md</a> has the details.</li>
   </ul>
   <div class="linkgrid">
@@ -297,7 +297,7 @@ idf.py -B build-c5 -p /dev/ttyACM0 flash</pre>
       </ul>
     </div>
   </div>
-  <p class="hint">Until 28 December 2026 this project was called espsdr-web. It was renamed so that it would not be taken for ESPARGOS's own viewer, <a href="https://espargos.net/espsdr/app/">ESP-WebSDR</a>. Settings remembered under the old name carry over.</p>
+  <p class="hint">Until December 28, 2026, this project was called espsdr-web. It was renamed so that it would not be taken for ESPARGOS's own viewer, <a href="https://espargos.net/espsdr/app/">ESP-WebSDR</a>. Settings remembered under the old name carry over.</p>
 </section>
 
 </main>
