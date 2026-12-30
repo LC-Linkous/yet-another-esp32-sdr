@@ -8,6 +8,7 @@
  *
  *   atCommand / trigCommand / edgeCommand / pulseCommand, parseWhenLine   the wire protocol
  *   Together          the next common moment for every board, and what each board's start costs
+ *   rowPlan / joinRow / envelope   boards capturing one after another, so their windows join end to end
  *   WireLink          one board's clock against another's, from pulses on a wire
  *   Aim               when a followed device is next due
  */
@@ -16,6 +17,17 @@ const fmt = bits => bits * 2;
 export const atCommand = (boardUs, n, divider, bits) => `XW_AT ${Math.round(boardUs)} ${n} ${divider} ${fmt(bits)}`;
 export const trigCommand = (pin, edge, timeoutMs, n, divider, bits) => `XW_TRIG ${pin} ${edge === 'fall' ? 'F' : 'R'} ${Math.min(WAIT_MAX_MS, Math.max(1, Math.round(timeoutMs)))} ${n} ${divider} ${fmt(bits)}`;
 export const edgeCommand = (pin, edge, timeoutMs) => `XW_EDGE ${pin} ${edge === 'fall' ? 'F' : 'R'} ${Math.min(WAIT_MAX_MS, Math.max(1, Math.round(timeoutMs)))}`;
+/**
+ * A board with no XW_WHEN (stock ESP-SDR) marking its captures on the wire: it raises a pin with the stock GPIO
+ * command and captures straight after, and a board that has XW_WHEN times the edge. The capture then begins
+ * MARK_LEAD_MS after the edge: the board answers the GPIO command, reads the capture command that came with it
+ * and starts its receiver. That delay is an estimate from reading the firmware, not a measurement, so it carries
+ * ±MARK_UNC_MS; the Compare boards time column shows what is really left between two boards.
+ */
+export const MARK_LEAD_MS = 0.3, MARK_UNC_MS = 0.5;
+export const markCommand = pin => `GPIO ${pin} 1`;
+/** When a marked capture began, from the edge's time on the page's clock (ms): { startMs, uncMs }. */
+export const markTime = (edgeHostMs, edgeUncMs = 0) => ({ startMs: edgeHostMs + MARK_LEAD_MS, uncMs: +Math.hypot(MARK_UNC_MS, edgeUncMs).toFixed(3) });
 export const pulseCommand = (pin, widthUs = 200) => `XW_PULSE ${pin} ${Math.min(100000, Math.max(10, Math.round(widthUs)))}`;
 /**
  * A reply line of one of these commands that is not a capture:
@@ -59,7 +71,65 @@ export class Together {
     let l = this.lag.get(boardId); if (!l) this.lag.set(boardId, l = []); l.push(lag); if (l.length > 40) l.shift();
     return lag;
   }
-  summary() { return { everyMs: this.everyMs, asked: this.asked, startLagUs: Object.fromEntries([...this.lag].map(([id]) => [id, Math.round(this.startLagUs(id))])) }; }
+  summary() { return { everyMs: this.everyMs, mode: this.mode || 'same', asked: this.asked, startLagUs: Object.fromEntries([...this.lag].map(([id]) => [id, Math.round(this.startLagUs(id))])) }; }
+}
+
+/**
+ * Boards capturing one after another, so that their windows join end to end: the first board captures at the common
+ * moment, the second where the first one's window ends, and so on. Four boards at 16 MS/s then cover about 4 ms in a
+ * row where one covers 1.
+ *   boards: [{ id, rate (Hz), samples }] in the order they are to capture
+ * Returns { offsets: { id: ms after the common moment }, totalMs, everyMs }: everyMs is how far apart the common
+ * moments must be so one row is over, and its captures sent, before the next begins.
+ * How well the windows really join is how well the boards' clocks are tied: see joinRow.
+ */
+export const ROW_EVERY_MIN_MS = 80, ROW_SPARE_MS = 40;
+export function rowPlan(boards, { samples = 16380 } = {}) {
+  const offsets = {}; let at = 0;
+  for (const b of boards) { offsets[b.id] = +at.toFixed(4); at += (b.samples ?? samples) / b.rate * 1000; }
+  return { offsets, totalMs: +at.toFixed(4), everyMs: Math.max(ROW_EVERY_MIN_MS, Math.ceil((at + ROW_SPARE_MS) / 10) * 10) };
+}
+/**
+ * What one row came to. windows: [{ id, startMs, durMs, uncMs }] as the captures were really taken (any order).
+ * Returns { windows (in time order), startMs, endMs, spanMs, coveredMs (the part of the span some window covers),
+ *   joins: [{ from, to, gapMs (positive: nothing was captured for this long; negative: the two windows overlap), uncMs }],
+ *   worstGapMs, text }
+ * A join's uncMs is the two windows' time uncertainties together: a gap smaller than that cannot be told from none.
+ */
+export function joinRow(windows) {
+  const w = windows.filter(x => Number.isFinite(x.startMs) && x.durMs > 0).sort((a, b) => a.startMs - b.startMs); if (!w.length) return null;
+  const joins = []; let covered = 0, reach = w[0].startMs;
+  for (let i = 0; i < w.length; i++) {
+    const end = w[i].startMs + w[i].durMs; covered += Math.max(0, end - Math.max(reach, w[i].startMs)); reach = Math.max(reach, end);
+    if (i) joins.push({ from: w[i - 1].id, to: w[i].id, gapMs: +(w[i].startMs - (w[i - 1].startMs + w[i - 1].durMs)).toFixed(4), uncMs: +Math.hypot(w[i - 1].uncMs ?? 0, w[i].uncMs ?? 0).toFixed(4) });
+  }
+  const startMs = w[0].startMs, spanMs = reach - startMs, worst = joins.reduce((m, j) => (Math.abs(j.gapMs) > Math.abs(m) ? j.gapMs : m), 0), us = ms => (Math.abs(ms) >= 1 ? `${Math.abs(ms).toFixed(2)} ms` : `${Math.round(Math.abs(ms) * 1000)} µs`);
+  const text = w.length < 2 ? `One window of ${w[0].durMs.toFixed(2)} ms: a row needs two boards or more.`
+    : `${w.length} windows in a row: ${covered.toFixed(2)} ms captured over ${spanMs.toFixed(2)} ms. ` + joins.map(j => `${j.from}→${j.to}: ${Math.abs(j.gapMs) <= j.uncMs ? `joined (within ±${us(j.uncMs)})` : j.gapMs > 0 ? `${us(j.gapMs)} missing (±${us(j.uncMs)})` : `${us(j.gapMs)} twice (±${us(j.uncMs)})`}`).join(' · ') + '.';
+  return { windows: w, startMs, endMs: reach, spanMs: +spanMs.toFixed(4), coveredMs: +covered.toFixed(4), joins, worstGapMs: worst, text };
+}
+/** The last few rows as they come in, a window at a time, and the newest one that is as complete as rows get. */
+export class RowLog {
+  constructor(keep = 6) { this.keep = keep; this.rows = new Map(); this.seen = 0; this.gaps = []; }
+  note(slot, id, window) {
+    let r = this.rows.get(slot); if (!r) { this.rows.set(slot, r = new Map()); this.seen++; for (const k of [...this.rows.keys()].sort((a, b) => a - b).slice(0, -this.keep)) this.rows.delete(k); }
+    r.set(id, { id, ...window });
+  }
+  /** { slot, windows } of the newest row holding as many boards as any kept row does; null before the first. */
+  latest() {
+    let most = 0; for (const r of this.rows.values()) most = Math.max(most, r.size); if (!most) return null;
+    const slot = Math.max(...[...this.rows].filter(([, r]) => r.size === most).map(([k]) => k));
+    return { slot, windows: [...this.rows.get(slot).values()] };
+  }
+  clear() { this.rows.clear(); this.seen = 0; }
+  /** For the session's diagnostics: counts and sizes only. */
+  summary() { const l = this.latest(), j = l && joinRow(l.windows); return { rows: this.seen, boards: l ? l.windows.length : 0, coveredMs: j ? j.coveredMs : null, spanMs: j ? j.spanMs : null, worstGapMs: j ? j.worstGapMs : null }; }
+}
+/** A capture's level against time: the strongest sample in each of n stretches, dBFS. iq: Float32Array, I and Q in turn, ±1. */
+export function envelope(iq, n = 256) {
+  const samples = iq.length >> 1, out = new Float32Array(n);
+  for (let k = 0; k < n; k++) { const a = Math.floor(k * samples / n), b = Math.max(a + 1, Math.floor((k + 1) * samples / n)); let top = 0; for (let j = a; j < b; j++) { const p = iq[2 * j] * iq[2 * j] + iq[2 * j + 1] * iq[2 * j + 1]; if (p > top) top = p; } out[k] = 10 * Math.log10(Math.max(top, 1e-10)); }
+  return out;
 }
 
 /**

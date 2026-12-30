@@ -56,14 +56,16 @@ for (const no of ['DATA 16380 abcd 205', 'XW_EDGE', 'XW_EDGE x', 'ERR xw_at_args
 // ---- the receiver class against a board with XW_WHEN ----
 const fx = JSON.parse(readFileSync(new URL('../fixtures/protocol_baseline.json', import.meta.url), 'utf8')), enc = new TextEncoder(), dec = new TextDecoder();
 function board(r, { when = true } = {}) {
-  const b = { sent: [], script: [], meta: false };
+  const b = { sent: [], script: [], meta: false, writes: [], gpio: null };
   const push = bytes => setTimeout(() => { r.queue.push(bytes); r.queued += bytes.length; if (r.wake) r.wake(); }, 1);
   const data = (n, done = 777) => { const d = Uint8Array.from({ length: n * 2 }, (_, i) => (i * 37 + 11) & 255); push(enc.encode(`DATA ${n} ${crc32(d).toString(16)} 1024${b.meta ? ` XW2 ${done} 43 41 44 3 120` : ''}\n`)); push(d); };
   r.port = {}; r.reader = null;
   r.writer = { releaseLock() {}, write: async bytes => {
+    b.writes.push(dec.decode(bytes));
     for (const cmd of dec.decode(bytes).split('\n').map(c => c.trim()).filter(Boolean)) {
       if (cmd.startsWith('SYNC ')) { push(enc.encode(cmd + '\n')); continue; }
       b.sent.push(cmd);
+      if (/^GPIO \d+ [Z01]$/.test(cmd) && b.gpio) { push(enc.encode(b.gpio === 'refuse' ? 'ERR gpio\n' : 'OK ' + cmd + '\n')); continue; }
       if (cmd === 'XW_META ON') { b.meta = true; push(enc.encode('OK\n')); continue; }
       if (cmd === 'XW_TIME?') { push(enc.encode('XW_TIME 5000000\n')); continue; }
       if (cmd === 'XW_LABEL?') { push(enc.encode('XW_LABEL -\n')); continue; }
@@ -105,3 +107,42 @@ const ask = { frequency: 2442, rate: 80000000, bits: 8, fft: 2048, gainMode: 'HA
 { const r = new EspSdr(), b = board(r, { when: false }); await r._sync(); await r._negotiate(); assert.equal(r.hasWhen, false); const n = b.sent.length;
   await assert.rejects(r.capture({ ...ask, at: 5 }), /cannot choose when/); await assert.rejects(r.capture({ ...ask, trigger: { pin: 5, edge: 'rise', timeoutMs: 5 } }), /cannot choose when/); await assert.rejects(r.edgeTime(5), /cannot time an edge/); await assert.rejects(r.pulse(5), /cannot send a pulse/); assert.equal(b.sent.length, n); }
 console.log('when: ok');
+
+// ---- boards capturing one after another: windows joined end to end ----
+{ const { rowPlan, joinRow, envelope } = await import('../web/js/device/when.js');
+  // four boards at 16 MS/s: 1.02 ms each, one after another; the common moments stay 80 ms apart
+  const four = rowPlan(['A', 'B', 'C', 'D'].map(id => ({ id, rate: 16e6 }))); for (const [id, want] of [['A', 0], ['B', 1.02375], ['C', 2.0475], ['D', 3.07125]]) assert.ok(Math.abs(four.offsets[id] - want) < 1e-4, `${id} ${four.offsets[id]}`); assert.equal(four.totalMs, 4.095); assert.equal(four.everyMs, 80);
+  // mixed rates: each begins where the one before ends
+  const mixed = rowPlan([{ id: 'A', rate: 4e6 }, { id: 'B', rate: 8e6 }, { id: 'C', rate: 4e6 }]); assert.ok(Math.abs(mixed.offsets.B - 4.095) < 1e-4 && Math.abs(mixed.offsets.C - 6.1425) < 1e-4); assert.equal(mixed.totalMs, 10.2375);
+  // a long row pushes the moments apart: ten boards at 4 MS/s need more than 80 ms
+  assert.equal(rowPlan(Array.from({ length: 10 }, (_, i) => ({ id: String(i), rate: 4e6 }))).everyMs, 90); assert.deepEqual(rowPlan([]), { offsets: {}, totalMs: 0, everyMs: 80 });
+  // what a row came to: windows as they were really taken
+  const d = 16380 / 16e6 * 1000, ok = joinRow([{ id: 'B', startMs: 1000 + d + 0.004, durMs: d, uncMs: 0.01 }, { id: 'A', startMs: 1000, durMs: d, uncMs: 0.01 }, { id: 'C', startMs: 1000 + 2 * d - 0.006, durMs: d, uncMs: 0.01 }]);
+  assert.deepEqual(ok.windows.map(w => w.id), ['A', 'B', 'C']); assert.deepEqual(ok.joins.map(j => [j.from, j.to, j.gapMs]), [['A', 'B', 0.004], ['B', 'C', -0.01]]); assert.equal(ok.joins[0].uncMs, 0.0141);
+  assert.ok(Math.abs(ok.coveredMs - (3 * d - 0.01)) < 1e-3, ok.coveredMs); assert.ok(Math.abs(ok.spanMs - (3 * d - 0.006)) < 1e-3); assert.match(ok.text, /^3 windows in a row: 3\.06 ms captured over 3\.07 ms\. A→B: joined \(within ±14 µs\) · B→C: joined/);
+  // clocks a millisecond apart: a hole and a doubling, each said with its size and how well it is known
+  const loose = joinRow([{ id: 'A', startMs: 0, durMs: d, uncMs: 0.2 }, { id: 'B', startMs: d + 0.9, durMs: d, uncMs: 0.2 }, { id: 'C', startMs: 2 * d + 0.1, durMs: d, uncMs: 0.2 }]);
+  assert.match(loose.text, /A→B: 900 µs missing \(±283 µs\) · B→C: 800 µs twice \(±283 µs\)/); assert.equal(loose.worstGapMs, 0.9); assert.ok(loose.coveredMs < loose.spanMs);
+  assert.equal(joinRow([]), null); assert.match(joinRow([{ id: 'A', startMs: 5, durMs: 1.02, uncMs: 1 }]).text, /a row needs two boards or more/); assert.equal(joinRow([{ id: 'A', startMs: NaN, durMs: 1 }]), null);
+  // the level against time: a burst in the middle third shows there and nowhere else
+  const iq = new Float32Array(16380 * 2); for (let k = 5460; k < 10920; k++) { iq[2 * k] = 0.5; } const env = envelope(iq, 90);
+  assert.equal(env.length, 90); assert.ok(env[10] < -90 && env[80] < -90); assert.ok(Math.abs(env[45] - -6.02) < 0.01, env[45]); assert.ok(env[30] > -7 && env[59] > -7 && env[29] < -90 && env[60] < -90);
+  const t = new Together(); assert.equal(t.summary().mode, 'same'); t.mode = 'row'; assert.equal(t.summary().mode, 'row'); }
+console.log('when ok: rows of windows planned and judged');
+
+// ---- a stock board marking its captures on the wire ----
+{ const { markCommand, markTime, MARK_LEAD_MS, MARK_UNC_MS } = await import('../web/js/device/when.js');
+  assert.equal(markCommand(5), 'GPIO 5 1'); assert.deepEqual(markTime(1000), { startMs: 1000 + MARK_LEAD_MS, uncMs: MARK_UNC_MS }); assert.equal(markTime(1000, 1.2).uncMs, 1.3); }
+console.log('when ok: marked captures');
+
+// ---- a marked capture on a board without XW_WHEN: the pin is raised and the capture asked for in one write ----
+{ const r = new EspSdr(), b = board(r, { when: false }); b.gpio = 'ok'; await r._sync(); await r._negotiate(); assert.equal(r.hasWhen, false); assert.equal(r.hasGpio, true);
+  const cap = await r.capture({ ...ask, mark: { pin: 5 } }); assert.equal(cap.iq.length, 32760); assert.deepEqual(b.sent.slice(-2), ['GPIO 5 1', 'CAP16 16380 0']);
+  assert.equal(b.writes.at(-1), 'GPIO 5 1\nCAP16 16380 0\n', 'one write: the board goes from the pin to the capture without waiting for the page');
+  const plain = await r.capture(ask); assert.deepEqual([...cap.iq.slice(0, 64)], [...plain.iq.slice(0, 64)]); assert.equal(b.sent.at(-1), 'CAP16 16380 0');
+  // the pin is refused: said, and not tried again with another capture
+  b.gpio = 'refuse'; const before = b.sent.length; await assert.rejects(r.capture({ ...ask, mark: { pin: 9 } }), /ERR gpio: pin 9 cannot be used to mark a capture/); assert.equal(b.sent.filter((c, i) => i >= before && c.startsWith('CAP16')).length, 1);
+  b.gpio = 'ok'; assert.equal((await r.capture(ask)).iq.length, 32760, 'the link is in step again afterwards');
+  // a mark cannot be combined with a wait, and needs the GPIO commands
+  await assert.rejects(r.capture({ ...ask, mark: { pin: 5 }, gate: { level: 1 } }), /cannot also wait/); r.hasGpio = false; await assert.rejects(r.capture({ ...ask, mark: { pin: 5 } }), /no spare GPIO/); }
+console.log('when ok: a marked capture on stock firmware');

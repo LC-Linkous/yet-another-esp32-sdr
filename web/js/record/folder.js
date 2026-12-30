@@ -21,7 +21,7 @@ export function holds(name) {
   if (/^(burst|packet|sniffer-frames|console)-/.test(rest)) return 'addresses';
   if (/^device-/.test(rest)) return /real/.test(rest) ? 'addresses' : 'safe';
   if (/^\d{4}-\d{2}-\d{2}/.test(rest)) return 'addresses';                 // a packet export is named by its time alone
-  if (/^(session|collection|boards|board-comparison|measurement|survey|baseline|hardware-check|firmware-diagnostics|diag|selftest|sniffer-summary|markers|spectrum|busy|settings|setups|level|frequency|gain|passband|sweep)\b/.test(rest)) return 'safe';
+  if (/^(session|collection|boards|board-comparison|measurement|survey|baseline|hardware-check|firmware-diagnostics|diag|selftest|sniffer-summary|markers|spectrum|busy|settings|setups|level|frequency|gaincal|gain|passband|sweep)\b/.test(rest)) return 'safe';
   return 'unknown';
 }
 /** An event log's own first line says whether its addresses are real. */
@@ -30,7 +30,7 @@ export function holdsFromHead(text) {
   return !m ? 'unknown' : m[1] === 'stand-ins' ? 'safe' : 'addresses';
 }
 export const HOLDS_TEXT = { addresses: 'addresses: keep private', safe: 'safe to share', depends: 'an event log', unknown: 'not made by this page' };
-export const isRecording = name => /\.sigmf$/i.test(String(name || ''));
+export const isRecording = name => /\.sigmf$|-boards-recording-.*\.tar$/i.test(String(name || ''));      // one board's recording, or several boards' (record/session.js)
 
 /** A name that is not taken: "a.sigmf", then "a-2.sigmf", "a-3.sigmf"… */
 export function freeName(name, taken) {

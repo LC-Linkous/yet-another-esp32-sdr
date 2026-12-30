@@ -45,7 +45,12 @@ const DECODER_NOTE = {
 // Bluetooth Classic sits on every whole megahertz, so there is nowhere to put the spike: it is left on one channel.
 const HOP_OFFSET = { 'wifi-ofdm': 0, 'bt-classic': 0, 'lte': 0 }, HOP_OFFSET_DEFAULT = 2;
 /** How far off a channel's center the radio is tuned for a decoder, in MHz (keeps the chip's DC spike out of the channel). */
-export const hopOffset = decoder => HOP_OFFSET[decoder] ?? HOP_OFFSET_DEFAULT;
+export const hopOffset = (decoder, { coded = false, rate = null } = {}) => (decoder === 'ble-adv' && coded && rate === CODED_RATE ? CODED_OFFSET : HOP_OFFSET[decoder] ?? HOP_OFFSET_DEFAULT);
+// BLE long range on a board that has 4 MS/s (the ESP32-C5): one capture then listens for 4.1 ms, and a long-range
+// packet lasts 1.4 to 17 ms where an ordinary one lasts 0.4. Tuned 1 MHz off the channel, not 2, so the channel
+// (0.5 MHz to either side, 1 MHz kept clear) still fits in the 4 MHz span. Ordinary advertising decodes there too.
+// tools/hw_collect.py records long range the same way.
+export const CODED_RATE = 4e6, CODED_OFFSET = 1;
 
 const MAX_KEPT = 5000;     // packets kept for export
 const MAX_ROWS = 200;      // rows shown
@@ -76,9 +81,10 @@ const DECODER_RATE = {
   'wifi-ofdm': { unit: 20e6, edge: 8.5e6 },   // 20 MHz channel → a clean 20 MS/s baseband (20/40/80)
 };
 
-export function preferredRate(decoder, rates) {
+export function preferredRate(decoder, rates, { coded = false } = {}) {
   const cfg = DECODER_RATE[decoder];
   if (!cfg || !rates || !rates.length) return null;
+  if (decoder === 'ble-adv' && coded && rates.includes(CODED_RATE)) return CODED_RATE;
   const reach = (Math.abs(HOP_OFFSET[decoder] ?? HOP_OFFSET_DEFAULT) * 1e6 + cfg.edge) * 2;      // narrowest span that still holds the off-tuned channel
   const ok = rates.filter(r => (cfg.unit ? r % cfg.unit === 0 : r >= cfg.min) && r >= reach).sort((a, b) => a - b);
   return ok.length ? ok[0] : null;
@@ -126,7 +132,8 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   function submit(frame) { state.busy = true; post(worker, frame); }
   // which board took the capture, and when on the computer's clock (app.js works that out from the board's own clock)
   const frameOf = cap => ({ seq: cap.seq, iq: cap.iq, rateHz: cap.rate, centerHz: cap.frequency * 1e6, t: cap.t ?? Date.now() / 1000,
-    meta: { board: cap.board ?? null, tc: cap.tc ?? cap.t ?? Date.now() / 1000, tcUnc: cap.tcUnc ?? null, durMs: cap.iq.length / 2 / cap.rate * 1000, boardStartUs: cap.boardUs != null ? cap.boardUs - cap.iq.length / 2 / cap.rate * 1e6 : null } });
+    meta: { board: cap.board ?? null, tc: cap.tc ?? cap.t ?? Date.now() / 1000, tcUnc: cap.tcUnc ?? null, durMs: cap.iq.length / 2 / cap.rate * 1000, boardStartUs: cap.boardUs != null ? cap.boardUs - cap.iq.length / 2 / cap.rate * 1e6 : null,
+      gainDb: cap.gainDb ?? null, gainRef: cap.gainRef ?? null } });       // this capture's gain against the board's reference index, where the board's gain has been calibrated (device/gaincal.js)
 
   // ---- several boards ----
   // The selected board's captures go through push() below and keep everything they always had (burst memory, hold,
@@ -180,6 +187,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   /** Every decoded packet comes through here, whichever board it was. */
   function arrive(p, meta) {
     placeInTime(p, meta, state.decoder);
+    if (meta?.gainDb != null && p.rssiDbfs != null) { p.rssiAtRefDbfs = +(p.rssiDbfs - meta.gainDb).toFixed(1); p.gainRef = meta.gainRef; }      // the level as it would have read with the gain at the reference index
     Object.defineProperty(p, '_decoder', { value: state.decoder, enumerable: false });   // for the filter's proto and source fields, and for matching; kept out of exports
     const first = matcher.take(p);
     if (first) {                                        // another board had this transmission already
@@ -252,6 +260,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     }
     for (const [k, v] of Object.entries(p)) if (k !== 'fields' && k !== 'heard' && v != null && typeof v === 'object') add(k, v);
     if (p.heard && (p.heard.length > 1 || state.multi)) add('heard by', p.heard.map((h, i) => `${h.board ?? '—'}${h.rssiDbfs != null ? ' ' + fmtLevel(h.rssiDbfs) : ''}${i && Number.isFinite(h.tc) && Number.isFinite(p.tc) ? ` (${heardApart(p.heard[0], h)})` : ''}`).join(' · '));
+    if (p.rssiAtRefDbfs != null) add(`level at gain index ${p.gainRef}`, `${fmtLevel(p.rssiAtRefDbfs)} (as measured: ${fmtLevel(p.rssiDbfs)}; this board's gain calibration)`);
     add('bytes', p.raw ? p.raw.replace(/(..)(?=.)/g, '$1 ') : 'none (truncated or CRC failed)');
 
     // The burst this packet was decoded from: show it in the views, or save its I/Q.
@@ -401,7 +410,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     // rate means a short listen window and few packets. Say so, with the gain.
     let warn = false;
     if (!ui.optRate.checked && !session.simulated && !session.replay) {
-      const cur = Number($('#rate').value) || 0, pref = preferredRate(state.decoder, rates());
+      const cur = Number($('#rate').value) || 0, pref = preferredRate(state.decoder, rates(), decoderOptions());
       if (pref && cur > pref) { s += ` · low duty at ${cur / 1e6} MS/s — enable Optimize rate for ~${Math.round(cur / pref)}× more on-air`; warn = true; }
     }
     ui.counters.textContent = s;
@@ -422,7 +431,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (state.lastHop && now - state.lastHop < HOP_DWELL_MS) return;
     state.lastHop = now;
     const ch = plan[state.hopI++ % plan.length];
-    const offMHz = HOP_OFFSET[state.decoder] ?? HOP_OFFSET_DEFAULT;
+    const offMHz = hopOffset(state.decoder, { coded: decoderOptions().coded, rate: Number($('#rate').value) || null });
     setFrequency(ch.mhz + offMHz);
     log(`[auto] ch ${ch.ch} (${ch.mhz} MHz${offMHz ? `, +${offMHz} MHz off` : ', centered'})`);
   }
@@ -433,7 +442,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   // the rate exactly as the user set it.
   function applyRateOpt() {
     if (!ui.optRate.checked || state.decoder === 'off' || !session.connected || session.simulated || session.replay) return;
-    const pref = preferredRate(state.decoder, rates());
+    const pref = preferredRate(state.decoder, rates(), decoderOptions());
     if (pref && setRate(pref)) log(`[decode] rate → ${pref / 1e6} MS/s · ${(16380 / pref * 1e3).toFixed(1)} ms/burst (longer listen window; uncheck "Optimize rate" to keep your rate)`);
   }
 
@@ -452,7 +461,9 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   const bleExt = $('#decBleExt'), showBleExt = () => { bleExt.closest('label').hidden = state.decoder !== 'ble-adv'; };
   bleExt.addEventListener('change', () => { worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); for (const s of sides.values()) s.worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); log(`[decode] extended advertising on the other channels: ${bleExt.checked ? 'on' : 'off'}`); });
   const bleCoded = $('#decBleCoded'); if (bleCoded) { const show = () => { bleCoded.closest('label').hidden = state.decoder !== 'ble-adv'; }; ui.decoder.addEventListener('change', show); show();
-    bleCoded.addEventListener('change', () => { worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); for (const s of sides.values()) s.worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); log(`[decode] long range (coded PHY): ${bleCoded.checked ? 'on' : 'off'}`); }); }
+    bleCoded.addEventListener('change', () => { worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); for (const s of sides.values()) s.worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); log(`[decode] long range (coded PHY): ${bleCoded.checked ? 'on' : 'off'}`);
+      applyRateOpt(); state.lastHop = 0; hopTick();
+      if (bleCoded.checked && !ui.auto.checked && Number($('#rate').value) === CODED_RATE && session.connected && !session.simulated && !session.replay) log('[decode] at 4 MS/s the span is 4 MHz: tune 1 MHz above the advertising channel (2403, 2427 or 2481 MHz), or turn Auto tune on'); }); }      // the rate and the tuning offset may differ with long range on (4 MS/s on a C5)
   ui.decoder.addEventListener('change', showBleExt); showBleExt();
   ui.optRate.addEventListener('change', () => { applyRateOpt(); counters(); });
   ui.pause.addEventListener('click', () => setPaused(!state.paused));

@@ -116,6 +116,15 @@ widest) or `LPF AUTO` to restore the calibrated filter · then
 `CAP16 <n> <rate_code>` (or `CAP20` for 10-bit) → `DATA <n> <crc32> <µs>`
 followed by packed binary I/Q, CRC-checked, retried after a resync on damage.
 
+**A marked capture** (page side only; works on stock ESP-SDR). The page
+sends `GPIO <pin> 1` and the capture command in one write, so the board
+goes from raising the pin to capturing without waiting for the page; it
+reads `OK GPIO <pin> 1` and then the capture as usual. Another board with
+`XW_WHEN` times the edge (`XW_EDGE`), which places the capture on that
+board's clock. The page drives the pin low before and frees it (`Z`)
+after. Used for boards on stock firmware on the timing wire; not yet run
+on a board.
+
 Rate codes, from upstream: 0 = 80 MS/s, 1 = 40, 2 = 20, 3 = 10, 4 = 8,
 5 = 4(!), 6 = 16 — the page uses the `rates` list from `LIMITS?` and maps each
 to its code, so it never guesses which codes a chip has.

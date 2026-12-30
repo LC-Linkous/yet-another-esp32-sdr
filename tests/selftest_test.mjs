@@ -7,6 +7,13 @@ import { runSelfTest, spectrumStats, SELFTEST_FORMAT } from '../web/js/ui/selfte
 import { WIFI5_CHANNELS } from '../web/js/decode/ieee80211g.js';
 import { parseRecording, untar } from '../web/js/record/sigmf.js';
 import { readFileSync } from 'node:fs';
+import { lteStops } from '../web/js/ui/selftest.js';
+import { VARIANTS, packetBits } from '../web/js/decode/ant.js';
+import { syncWord } from '../web/js/decode/btclassic.js';
+import { codedSymbols } from '../web/js/decode/blecoded.js';
+import { whitenBits, crc24 } from '../web/js/decode/ble.js';
+import { lteSignal } from './helpers/synth_lte.mjs';
+import { noise, addGfsk, noiseFor } from './helpers/synth_rf.mjs';
 
 // The decoder fixtures, by center frequency: the fake radio plays them back when tuned there, so the
 // decoder check runs the real decoders on signals with known contents.
@@ -17,9 +24,9 @@ for (const f of ['ble_adv_15db', 'ieee802154_15db']) {
 }
 
 const settings = () => ({ frequency: 2442, rate: 16e6, bits: 8, fft: 512, gainMode: 'HARDWARE', gain: 40, bandwidth: 'auto', window: 'hann', iqCorrect: false });
-function fakeRadio({ family = 'S3', commands = true, resetLosesPort = false } = {}) {
+function fakeRadio({ family = 'S3', commands = true, resetLosesPort = false, rates = [16e6, 20e6, 80e6] } = {}) {
   const r = {
-    family, deviceName: family + 'SDR', protocol: 6, rxRates: [16e6, 20e6, 80e6], health: { timeouts: 0 }, failed: null, frequency: 2442, log: [], played: 0,
+    family, deviceName: family + 'SDR', protocol: 6, rxRates: rates, health: { timeouts: 0 }, failed: null, frequency: 2442, log: [], played: 0,
     async capture(o) {
       if (r.failed) throw r.failed;
       if (r._interrupted) { r._interrupted = false; throw Object.assign(new Error('interrupted'), { code: 'INTERRUPTED' }); }
@@ -61,7 +68,7 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
     return { ...(await plain(o)), gate: { result: 'hit', attempts: 12, waitedUs: 30000, hits: 90, peak: 210, listening: 0.4 } };
   };
   const said = [], { report } = await runSelfTest({ radio, settings, options: quick, progress: t => said.push(t), pageRate: async s => ({ captures: 90, seconds: s }) });
-  assert.equal(report.format, 9); assert.deepEqual(report.steps.gate.map(r => r.rate), [16e6, 20e6, 80e6]);
+  assert.equal(report.format, 10); assert.deepEqual(report.steps.gate.map(r => r.rate), [16e6, 20e6, 80e6]);
   for (const r of report.steps.gate) {
     assert.equal(r.errors, 0); assert.deepEqual([r.idle.gates, r.idle.timeouts, r.idle.attempts, r.idle.msPerAttempt], [4, 4, 1000, 2]);
     assert.equal(r.idle.listening, 0.5, 'one capture is 1 ms long and a look takes 2 ms: the radio listens half the time');
@@ -96,12 +103,13 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
   assert.equal(report.steps.decode5.ch, 44); assert.equal(report.steps.decode5.frames, 0); assert.ok(report.steps.decode5.captures > 0);
   // recordings: one bundle, each entry a .sigmf archive that parses
   const inside = untar(recording.bytes);
-  assert.deepEqual(inside.map(f => f.name), ['ya-esp32-sdr-selftest-5ghz-ch44-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-ble-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-wifi-b-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-802154-xiao-esp32-s3.sigmf']);
+  assert.deepEqual(inside.map(f => f.name), ['ya-esp32-sdr-selftest-5ghz-ch44-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-ble-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-wifi-b-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-802154-xiao-esp32-s3.sigmf',
+    'ya-esp32-sdr-selftest-ble-coded-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-ant-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-bt-classic-xiao-esp32-s3.sigmf', 'ya-esp32-sdr-selftest-lte-xiao-esp32-s3.sigmf']);
   assert.deepEqual(report.recordings, inside.map(f => f.name)); assert.match(recording.name, /^ya-esp32-sdr-selftest-recordings-xiao-esp32-s3-.*\.tar$/);
   for (const f of inside) assert.ok(parseRecording([f]).bursts.length >= 1);
   // decoder check: the fixtures played back by the fake radio are decoded for real
   const dc = report.steps.decoders;
-  assert.deepEqual(Object.keys(dc), ['ble-adv', 'wifi-dsss', 'ieee802154']);
+  assert.deepEqual(Object.keys(dc), ['ble-adv', 'wifi-dsss', 'ieee802154', 'ble-coded', 'ant', 'bt-classic', 'lte']);
   assert.equal(dc['ble-adv'].rate, 16e6); assert.equal(dc['ble-adv'].tunedOffsetMHz, 2); assert.deepEqual(dc['ble-adv'].channels.map(c => c.ch), [37, 38, 39]);
   assert.ok(dc['ble-adv'].good >= 3 && dc['ble-adv'].devices >= 1, `BLE packets decoded from the fixture: ${dc['ble-adv'].good}`);
   assert.ok(dc['ble-adv'].recording.withSignal >= 1);
@@ -139,7 +147,40 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
   const radio = fakeRadio(); let resets = 0; const r0 = radio.reset; radio.reset = async () => { resets++; return r0(); };
   const { report, recording } = await runSelfTest({ radio, settings, options: { ...quick, only: 'decoders' } });
   assert.equal(report.scope, 'decoder check only'); assert.deepEqual(Object.keys(report.steps), ['identity', 'decoders']);
-  assert.equal(resets, 0); assert.ok(report.steps.decoders['ble-adv'].good >= 1); assert.equal(untar(recording.bytes).length, 3);
+  assert.equal(resets, 0); assert.ok(report.steps.decoders['ble-adv'].good >= 1); assert.equal(untar(recording.bytes).length, 7);
+  // nothing made up for the four newer decoders on this radio: each ran, found nothing and says what it needs
+  const dc = report.steps.decoders;
+  for (const id of ['ble-coded', 'ant', 'bt-classic', 'lte']) { assert.equal(dc[id].good, 0, id); assert.ok(dc[id].captures > 0, id); }
+  assert.equal(dc['ble-coded'].rate, 16e6); assert.equal(dc['ble-coded'].tunedOffsetMHz, 2); assert.equal(dc['lte'].rate, 16e6);
+  assert.ok(report.summary.some(l => /^BLE long range: 0 packets with a good checksum.*coded PHY/.test(l))); assert.ok(report.summary.some(l => /^Bluetooth Classic: 0 packets whose access code checks out/.test(l)));
+  // LTE: the S3 is not known to receive below 1850 MHz, so the tunings under it are left out and counted
+  assert.ok(dc['lte'].notReceived >= 3 && dc['lte'].channels.every(c => c.mhz >= 1850 && c.mhz <= 2750), JSON.stringify(dc['lte'].channels.map(c => c.mhz)));
+}
+// ---- the four newer decoders, each on a made-up signal, on a board with the C5's rates ----
+{
+  const C5 = [80e6, 40e6, 20e6, 10e6, 8e6, 4e6], put = (mhz, rate, iq) => { const k = `${mhz}@${rate}`; if (!onAir.has(k)) onAir.set(k, []); onAir.get(k).push(iq); };
+  const quiet = (rate, seed) => noise(16380, noiseFor(30, rate), seed);
+  const accessCode = lap => { const [lo, hi] = syncWord(lap), s = []; for (let k = 0; k < 32; k++) s.push((lo >>> k) & 1); for (let k = 0; k < 32; k++) s.push((hi >>> k) & 1); return [...(lo & 1 ? [1, 0, 1, 0] : [0, 1, 0, 1]), ...s]; };
+  // ANT+ at 8 MS/s, tuned 2 MHz above 2457
+  put(2459, 8e6, addGfsk(quiet(8e6, 1), 8e6, packetBits(VARIANTS[2], { device: 4660, type: 120, payload: [0, 0, 0, 0, 0, 0, 1, 61] }), { at: 3000, offsetHz: -2e6, dev: 160e3 }));
+  // Bluetooth Classic at 20 MS/s, on center
+  put(2437, 20e6, addGfsk(quiet(20e6, 2), 20e6, accessCode(0x5a11c3), { at: 2000, offsetHz: -2e6, dev: 160e3 }));
+  // BLE long range at 4 MS/s, tuned 1 MHz above channel 37
+  { const pdu = Uint8Array.from([0x07, 13, 12, 0x19, 0x50, 0x89, 0xf7, 0x4d, 0xba, 0xc6, 0x34, 0x52, 21, 40, 0x40]), c = crc24(pdu), bits = []; for (const b of pdu) for (let i = 0; i < 8; i++) bits.push((b >> i) & 1); for (let k = 23; k >= 0; k--) bits.push((c >> k) & 1);
+    put(2403, 4e6, addGfsk(quiet(4e6, 3), 4e6, codedSymbols(0x8e89bed6, whitenBits(bits, 37), 8), { at: 300, offsetHz: -1e6, dev: 250e3 })); }
+  // an LTE cell 3.2 MHz above one of the check's tunings
+  const stops = lteStops(20e6); assert.ok(stops.stops.some(s => s.mhz === 2345), JSON.stringify(stops)); assert.equal(stops.searchKHz, 9400);
+  for (let k = 0; k < 3; k++) { const iq = lteSignal({ rate: 20e6, nid1: 100, nid2: 1, startUs: 100, offsetHz: 3.2e6 + 6e3, seed: 40 + k }), nz = noise(16380, 0.01, 50 + k); for (let j = 0; j < iq.length; j++) iq[j] += nz[j]; put(2345, 20e6, iq); }
+  const radio = fakeRadio({ family: 'C5', rates: C5 });
+  const { report } = await runSelfTest({ radio, settings, options: { ...quick, only: 'decoders' } }), dc = report.steps.decoders;
+  assert.equal(dc['ble-coded'].rate, 4e6, 'long range at 4 MS/s where the board has it'); assert.equal(dc['ble-coded'].tunedOffsetMHz, 1); assert.equal(dc['ble-coded'].captureMs, 4.09);
+  assert.ok(dc['ble-coded'].good >= 1, JSON.stringify(dc['ble-coded'])); assert.deepEqual(Object.keys(dc['ble-coded'].types), ['ADV_EXT_IND']);
+  assert.equal(dc['ble-adv'].rate, 8e6, 'ordinary advertising stays at 8 MS/s'); assert.equal(dc['ble-adv'].tunedOffsetMHz, 2);
+  assert.equal(dc['ant'].rate, 8e6); assert.ok(dc['ant'].good >= 1, JSON.stringify(dc['ant'])); assert.equal(dc['ant'].devices, 1);
+  assert.equal(dc['bt-classic'].rate, 20e6); assert.ok(dc['bt-classic'].good >= 1, JSON.stringify(dc['bt-classic']));
+  assert.equal(dc['lte'].rate, 20e6); assert.ok(dc['lte'].good >= 1, JSON.stringify(dc['lte'])); assert.ok(dc['lte'].channels.every(c => c.mhz >= 2200 && c.mhz <= 2650)); assert.ok(dc['lte'].notReceived > 0);
+  assert.ok(report.summary.some(l => /^LTE cell search: \d+ sightings? with both sync signals found/.test(l)), report.summary.join('\n'));
+  assert.ok(!/ant-4660|bt-5A11C3|cell-\d|C6:BA/i.test(JSON.stringify(report)), 'no addresses or identities in the report');
 }
 // ---- cancel: stops between steps and says so ----
 {

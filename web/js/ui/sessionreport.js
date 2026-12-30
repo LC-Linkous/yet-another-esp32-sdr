@@ -113,6 +113,13 @@ export function exercised(parts) {
     item('tone', 'A measurement with the tone board', m.length, m.join(', ')),
     item('source', 'Signal source packets caught', parts.sourcePackets, parts.sourcePackets || ''),
     item('devreport', 'A device report made', parts.deviceReports, parts.deviceReports || ''),
+    // added December 30, 2026
+    item('gaincal', 'A board\'s gain indices calibrated in dB', boards.some(b => b.gainTable), boards.filter(b => b.gainTable).map(b => `${b.id} index ${b.gainTable.from} to ${b.gainTable.to}, ${b.gainTable.rangeDb} dB`).join(', ')),
+    item('rows', 'Windows joined in a row', parts.also?.rows, parts.also?.rows ? `${parts.also.rows} rows` : ''),
+    item('aimall', 'Another board aimed at the followed device', boards.some(b => b.aimed?.tried), boards.filter(b => b.aimed?.tried).map(b => `${b.id} ${b.aimed.caught} of ${b.aimed.tried}`).join(', ')),
+    item('marks', 'A stock-firmware board timed by marking the wire', boards.some(b => b.marks?.timed), boards.filter(b => b.marks?.timed).map(b => `${b.id} ${b.marks.timed} timed, ${b.marks.missed} not`).join(', ')),
+    item('boardsrec', 'Several boards recorded into one file', parts.also?.boardsRecorded, parts.also?.boardsRecorded || ''),
+    item('boardsreplay', 'A recording of several boards replayed', boards.filter(b => b.kind === 'replay').length >= 2, boards.filter(b => b.kind === 'replay').length >= 2 ? `${boards.filter(b => b.kind === 'replay').length} boards` : ''),
   ];
 }
 

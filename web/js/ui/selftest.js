@@ -22,7 +22,7 @@ import { receives, supports5GHz, rangeText } from '../device/ranges.js';
 import { preferredRate, hopPlan, hopOffset } from './packets.js';
 import { sourceOf, sequenceStats } from '../decode/xwsource.js';
 
-export const SELFTEST_FORMAT = 9;      // 9: waiting for a signal on the board (XW_GATE), where the firmware has it.
+export const SELFTEST_FORMAT = 10;     // 10: the decoder check also runs BLE long range, ANT+, Bluetooth Classic and LTE cell search.      9: waiting for a signal on the board (XW_GATE), where the firmware has it.
 // (was 8)      // 6: signal source packets counted by sequence number. 7: gain used per step, on the ya-esp32-sdr receiver build.
 // 8: gain index is 7 bits (format 7 reported values 128 too high on flagged samples); flaggedCaptures added      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
@@ -36,7 +36,26 @@ const DECODER_CHECKS = [
   },
   { id: 'ieee802154', name: '802.15.4 (Zigbee / Thread)', file: '802154', secondsPerChannel: 0.7, hint: 'Nothing with a good checksum: this needs a Zigbee or Thread device that is talking; without one this result means nothing.',
   },
+  // The four decoders of December 30, 2026. `decoder` and `options`: what is run, where it is not the id. `counts`: which
+  // packets are this check's own. `proof`: what a packet here has passed, where that is not a checksum. `wide`: no channel
+  // plan of its own; whole bands are walked (lteStops).
+  { id: 'ble-coded', decoder: 'ble-adv', options: { coded: true }, counts: p => /^coded/.test(p.phy || ''), name: 'BLE long range', file: 'ble-coded', secondsPerChannel: 3.5,
+    hint: 'Nothing with a good checksum: this needs a device advertising on the coded PHY (some trackers, sensors and development boards); phones rarely do. Without one this result means nothing.' },
+  { id: 'ant', name: 'ANT+ sensors', file: 'ant', secondsPerChannel: 4,
+    hint: 'Nothing with a good checksum: this needs an ANT+ sensor that is awake (a heart-rate strap being worn, a turning power meter); without one this result means nothing.' },
+  { id: 'bt-classic', name: 'Bluetooth Classic', file: 'bt-classic', secondsPerChannel: 1.5, proof: 'whose access code checks out',
+    hint: 'No access code found: this needs Bluetooth Classic in use nearby (music playing to a headset or speaker); a paired but idle device sends very little.' },
+  { id: 'lte', name: 'LTE cell search', file: 'lte', secondsPerChannel: 0.5, proof: 'with both sync signals found', wide: true, counts: p => p.type === 'LTE cell',
+    hint: 'No cell found: the sync signals are in about one 1 ms capture in five, cells are often weak indoors, and many chips do not receive below 2.3 GHz. This result says little by itself.' },
 ];
+// Where LTE downlinks are (MHz). The check walks them in steps a little narrower than the span and looks for a carrier anywhere in it.
+const LTE_BANDS = [[1805, 1880], [1930, 1995], [2110, 2200], [2300, 2400], [2496, 2690]];
+/** The tunings of the LTE check for a span of `rate`, and how far from each the search reaches (kHz). */
+export function lteStops(rate) {
+  const step = Math.round(rate / 1e6) - 2, stops = [];
+  for (const [lo, hi] of LTE_BANDS) for (let mhz = lo + (step >> 1); mhz < hi + (step >> 1); mhz += step) stops.push({ ch: mhz, mhz });
+  return { stops, searchKHz: Math.round(rate / 2e3) - 600 };
+}
 const SWEEP_RATE = 20e6;                 // one 20 MHz channel per capture, as the OFDM decoder wants it
 
 const now = () => performance.now();
@@ -262,7 +281,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   }
 
 
-  // ---- 6. decoder check: the three checksum-protected decoders on real air ----
+  // ---- 6. decoder check: each decoder on real air (three since format 4, seven since format 10) ----
   // Each visits its own channels at the rate the page would pick for it. A
   // checksum cannot be passed by accident, so "packets with a good checksum"
   // is proof the decoder works on this board; "found but failed" against it
@@ -271,14 +290,21 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     steps.decoders = {};
     for (const plan of DECODER_CHECKS) {
       if (stop() || radio.failed) break;
-      const rate = preferredRate(plan.id, rates);
+      const decoder = plan.decoder || plan.id;
+      // LTE over whole bands wants a wide span (fewer tunings); everything else the rate the page would pick
+      const rate = plan.wide ? [...rates].filter(r => r % 2e6 === 0 && r >= 16e6).sort((a, b) => a - b)[0] ?? null : preferredRate(decoder, rates, plan.options);
+      const lte = plan.wide && rate ? lteStops(rate) : null, options = lte ? { ...plan.options, searchKHz: lte.searchKHz } : plan.options || {};
       const d = { name: plan.name, rate, seconds: 0, captures: 0, errors: 0, found: 0, good: 0, bad: 0, cutOff: 0, devices: 0, types: {}, channels: [] };
       steps.decoders[plan.id] = d;
       if (!rate) { d.skipped = 'no capture rate this decoder can use'; say(`${plan.name}: skipped, this board has no capture rate the decoder can use.`); continue; }
       const seen = new Set(), keptHit = [], keptPlain = [], t0 = now(), fromSource = new Map();   // source ID -> { seqs, bits, power, channels }
-      const off = hopOffset(plan.id);
+      const off = hopOffset(decoder, { ...plan.options, rate });
       d.tunedOffsetMHz = off;
-      for (const c of hopPlan(plan.id, 2440)) {
+      // a tuning the chip is known not to receive is left out, and said
+      const all = lte ? lte.stops : hopPlan(decoder, 2440), stops = all.filter(c => receives(family, c.mhz + off) !== false);
+      if (stops.length < all.length) d.notReceived = all.length - stops.length;
+      if (!stops.length) { d.skipped = 'this chip does not receive on any frequency this decoder listens on'; say(`${plan.name}: skipped, this chip does not receive where it would listen.`); continue; }
+      for (const c of stops) {
         if (stop() || radio.failed) break;
         progress(`${plan.name}: listening on channel ${c.ch} (${c.mhz} MHz)…`);
         const row = { ch: c.ch, mhz: c.mhz, captures: 0, found: 0, good: 0, bad: 0, cutOff: 0 }, c0 = now();
@@ -287,14 +313,14 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
           try {
             const cap = await capture({ frequency: c.mhz + off, rate, bits: 8 });
             row.captures++;
-            let r; try { r = decodeFrame({ iq: cap.iq, rateHz: cap.rate, centerHz: cap.frequency * 1e6, t: Date.now() / 1000 }, plan.id); }
+            let r; try { r = decodeFrame({ iq: cap.iq, rateHz: cap.rate, centerHz: cap.frequency * 1e6, t: Date.now() / 1000 }, decoder, options); if (plan.counts) r = { ...r, packets: r.packets.filter(plan.counts), detections: null, crcFails: 0 }; }
             catch (e) { d.decodeErrors = (d.decodeErrors || 0) + 1; d.decodeError = message(e); continue; }
             const good = r.packets.filter(p => p.crcOk && !p.truncated), cut = r.packets.filter(p => p.truncated).length;
             const bad = r.packets.length - good.length - cut + (r.crcFails || 0);
             row.found += Math.max(r.detections || 0, r.packets.length); row.good += good.length; row.bad += bad; row.cutOff += cut;
             for (const p of good) {
               if (p.addr && p.addr !== '—') seen.add(p.addr); d.types[p.type] = (d.types[p.type] || 0) + 1;
-              const src = sourceOf({ ...p, decoder: plan.id });       // one of our own test packets?
+              const src = sourceOf({ ...p, decoder });       // one of our own test packets?
               if (src) { const e = fromSource.get(src.id) || { seqs: [], bits: src.seqBits || 32, power: src.powerDbm, channels: {}, levels: [] }; e.seqs.push(src.seq); e.channels[c.ch] = (e.channels[c.ch] || 0) + 1; if (p.rssiDbfs != null) e.levels.push(p.rssiDbfs); fromSource.set(src.id, e); row.fromSource = (row.fromSource || 0) + 1; }
             }
             // keep what held something first; a few plain captures show the noise the decoder was working in
@@ -315,8 +341,8 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
         medianLevelDbfs: e.levels.length ? round([...e.levels].sort((a, b) => a - b)[e.levels.length >> 1]) : null }));
       for (const s of d.sources) say(`${plan.name}: signal source ${s.id} heard, ${s.seen} distinct test packets out of ${s.span} it sent meanwhile (${round(100 * s.share, 1)} %)` + (s.sentPowerDbm != null ? `, sent at ${s.sentPowerDbm} dBm` : '') + '.');
       const where = d.channels.filter(r => r.good).map(r => `${r.ch}: ${r.good}`).join(', ');
-      say(`${plan.name}: ${d.good} packet${d.good === 1 ? '' : 's'} with a good checksum` + (d.devices ? ` from ${d.devices} address${d.devices === 1 ? '' : 'es'}` : '')
-        + `, ${d.bad} failed it, ${d.cutOff} ran past the end of the ${d.captureMs} ms capture, in ${d.captures} captures` + (where ? ` (channel ${where}).` : '.') + (d.good ? '' : ` ${plan.hint}`));
+      say(`${plan.name}: ${d.good} ${plan.id === 'lte' ? 'sighting' : 'packet'}${d.good === 1 ? '' : 's'} ${plan.proof || 'with a good checksum'}` + (d.devices ? ` from ${d.devices} address${d.devices === 1 ? '' : 'es'}` : '')
+        + (d.notReceived ? `, ${d.notReceived} of ${d.notReceived + d.channels.length} tunings left out as outside what this chip receives` : '') + `, ${d.bad} failed it, ${d.cutOff} ran past the end of the ${d.captureMs} ms capture, in ${d.captures} captures` + (where ? ` (channel ${where}).` : '.') + (d.good ? '' : ` ${plan.hint}`));
       const caps = [...keptHit, ...keptPlain].slice(0, opt.keepCaptures);
       if (caps.length) {
         try {
@@ -380,7 +406,7 @@ export function initSelfTest({ log, session, run }) {
   function refresh() {
     ui.run.disabled = ui.quick.disabled = busy || !session.connected || session.replay;
     ui.cancel.hidden = !busy; ui.json.disabled = busy || !result; ui.rec.disabled = busy || !result?.recording;
-    if (!busy && !result) ui.status.textContent = session.replay ? 'Replaying: there is no board to test.' : session.connected ? 'Ready. The full test takes about four minutes, the decoder check alone under a minute; the page\'s captures pause while it runs.' : 'Connect a board first (the simulator works too, as a dry run).';
+    if (!busy && !result) ui.status.textContent = session.replay ? 'Replaying: there is no board to test.' : session.connected ? 'Ready. The full test takes about five minutes, the decoder check alone about two; the page\'s captures pause while it runs.' : 'Connect a board first (the simulator works too, as a dry run).';
   }
   function download(name, bytes, type) {
     const url = URL.createObjectURL(new Blob([bytes], { type })); urls.push(url); while (urls.length > 4) URL.revokeObjectURL(urls.shift());

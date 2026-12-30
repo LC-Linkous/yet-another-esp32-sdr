@@ -66,10 +66,12 @@ you press Ctrl+C. A board connects exactly as on the live site. More in
   can show the capture it came from, or save its I/Q.
 - **Devices**: follow one device over time, see changes flagged, keep a log,
   and count what comes and goes.
-- **Several boards at once**: one packet list from all of them, and a
-  comparison of what each heard.
+- **Several boards at once**: one packet list from all of them, a
+  comparison of what each heard, captures at the same moment or one after
+  another so their windows join, and all of them recorded into one file
+  that replays with the boards lined up.
 - **Measure**: survey a range of frequencies, or measure a receiver with a
-  test-tone board.
+  test-tone board, including each gain index in dB.
 - **Recordings**: SigMF files, written straight into a folder you choose,
   that replay in the page and open in GNU Radio and inspectrum. Packets
   export as JSON or pcap.

@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.72.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.72.0">
+<script src="js/look.js?v=1.73.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.73.0">
 </head>
 <body>
 <div class="wrap">
@@ -21,7 +21,7 @@
   <button id="connect" class="primary">Connect board</button>
   <button id="sim">Try simulator</button>
   <button id="replayLoad" title="Play a recording back into the page — views and decoder run on it, no board needed. Takes a .sigmf archive or a .sigmf-meta + .sigmf-data pair.">Open recording…</button>
-  <input type="file" id="replayFile" accept=".sigmf,.sigmf-meta,.sigmf-data" multiple hidden>
+  <input type="file" id="replayFile" accept=".sigmf,.sigmf-meta,.sigmf-data,.tar" multiple hidden>
   <button id="disconnect" hidden>Disconnect</button>
   <button id="rackAdd" class="small" hidden title="Connect one more board and keep this one. Each board captures on its own; the views and controls follow the board selected in the list that appears.">+ Board</button>
   <button id="rackAddSim" class="small" hidden title="Add a simulated board, to try several boards without owning them.">+ Simulated</button>
@@ -78,6 +78,9 @@
   <div id="rackList" class="racklist" role="group" aria-labelledby="rackLabel"></div>
   <label class="inline" title="Tune every board in one step for a common job. Nothing changes until you choose one."><select id="rackPreset" aria-label="Set up the boards"><option value="">Set up boards…</option></select></label>
   <label class="inline" title="Boards with the ya-esp32-sdr receiver build (XW_WHEN) take their captures at the same moments, so a packet one board hears is in the others' captures too. Works best at low sample rates, where a capture is several milliseconds long; tie the clocks with a wire (Compare boards) for higher rates."><input type="checkbox" id="rackTogether"> Capture together</label>
+  <label class="inline" title="Boards with the ya-esp32-sdr receiver build (XW_WHEN) capture one after another, each starting where the one before ends, so their windows join end to end: four boards at 16 MS/s cover about 4 ms in a row. Put the boards on one frequency. The Boards view's 'In a row' shows what was captured and how well each join came out; that depends on how well the clocks are tied (shared packets, or a wire). Decoding across a join is not attempted."><input type="checkbox" id="rackRow"> In a row</label>
+  <button id="rackRec" class="small" aria-pressed="false" title="Record every connected board at once into one file: an archive per board, each capture with its time on this computer's clock, so the boards line up again on replay. It is written to the recordings folder when you stop (or kept in this tab). Like every recording it holds whatever was on the air: keep it private.">● Record all boards</button>
+  <span id="rackRecState" class="hint" hidden></span>
   <button id="rackShow" class="small" title="Open the Boards view: every board's spectrum at once, a row each or all on one frequency axis.">Show all</button>
   <button id="rackOff" class="small" title="Disconnect every board.">Disconnect all</button>
 </div>
@@ -345,6 +348,7 @@
       <span role="group" aria-label="How the boards are drawn">
         <button id="bdRows" class="small" aria-pressed="true" title="A row per board, each on its own frequency axis">One row each</button>
         <button id="bdMerged" class="small" aria-pressed="false" title="Every board on one frequency axis, each trace where its board is tuned. Tune the boards next to each other (Set up boards… → Side by side) and this is one wide spectrum.">One spectrum</button>
+        <button id="bdTime" class="small" aria-pressed="false" title="For boards capturing one after another (In a row, in the board list): their windows on one time axis, each where it was really taken, with what every join came to.">In a row</button>
       </span>
     </div>
     <canvas id="boardsView" role="img" aria-label="The spectrum of every connected board" title="Click a board to put the views and controls on it"></canvas>
@@ -378,6 +382,8 @@
       <label class="inline" title="How far the tone board turns its output down, 0 to 40 dB. Start high when the boards are close together: a tone that overloads the receiver measures nothing.">attenuation <input id="bnAtten" type="number" min="0" max="40" step="1" value="20" style="width:4.5em"> dB</label>
       <button id="bnLevel" class="small bnrun" data-run="level" disabled title="Every receiver measures the tone once: its level, how far over the floor, and how far off frequency. With several receivers, this is their difference on the same signal at the same moment.">Level and frequency</button>
       <button id="bnGain" class="small bnrun" data-run="gain" disabled title="The tone stays put while each receiver steps through its gain indices: how many dB one index really is, and where the receiver stops following.">Gain steps</button>
+      <button id="bnGainCal" class="small bnrun" data-run="gaincal" disabled title="Each receiver walks every gain index while the tone is sent at five levels, 40 dB apart in all. The result is a table for that board: every gain index in dB against one reference index. It is kept in this browser and used to give levels as at the reference index. About two minutes.">Calibrate gain</button>
+      <button id="bnGainForget" class="small" disabled title="Forget the selected board's gain table.">Forget</button>
       <button id="bnPass" class="small bnrun" data-run="passband" disabled title="The tone stays put while each receiver is tuned so the tone lands across its span: the shape of the receiver's own response.">Passband</button>
       <button id="bnSweep" class="small bnrun" data-run="sweep" disabled title="The tone steps from 2402 to 2480 MHz and the receivers follow it: the level against frequency of whatever is between the two boards (antennas, a cable, a filter).">Sweep the band</button>
       <button id="bnRef" class="small" disabled title="Keep the last sweep as the reference. Later sweeps are then also shown against it: connect the boards directly (through an attenuator) for the reference, then put the part to measure between them.">Keep as reference</button>
@@ -414,6 +420,8 @@
     </div>
     <div class="anomlog">
       <label class="inline" title="Needs the ya-esp32-sdr receiver build (XW_WHEN). The page works out when the followed device sends next and has the board capture at that moment, so far more of its packets are caught. Works for a device with a steady interval; leave the board on one channel."><input type="checkbox" id="aimOn" disabled> Aim captures at this device</label>
+      <label class="inline" title="The other boards capture at the same moments: the selected board's packets say when the device is next due, and that moment is carried to each other board's clock (through shared packets, or the wire, where the clocks are tied that way). Put the other boards on another channel to see what the device sends there, or on the same one to compare antennas on its packets. They need the ya-esp32-sdr receiver build too."><input type="checkbox" id="aimAll" disabled> and the other boards'</label>
+      <label class="inline" title="Start the other boards' captures this much after the moment the selected board aims at. A Bluetooth device sends on channel 37, then 38, then 39, a fraction of a millisecond to a few milliseconds apart: a board on 38 or 39 catches more with a small delay.">this much later <input type="number" id="aimLater" value="0" min="-20" max="20" step="0.1" style="width:5em"> ms</label>
       <span id="aimState" class="hint" role="status"></span>
     </div>
     <div class="anomlog">
@@ -541,6 +549,7 @@
         <label class="inline">pulses from <select id="wireRef" aria-label="The board that sends the pulses"></select></label>
         <label class="inline">its pin <input type="number" id="wireRefPin" min="0" max="48" value="4" style="width:4em"></label>
         <label class="inline">the others' pin <input type="number" id="wirePin" min="0" max="48" value="4" style="width:4em"></label>
+        <label class="inline" title="A board on stock ESP-SDR cannot time a pulse, but it can raise a pin. With this on, each such board (wired to the same line on 'the others' pin') raises the pin just before every capture and the pulsing board times that edge, so the capture is placed on the pulsing board's clock to about half a millisecond instead of 25 ms. It costs speed: every such capture waits for the pulsing board to be free."><input type="checkbox" id="wireStock"> boards on stock firmware mark their captures</label>
         <span id="wireState" class="hint" role="status"></span>
       </div>
       <p class="hint">Put the boards on the same channel (<em>Set up boards… → All on the selected board's frequency</em>) with a decoder on. Each packet two boards both decode is one comparison; the tables show the middle of the last 400 and how much they vary. Levels are each board's own dBFS, so a difference includes any difference in gain setting: use the same fixed gain on both to compare antennas or placement.</p>
@@ -955,8 +964,8 @@
   <h3 class="subhead selftesthead">Hardware self-test</h3>
   <p class="hint">Runs a fixed sequence on the connected board and writes what it saw to one JSON file: capture rate at every
     sample rate and where the time goes, a sweep of three 2.4 GHz and all 5 GHz Wi‑Fi channels, 5 GHz header decoding with the raw
-    captures kept as a recording, a check of the BLE, 802.11b and 802.15.4 decoders on their own channels, then Interrupt and Reset. <strong>It retunes the radio and reboots the board</strong>, and the page's
-    captures pause while it runs (about four minutes). <em>Decoder check only</em> runs just that one step, in under a minute: use it again whenever a device you want to test against happens to be active. On a board without 5 GHz the sweep still runs, to show it completes without errors.
+    captures kept as a recording, a check of each decoder on its own channels (BLE, 802.11b, 802.15.4, BLE long range, ANT+, Bluetooth Classic and an LTE cell search across the bands the chip receives), then Interrupt and Reset. <strong>It retunes the radio and reboots the board</strong>, and the page's
+    captures pause while it runs (about five minutes). <em>Decoder check only</em> runs just that one step, in about two minutes: use it again whenever a device you want to test against happens to be active. On a board without 5 GHz the sweep still runs, to show it completes without errors.
     The recording contains whatever was on the air, including other people's device addresses: share it privately, not in a public issue.</p>
   <div class="logrow selftestrow">
     <label class="inline" title="Used in the file names, e.g. xiao-esp32-c5">Board label <input type="text" id="stLabel" placeholder="xiao-esp32-c5" size="16"></label>
@@ -967,7 +976,7 @@
   </div>
   <div class="logrow">
     <button id="stRun" class="small primary" disabled>Run self-test</button>
-    <button id="stDecoders" class="small" disabled title="Only the decoder check: BLE on 37/38/39, 802.11b on Wi‑Fi 1/6/11, 802.15.4 on channels 11 to 26. No reset.">Decoder check only</button>
+    <button id="stDecoders" class="small" disabled title="Only the decoder check: BLE on 37/38/39, 802.11b on Wi‑Fi 1/6/11, 802.15.4 on channels 11 to 26, then BLE long range, ANT+ on 2457 MHz, Bluetooth Classic across the band and an LTE cell search over the downlink bands this chip receives. No reset.">Decoder check only</button>
     <button id="stCancel" class="small" hidden>Cancel</button>
     <button id="stDownload" class="small" disabled>Download JSON</button>
     <button id="stRecording" class="small" disabled>Download recordings (.tar)</button>
@@ -1020,7 +1029,7 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.72.0"></script>
-<script type="module" src="js/firmware-page.js?v=1.72.0"></script>
+<script type="module" src="js/app.js?v=1.73.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.73.0"></script>
 </body>
 </html>

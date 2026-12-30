@@ -253,8 +253,44 @@ These need the ya-esp32-sdr receiver build with `XW_WHEN` (change 4 in
   late, because the receiver was made ready after the wait. Receiver builds
   made after December 30, 2026 make it ready before the wait (change 10 in
   `firmware/sdr-xw/CHANGES.md`). Not yet measured on a board.
-- Not built: starting a capture on one board from a packet seen on
-  another, and wire timing for boards on stock firmware.
+- **In a row** (in the board list). The boards capture one after another,
+  each starting where the one before ends, so their windows join end to
+  end: four boards at 16 MS/s cover about 4 ms in a row, where one covers
+  1 ms. Put the boards on one frequency first. The Boards view's *In a
+  row* draws each window where its board's clock puts it and says what
+  every join came to: *joined*, so many microseconds *missing*, or so many
+  *twice*. A join is as good as the clocks are tied: about a millisecond
+  from the boards' own clocks, better with shared packets, a few
+  microseconds with the wire. Each board has its own phase and frequency
+  error, so nothing is decoded across a join; decoding stays per window.
+  *In a row* and *Capture together* exclude each other.
+- **…and the other boards'** (next to *Aim captures at this device*). The
+  other boards capture at the moments the selected board aims at: its
+  packets say when the device is next due, and that moment is carried to
+  each other board's clock. *This much later* delays the other boards, for
+  a board on the next channel a device sends on (Bluetooth: 37, then 38,
+  then 39, a fraction of a millisecond to a few milliseconds apart). The
+  line under the checkbox counts, per board, captures aimed and how many
+  caught the device.
+  - This is as near as the page comes to starting one board from a packet
+    another board saw. A capture takes about 170 ms to reach the page, so
+    the packet that was seen is long over; what can be caught is the
+    device's next one.
+- **Boards on stock firmware mark their captures** (Compare boards tab,
+  beside the wire). Stock ESP-SDR cannot time a pulse, but it can raise a
+  pin. Wire such a board's pin (*the others' pin*) to the pulsing board's
+  line. It then raises the pin just before each capture, the pulsing board
+  times that edge, and the capture is placed on the pulsing board's clock.
+  - It is taken as ±0.5 ms, against ±25 ms without. The capture begins
+    about 0.3 ms after the pin rises; that figure is an estimate from
+    reading the firmware, not a measurement. The Compare boards *time*
+    column shows what is really left.
+  - It costs speed: each marked capture waits until the pulsing board is
+    between captures.
+  - One board with the ya-esp32-sdr build is enough to pulse for stock
+    boards.
+- Not checked on hardware: *In a row*, aiming the other boards, and marked
+  captures. Each is checked against made-up boards only.
 
 #### Comparing boards on the packets they share
 
@@ -287,9 +323,22 @@ they vary (±).
   counts and differences and no device address, so it is safe to keep
   with the project.
 - Eight shared packets are needed before a pair says anything.
-- Not built: recording and replaying a several-board session with its
-  I/Q. The packet export does carry each packet's board, times and every
-  board that heard it.
+- **Recording every board at once.** *● Record all boards* in the board
+  list records each connected board into one file,
+  `ya-esp32-sdr-boards-recording-<time>.tar`: an ordinary `.sigmf` archive
+  per board and `boards.json`, which says which is which. Every capture
+  carries when it was taken on this computer's clock, so the boards line up
+  again. It goes to the recordings folder when you stop, or stays in the
+  tab. It stops by itself at 400 MB of samples.
+- **Replaying it.** *Replay* in the Recordings tab (or *Open recording…*)
+  brings back one replayed board per recorded board. Their captures return
+  in the order and at the pace they were taken, each with the time it had
+  against the others, so shared packets, the Compare boards tables and
+  the Boards view work as they did live. The recording loops.
+- Each archive in the file is also a recording of one board: unpack the
+  `.tar` to replay one by itself.
+- Like every recording, the file holds whatever was on the air: keep it
+  private.
 - Every board added opens the browser's port picker, where all boards look
   alike. A name stored on the board (Check hardware, on the Firmware tab)
   is what tells them apart in the list.
@@ -322,6 +371,10 @@ spectrum, in that board's color.
   Boards far apart (2.4 GHz and 5 GHz) get a stretch of axis each, with ⋯
   where the axis skips. Boards differ in gain, so compare shapes rather
   than heights where two traces meet.
+- **In a row:** for boards capturing one after another (*In a row* in the
+  board list): their windows on one time axis, in milliseconds from the
+  start of the row, each drawn as its level against time. Under the axis
+  each join is marked *joined*, *missing* or *twice* with its size.
 - **Click a row or a trace** to put the page on that board.
 
 The other views (spectrum, waterfall, time domain, I/Q, occupancy) remain
@@ -412,6 +465,7 @@ With a **tone board** connected, set the tone's frequency (even, 2402 to
 |---|---|---|
 | Level and frequency | Each receiver measures the tone once | Its level, how far over the floor, and how far off frequency (the receiver's crystal against the tone board's). With several receivers: their difference on one signal at one moment. |
 | Gain steps | The tone stays put; each receiver steps through its gain indices | How many dB one gain index really is, over which indices that holds, and where the level stops following (compression, or an index with no further effect). |
+| Calibrate gain | Each receiver walks every gain index while the tone is sent at five levels (40, 30, 20, 10 and 0 dB attenuation). About two minutes a receiver | A table for that board: every gain index in dB against one reference index. See *Gain in dB* below. |
 | Passband | The tone stays put; each receiver is tuned so the tone lands across its span | The receiver's own response: where it is 3 dB down, and how flat the middle is. |
 | Sweep the band | The tone steps from 2402 to 2480 MHz and the receivers follow | Level against frequency of whatever is between the two boards. |
 
@@ -432,8 +486,37 @@ With a **tone board** connected, set the tone's frequency (even, 2402 to
   two minutes after the page last asked for it.
 - **Results (.json)** saves the last measurement: levels and settings, no
   device address.
-- Not checked on hardware: any of the four on real boards. The tone image
+- Not checked on hardware: any of the five on real boards. The tone image
   has been seen to transmit at one frequency.
+
+**Gain in dB.** A gain index is a position in the chip's gain table, not
+dB, and the steps need not be equal. *Calibrate gain* measures them.
+
+- **Why five tone levels.** One level cannot cover the table: at low gain
+  the tone is in the floor, at high gain it overloads. Each step between
+  two neighboring indices is taken from every walk in which both ends were
+  usable (12 dB or more over the floor, below −8 dBFS).
+- **What is trusted.** A real gain step is the same at every tone level;
+  compression is not. A step is *measured* when two or more walks agree to
+  1.5 dB, flagged when they disagree or only one walk reached it, and
+  *assumed typical* when none did. The note under the plot counts each.
+- **What you get.** The plot shows every index in dB against the board's
+  reference index (the middle of the measured stretch). The table is kept
+  in this browser under the board's label, or its model if it has none: two
+  boards of one model differ, so label them first. *Forget* removes the
+  selected board's table.
+- **Where it is used.** *Gain used* in the readouts adds the gain in dB.
+  Each decoded packet's opened row adds *level at gain index N*: the level
+  as it would have read at the reference index, so levels taken under
+  automatic gain can be compared. The packet export carries it as
+  `rssiAtRefDbfs`. The Compare boards level column still uses each board's
+  own dBFS.
+- **What it is not.** It is relative to one index of one board. It is not
+  dBm, and it does not make two boards comparable.
+- **On a C5, C6 or original ESP32** use a receiver build made after
+  December 30, 2026: before ESP-SDR's fix a manual index could be reported
+  while another gain was in use, and a table measured that way is wrong.
+- Checked against a made-up receiver with unequal steps only.
 
 **Signal source packets caught.** A Signal source sends numbered packets.
 With a decoder on, the table at the bottom of the view shows, for each
@@ -603,6 +686,11 @@ other 37 channels.
   (2.05 ms) or 4 MS/s (4.1 ms). On a 1.02 ms capture (the C3, S3 and C6 at
   16 MS/s) it is found, named from its header where that fits, and shown
   as cut off. Packets at 2 symbols a bit fit everywhere.
+- **With long range on and *Optimize rate* checked, a board that has
+  4 MS/s (the C5) is put there**, and *Auto tune* tunes 1 MHz above the
+  channel, not 2, so the channel still fits in the 4 MHz span. Ordinary
+  advertising decodes there too. With long range off the C5 stays at
+  8 MS/s as before. Tuning by hand at 4 MS/s: 2403, 2427 or 2481 MHz.
 - Checked against made-up signals only: no real long-range advertiser has
   been decoded yet.
 
@@ -1060,6 +1148,12 @@ The **Recordings** tab decides where they go.
 - **Replay** on a recording plays it through the views and decoders in
   place of a board, so disconnect first. *Open recording…* in the top bar
   does the same for a file from anywhere.
+- **Several boards in one file**: *● Record all boards* in the board list
+  (see *Comparing boards on the packets they share*). The file is listed
+  here with *Replay* like any other.
+- **Every capture's time** is in each recording as `espsdr:host_time`
+  (seconds on this computer's clock, the first sample), with
+  `espsdr:time_unc_ms` and how it was timed.
 - **A note in each recording**: one line (where, which antenna), written
   into the metadata of every recording made from then on as `espsdr:note`.
 - *What goes into a recording*: every capture, or only those where
@@ -1229,7 +1323,10 @@ protocol.
 
 The *Diagnostics* tab has the link's error counts and the hardware
 self-test, which measures capture rates, sweeps the bands, checks the
-decoders and, on the ya-esp32-sdr build, measures how much of the time the
+decoders (BLE, 802.11b, 802.15.4 and, since report format 10, BLE long
+range, ANT+, Bluetooth Classic and an LTE cell search over the bands the
+chip receives; the full test takes about five minutes, the decoder check
+alone about two) and, on the ya-esp32-sdr build, measures how much of the time the
 radio listens while it waits for a signal. Its JSON report holds counts only
 and is safe to share.
 
@@ -1317,13 +1414,13 @@ Other people's devices have addresses, and an address identifies a device.
 | Self-test JSON, sniffer summary, firmware diagnostics, hardware-check report | counts, levels, the board's replies | yes |
 | Baseline file | levels and spreads | yes |
 | Session report (`…-session-….json`) | every board's settings, link and clock, counters, the log with addresses replaced | yes |
-| Board comparison (`…-boards-….json`), measurement results (`…-level/gain/passband/sweep-….json`), survey spectrum and busy-by-minute CSV | counts, levels, differences between boards | yes |
+| Board comparison (`…-boards-….json`), measurement results (`…-level/gain/gaincal/passband/sweep-….json`), survey spectrum and busy-by-minute CSV | counts, levels, differences between boards | yes |
 | Event log whose first line says `"addresses":"stand-ins"` | stand-ins such as device-1 | yes |
 | Event log whose first line says `"addresses":"real"` | real addresses and names | no |
 | Device report whose `addresses` says `stand-ins` | figures about one device, named device-1 | yes |
 | Device report whose `addresses` says `real` (file name has `real`) | the device's address and name | no |
 | Collection report (`hardware-log/…-collect-….json`, from `tools/hw_collect.py`) and the summary `tools/decode_recording.mjs` prints or saves | the board's replies; counts of packets and of different senders; LTE cells by number | yes |
-| Recordings (`.sigmf`, self-test `.tar`, everything in `captures/`), packet exports (JSON, pcap), sniffer frame logs | whatever was on the air | no |
+| Recordings (`.sigmf`, self-test `.tar`, recordings of several boards `…-boards-recording-….tar`, everything in `captures/`), packet exports (JSON, pcap), sniffer frame logs | whatever was on the air | no |
 
 "Yes" means it can go in the repository or be shown in a demo.
 
@@ -1536,9 +1633,11 @@ about 250 kS/s), which the page does not use yet.
 The ya-esp32-sdr receiver build reports, with each capture, the gain index
 it was taken at. The index is a position in the chip's gain table, not dB.
 Turning it into relative dB needs a steady signal at each index, which the
-test tone can supply: capture the same carrier at every index and note the
-level. That calibration has not been built. It would give relative dB, not
-dBm, since nothing here knows the absolute power at the antenna.
+test tone supplies: *Calibrate gain* in the Measure view captures the same
+carrier at every index, at five tone levels, and keeps a table for the
+board (*Measuring with a board that transmits*, *Gain in dB*). It gives
+relative dB, not dBm, since nothing here knows the absolute power at the
+antenna. It has not been run on a real board yet.
 
 ## C. What is checked automatically
 
@@ -1656,7 +1755,8 @@ ten minutes after a green deploy wants a hard reload (Ctrl+F5).
 - The board's temperature in the offset cause; a chart of how many devices
   are here over time; a checkbox to leave the census out of the log.
 - Band presets taken from your own tuning surveys.
-- Gain calibration with the test tone; the test tone on the ESP32-C6; faster
+- Compare boards' level column using gain-calibrated levels; decoding across the joins of windows in a row; a capture started on one board by a signal another board is hearing at that moment (it needs a firmware command that pulses a pin when the gate opens).
+- The test tone on the ESP32-C6; faster
   sample rates on the C3 and S3; the board's own spectrum (`SPEC`) and the
   S3's continuous stream (`IQS`) in the page.
 - Coloring rules for the packet table; dragging a time span on the

@@ -27,7 +27,7 @@ const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, i) => {
   return c >>> 0;
 });
 import { gateCommand, parseGateLine, listeningShare } from './gate.js';
-import { atCommand, trigCommand, edgeCommand, pulseCommand, parseWhenLine, AT_MAX_AHEAD_MS } from './when.js';
+import { markCommand, atCommand, trigCommand, edgeCommand, pulseCommand, parseWhenLine, AT_MAX_AHEAD_MS } from './when.js';
 
 export function crc32(bytes) {
   let c = 0xffffffff;
@@ -640,9 +640,15 @@ export class EspSdr {
   // samples: leave out for a full capture; a shorter one (256 or more) is quicker to fetch, for sweeps that want many looks
   capture(opts) { return this._exclusive(() => this._capture(opts)); }
 
-  async _capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gainMode = 'HARDWARE', gain = 40, bandwidth = null, window: win = 'hann', iqCorrect = false, samples = null, gate = null, at = null, trigger = null } = {}) {
+  async _capture({ frequency, rate = 80000000, bits = 8, fft: nfft = 2048, gainMode = 'HARDWARE', gain = 40, bandwidth = null, window: win = 'hann', iqCorrect = false, samples = null, gate = null, at = null, trigger = null, mark = null } = {}) {
     if ((at != null || trigger) && !this.hasWhen) throw new Error('This firmware cannot choose when to capture: the ya-esp32-sdr build of the receiver can.');
     if (gate && !this.hasGate) throw new Error('This firmware cannot wait for a signal: the ya-esp32-sdr build of the receiver can.');
+    // mark: { pin }. The pin is raised just before the capture, in the same write as the capture command, so the board
+    // goes from one to the other without waiting for the page: another board that times the edge (XW_EDGE) then knows
+    // when this capture began. Needs only the GPIO commands, so it works on stock ESP-SDR. The caller sets the pin low
+    // beforehand and frees it afterwards.
+    if (mark && (gate || at != null || trigger)) throw new Error('A marked capture cannot also wait for something.');
+    if (mark && !this.hasGpio) throw new Error('This firmware has no spare GPIO to mark a capture with.');
     if (!this.port) throw new Error('Connect the board first.');
     const divider = RATE_CODES.indexOf(rate);
     if (divider < 0) throw new Error('Unsupported sample rate.');
@@ -659,8 +665,9 @@ export class EspSdr {
     const timing = { setupMs: performance.now() - start, waitMs: 0, readMs: 0, dspMs: 0 };
     for (let attempt = 0; ; attempt++) {
       const sent = performance.now();
-      await this._cmd(gate ? gateCommand(n, divider, bits, gate) : at != null ? atCommand(at, n, divider, bits) : trigger ? trigCommand(trigger.pin, trigger.edge, trigger.timeoutMs, n, divider, bits) : `CAP${bits * 2} ${n} ${divider}`);
+      await this._cmd((mark ? markCommand(mark.pin) + '\n' : '') + (gate ? gateCommand(n, divider, bits, gate) : at != null ? atCommand(at, n, divider, bits) : trigger ? trigCommand(trigger.pin, trigger.edge, trigger.timeoutMs, n, divider, bits) : `CAP${bits * 2} ${n} ${divider}`));
       try {
+        if (mark) { const ok = await this._line(); if (ok !== `OK GPIO ${mark.pin} 1`) throw new Error(ok.startsWith('ERR') ? `${ok}: pin ${mark.pin} cannot be used to mark a capture` : 'Unexpected reply to the mark: ' + ok); }
         let header = await this._line('', 512, gate ? gate.timeoutMs + 3000 : at != null ? AT_MAX_AHEAD_MS + 5000 : trigger ? trigger.timeoutMs + 5000 : 5000);
         if (header.startsWith('ERR')) throw new Error(header);
         if (when) {
@@ -689,7 +696,7 @@ export class EspSdr {
         break;
       } catch (e) {
         if (this.failed || !['TIMEOUT', 'DAMAGED'].includes(e.code)) throw e;
-        if (when) { try { await this._sync(); } catch { /* the caller hears of the first error */ } throw e; }   // its moment has passed: asking again would be another capture, so the caller decides
+        if (when || mark) { try { await this._sync(); } catch { /* the caller hears of the first error */ } throw e; }   // its moment has passed: asking again would be another capture, so the caller decides
         this.health[e.code === 'TIMEOUT' ? 'timeouts' : 'damaged']++;
         this.health.lastError = e.message; this.health.lastErrorAt = Date.now();
         try { await this._sync(); } catch (se) { throw new Error(`${e.message}; resync failed: ${se.message}`); }

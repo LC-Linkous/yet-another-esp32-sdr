@@ -2,6 +2,43 @@
 
 ## [Unreleased] — task-first layout
 
+### Six things from the not-built list
+
+None of these has run on a real board. Each is checked against made-up
+boards or signals, and the two-board recording, its replay, the row view and
+the gain calibration's start and stop were walked through in a browser with
+simulated boards.
+
+- **The self-test's decoder check runs seven decoders, not three.** BLE long
+  range, ANT+, Bluetooth Classic and an LTE cell search are added; the LTE
+  search walks the downlink bands the chip receives and counts the tunings
+  it left out. Report format 10. The full test now takes about five minutes
+  and the decoder check alone about two.
+- **BLE long range uses 4 MS/s on a C5.** With *Long range* and *Optimize
+  rate* on, a board that has 4 MS/s is put there and auto tune uses a 1 MHz
+  offset. Nothing changes for other boards or with long range off.
+- **Gain indices in dB** (*Calibrate gain*, Measure view). Each receiver
+  walks every gain index at five tone levels; steps are trusted where the
+  levels agree. The table is kept per board, shown in the readouts, and
+  gives each packet a level as at one reference index (`rssiAtRefDbfs`).
+- **Record all boards**, and replay. One `.tar` with a `.sigmf` archive per
+  board; every capture carries its time on this computer's clock
+  (`espsdr:host_time`, now in ordinary recordings too). Replay brings back a
+  replayed board per recorded board, paced and timed as recorded.
+- **Windows in a row.** Boards capture one after another, each where the one
+  before ends; the Boards view's *In a row* shows the windows on one time
+  axis and what each join came to.
+- **Aiming the other boards at a followed device**, with a delay, and
+  **boards on stock firmware marking their captures on the wire**: the pin
+  is raised in the same write as the capture command and the pulsing board
+  times the edge. Taken as ±0.5 ms; the 0.3 ms from pin to first sample is
+  an estimate.
+- Starting a board from a packet another board has just seen is not
+  possible as such: a capture takes about 170 ms to reach the page. Aiming
+  the other boards at the device's next packet is what was built in its
+  place.
+- The session report's list gained six lines for these.
+
 ### Receiver firmware: ESP-SDR's gain fix, and timed captures that start on time
 
 - **Manual gain, from ESP-SDR's authors.** Two of their commits from

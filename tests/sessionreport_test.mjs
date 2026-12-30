@@ -70,6 +70,11 @@ assert.ok(!/([0-9A-Fa-f]{2}:){5}/.test(text));
   for (const id of ['board', 'xw', 'two', 'health', 'crystal', 'shared', 'together', 'wire', 'aim', 'ble', 'bleext', 'ofdm', 'ofdmread', 'survey', 'tone', 'devreport']) assert.equal(by[id].done, true, id);
   for (const id of ['bleaux', 'ble2m', 'z154', 'dsss', 'ht', 'nrf', 'source']) assert.equal(by[id].done, false, id);
   assert.equal(by.shared.detail, '40 on the best pair'); assert.equal(by.aim.detail, '7 of 13 caught it'); assert.equal(by.ble.detail, '43'); assert.equal(by.crystal.detail, 'A 18 ppm');
+  // what December 30 added: each is off until done, and says what was done
+  for (const id of ['gaincal', 'rows', 'aimall', 'marks', 'boardsrec', 'boardsreplay']) assert.equal(by[id].done, false, id);
+  { const more = Object.fromEntries(exercised({ also: { rows: 240, boardsRecorded: 1 }, boards: [{ id: 'A', kind: 'board', gainTable: { from: 4, to: 58, refIndex: 31, rangeDb: 52.5 } }, { id: 'B', kind: 'board', aimed: { tried: 30, caught: 9 }, marks: { timed: 44, missed: 3 } }, { id: 'C', kind: 'replay' }, { id: 'D', kind: 'replay' }] }).map(e => [e.id, e]));
+    for (const id of ['gaincal', 'rows', 'aimall', 'marks', 'boardsrec', 'boardsreplay']) assert.equal(more[id].done, true, id);
+    assert.equal(more.gaincal.detail, 'A index 4 to 58, 52.5 dB'); assert.equal(more.aimall.detail, 'B 9 of 30'); assert.equal(more.marks.detail, 'B 44 timed, 3 not'); assert.equal(more.rows.detail, '240 rows'); assert.equal(more.boardsreplay.detail, '2 boards'); }
   // in the report and its summary, with the note about what was being tested (addresses in it replaced too)
   const rr = buildSessionReport({ ...parts, note: 'three boards on the hub, C6:BA:4D:F7:89:50 is my tag', decoded: { 'BLE: ADV_IND': 40 }, collection: { seconds: 60, boards: { A: { captures: 2400, perSecond: 40, kilobytesPerSecond: 600, worstWaitMs: 31.5, retriedCaptures: 0, errors: 0 } }, decoded: { 'BLE: ADV_IND': 12 } } });
   assert.equal(rr.testing, 'three boards on the hub, device-1 is my tag'); assert.ok(rr.exercised.find(e => e.id === 'ble').done);

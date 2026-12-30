@@ -3,7 +3,7 @@
 // rate the board actually offers.
 //   node tests/rate_opt_test.mjs
 import assert from 'node:assert/strict';
-import { preferredRate } from '../web/js/ui/packets.js';
+import { preferredRate, hopOffset } from '../web/js/ui/packets.js';
 
 // BLE channelizes at 4 MS/s, so the rate must be a multiple of 4 MHz.
 assert.equal(preferredRate('ble-adv', [80e6, 40e6, 16e6]), 16e6, 'S3: lowest of 80/40/16');
@@ -29,3 +29,10 @@ assert.equal(preferredRate('wifi-ofdm', [80e6, 40e6, 20e6, 10e6]), 20e6, 'C5: 20
 const air = r => 16380 / r;
 assert.ok(air(4e6) > air(16e6) && air(16e6) > air(80e6));
 console.log(`rate-opt ok: S3→16 MS/s (${(air(16e6) * 1e3).toFixed(2)} ms), C5→4 MS/s (${(air(4e6) * 1e3).toFixed(2)} ms)`);
+
+// BLE long range: 4 MS/s where the board has it, tuned 1 MHz off; nothing changes for boards without 4 MS/s, or with long range off
+{ const C5 = [80e6, 40e6, 20e6, 10e6, 8e6, 4e6], S3 = [80e6, 40e6, 16e6];
+  assert.equal(preferredRate('ble-adv', C5, { coded: true }), 4e6); assert.equal(preferredRate('ble-adv', C5, { coded: false }), 8e6); assert.equal(preferredRate('ble-adv', S3, { coded: true }), 16e6);
+  assert.equal(preferredRate('ieee802154', C5, { coded: true }), 8e6, 'only the BLE decoder');
+  assert.equal(hopOffset('ble-adv', { coded: true, rate: 4e6 }), 1); assert.equal(hopOffset('ble-adv', { coded: true, rate: 8e6 }), 2, 'a rate the user chose keeps the usual offset');
+  assert.equal(hopOffset('ble-adv', { coded: false, rate: 4e6 }), 2); assert.equal(hopOffset('ble-adv'), 2); assert.equal(hopOffset('wifi-ofdm', { coded: true, rate: 4e6 }), 0); assert.equal(hopOffset('lte'), 0); }

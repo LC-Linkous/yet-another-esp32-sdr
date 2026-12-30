@@ -121,6 +121,9 @@ export class SigmfRecorder {
     if (cap.bandwidth != null) entry['espsdr:filter_mhz'] = cap.bandwidth;
     if (cap.gainUsed) entry['espsdr:gain_used'] = cap.gainUsed;              // measured by the board: { first, min, max, changes }
     if (cap.boardUs != null) entry['espsdr:board_time_us'] = cap.boardUs;      // the board's clock when the capture finished
+    // when the first sample was taken, on this computer's clock (seconds), and how well that is known: what puts the
+    // captures of several boards on one time line (record/session.js)
+    if (Number.isFinite(cap.tc)) { entry['espsdr:host_time'] = +cap.tc.toFixed(6); if (Number.isFinite(cap.tcUnc)) entry['espsdr:time_unc_ms'] = +cap.tcUnc.toFixed(3); if (cap.timedBy) entry['espsdr:timed_by'] = cap.timedBy; }
     return { arr, entry, n };
   }
 
@@ -211,6 +214,7 @@ export function parseRecording(files) {
       gainMode: c['espsdr:gain_mode'] || null,
       gainUsed: c['espsdr:gain_used'] || null, boardUs: c['espsdr:board_time_us'] ?? null,
       captureUs: c['espsdr:capture_us'] ?? Math.round((s1 - s0) / rate * 1e6),
+      hostTime: c['espsdr:host_time'] ?? null, timeUncMs: c['espsdr:time_unc_ms'] ?? null, timedBy: c['espsdr:timed_by'] ?? null, gainIndex: c['espsdr:gain_index'] ?? null,
     };
   }).filter(b => b.iq.length > 0);
   return { meta, bursts };
