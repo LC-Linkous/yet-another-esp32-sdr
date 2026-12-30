@@ -12,7 +12,11 @@
  */
 import { healthFindings } from './hwcheck.js';
 
-export const DIAG_FORMAT = 2;        // 2: SYNC is tried for several seconds; crash text is recognised; the test tone's radio state is read
+export const DIAG_FORMAT = 3;        // 2: SYNC is tried for several seconds; crash text is recognised; the test tone's radio state is read. 3: the link is recorded (the chip's USB, or a USB-to-serial chip and the rate found)
+/** Espressif's USB vendor number: a port with it is the chip's own USB. */
+const ESPRESSIF_USB = 0x303a;
+/** Rates tried on a port that is a USB-to-serial chip, in order: this project's own images' console, then the receiver's (ESP-SDR's, this project's builds for slow serial chips, and the one ESP-SDR's viewer switches to). */
+export const DIAG_BAUDS = [115200, 2000000, 921600, 1000000];
 const IMAGES = { sdr: 'ESP-SDR receiver', sigsrc: 'Signal source', sniffer: 'Sniffer', tone: 'Test tone' };
 const chipOf = t => (t || '').replace(/^esp32/, 'ESP32-').replace(/-$/, '').toUpperCase();
 
@@ -37,8 +41,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
  * @param port { ask(cmd, timeoutMs) -> Promise<line> }
  * @param o.onStep(step) after each exchange; o.frames() -> count of sniffer frame lines seen so far; o.wait(ms)
  */
-export async function runDiagnostics(port, { onStep = () => {}, frames = () => 0, wait = sleep, stray = [] } = {}) {
+export async function runDiagnostics(port, { onStep = () => {}, frames = () => 0, wait = sleep, stray = [], syncMs = 1500 } = {}) {
   const steps = [];
+  // What the port is. On the chip's own USB the rate means nothing. Behind a USB-to-serial chip the board answers at
+  // one rate only, so each is tried (two SYNCs each, since opening the port restarts many boards) until one is echoed.
+  const usb = port.usb || {}, bridge = usb.usbVendorId != null && usb.usbVendorId !== ESPRESSIF_USB && typeof port.openAt === 'function';
+  const link = { kind: usb.usbVendorId == null ? null : bridge ? 'bridge' : 'usb', usbVendor: usb.usbVendorId ?? null, usbProduct: usb.usbProductId ?? null, baud: bridge ? null : undefined, tried: [] };
+  if (bridge) {
+    for (const baud of DIAG_BAUDS) {
+      try { if (!(port.open && port.baud === baud)) await port.openAt(baud); } catch (e) { link.tried.push({ baud, opened: false, error: String(e.message || e) }); continue; }
+      let heard = false; const probe = 'SYNC ' + Date.now();
+      for (let n = 0; n < 2 && !heard; n++) { try { heard = (await port.ask(probe, syncMs)) === probe; } catch { /* nothing at this rate */ } }
+      link.tried.push({ baud, opened: true, answered: heard });
+      if (heard) { link.baud = baud; break; }
+    }
+    if (link.baud == null) { try { await port.openAt(DIAG_BAUDS[0]); } catch { /* the questions below will say */ } }
+  }
   const ask = async (cmd, timeoutMs = 1500) => {
     const t0 = performance.now(); let reply = null, error = null;
     try { reply = await port.ask(cmd, timeoutMs); } catch (e) { error = e.message; }
@@ -77,7 +95,7 @@ export async function runDiagnostics(port, { onStep = () => {}, frames = () => 0
       if ((await ask('BLE', 4000) || '').startsWith('OK')) { await wait(3000); await ask('STATUS?'); extra.bleFrames = frames() - before; await ask('OFF'); }
     } else if (st) { const before = frames(); await wait(2000); await ask('STATUS?'); extra.framesWhileWatching = frames() - before; }
   }
-  return { format: DIAG_FORMAT, nonce, answeredAfterMs, identity: id, caps, steps, extra, stray: stray.slice(0, 40) };
+  return { format: DIAG_FORMAT, nonce, answeredAfterMs, link, identity: id, caps, steps, extra, stray: stray.slice(0, 40) };
 }
 
 /**
@@ -85,6 +103,7 @@ export async function runDiagnostics(port, { onStep = () => {}, frames = () => 0
  * @returns { image, findings: [{ level: 'ok' | 'warn' | 'fail' | 'info', text }] }
  */
 export function judge(run, published = () => null) {
+  const link = run.link || {}, bridge = link.kind === 'bridge', rates = (link.tried || []).map(t => t.baud).join(', ');
   const f = [], add = (level, text) => f.push({ level, text });
   const step = cmd => run.steps.find(s => s.cmd === cmd || s.cmd.startsWith(cmd + ' ')), all = cmd => run.steps.filter(s => s.cmd === cmd);
   const id = run.identity, image = imageIdOf(id, run.caps);
@@ -97,7 +116,8 @@ export function judge(run, published = () => null) {
   // ---- is anything there? ----
   if (id.kind === 'silent') {
     const boot = run.stray.find(l => /^ESP-ROM:|^rst:|waiting for download|^boot:/.test(l));
-    add('fail', sync?.reply ? 'The board echoed SYNC but did not answer INFO.' : 'The board did not answer at all.');
+    add('fail', sync?.reply ? 'The board echoed SYNC but did not answer INFO.' : bridge ? `The board did not answer at any rate tried (${rates} baud).` : 'The board did not answer at all.');
+    if (bridge) add('info', 'The port is a USB-to-serial chip, so only firmware that talks on the chip\'s UART can be reached through it: the SDR receiver. The signal source, sniffer and test tone talk on the chip\'s own USB, which this socket is not wired to. On a Heltec WiFi LoRa 32 V3 or V2, flash "SDR receiver, ya-esp32-sdr build": the flasher writes the build for boards like this.');
     add('info', run.stray.some(l => /waiting for download/i.test(l)) ? 'It printed "waiting for download": it is in the ROM bootloader, not running firmware. Unplug and replug it without holding BOOT, or flash an image.'
       : boot ? 'It printed boot text and then stayed silent: the firmware on it is not one of this project\'s images, or it is crashing at start. Flash an image with "erase the whole flash first" ticked.'
       : 'Nothing was printed either, in ' + Math.round(run.steps.reduce((a, s) => a + s.ms, 0) / 1000) + ' s of asking. Check that no other tab or program holds the port and try another cable (some carry power only). If you have just flashed the test tone: its build before 27 December 2026 set the radio up before starting its console, and a board where that step does not finish looks exactly like this. Flash the current build, which answers first and reports the radio separately.');
@@ -105,6 +125,7 @@ export function judge(run, published = () => null) {
   }
   if (id.kind === 'unknown') { add('fail', `The board answers, but INFO said "${id.said}", which is not ESP-SDR or one of this project's images.`); return { image: null, findings: f }; }
   add('ok', `${IMAGES[id.kind]}${image === 'sdr-xw' ? ', ya-esp32-sdr build' : image === 'sdr-stock' ? ', stock build' : ''} on an ${id.chip}, protocol ${id.protocol}.`);
+  if (bridge) add(link.baud && link.baud < 2000000 ? 'info' : 'ok', `Reached through a USB-to-serial chip (USB vendor ${Number(link.usbVendor).toString(16)}) at ${link.baud} baud` + (link.baud < 2000000 && id.kind === 'sdr' ? `: a full capture takes about ${(32760 * 10 / link.baud).toFixed(2)} s to arrive, so expect ${Math.floor(link.baud / 327600)} to ${Math.ceil(link.baud / 327600)} captures a second where a board on its own USB gives 15 to 20.` : '.'));
   if (!sync?.reply) add('warn', 'It did not echo SYNC. The main tool resyncs with SYNC when it connects, so it could not connect to this board.');
   else if (sync.reply !== 'SYNC ' + run.nonce) add('warn', `SYNC came back changed ("${sync.reply.slice(0, 40)}"): old text was waiting on the port.`);
   if (run.answeredAfterMs > 2000) add('info', `It first answered ${(run.answeredAfterMs / 1000).toFixed(1)} s after the port was opened: it was restarting (opening the port does that on many boards).`);
@@ -121,7 +142,7 @@ export function judge(run, published = () => null) {
   const v = json(step('VERSION?')?.reply, 'VERSION');
   if (v === undefined) add('fail', 'VERSION? answered, but not with readable JSON.');
   else if (v) {
-    const rev = String(v.revision || ''), pub = published(image, id.target);
+    const rev = String(v.revision || ''), pub = published(image, id.target, v.profile ?? null);      // a chip can have two builds (one for boards behind a serial chip): the board says which it is
     add('info', `Build: revision ${rev.slice(0, 12) || 'not stated'}${rev.endsWith('-dirty') ? ' (patched)' : ''}${v.build_timestamp ? `, built ${v.build_timestamp}` : ''}${v.idf ? `, ESP-IDF ${v.idf}` : ''}.`);
     if (rev === 'unknown') add('warn', 'The build does not know its own revision: it was not built by this project\'s workflow.');
     else if (!pub) add('info', 'No published build of this image for this chip was found to compare with.');
@@ -147,7 +168,10 @@ export function judge(run, published = () => null) {
         const h = json(step('XW_HEALTH?')?.reply, 'XW_HEALTH');
         if (!h) add('fail', 'CAPS lists XW_HEALTH but XW_HEALTH? was not answered properly.'); else for (const f of healthFindings(h)) add(f.level, f.text);
       } else add('info', 'This build is from before board health (XW_HEALTH): flash the current ya-esp32-sdr build to see restart cause, temperature and memory.');
-    } else add('info', 'Stock build: no capture details (gain used, board time). The ya-esp32-sdr build of the receiver adds them.');
+    } else add('info', id.target === 'esp32' ? 'The original ESP32 (a Heltec WiFi LoRa 32 V2, for one): its receiver is ESP-SDR\'s as it is. This project\'s added commands (capture details, board health, waiting for a signal, timed captures) are not offered on this chip, whichever build is on it.' : 'Stock build: no capture details (gain used, board time). The ya-esp32-sdr build of the receiver adds them.');
+    { const v2 = json(step('VERSION?')?.reply, 'VERSION'), prof = v2 && v2.profile;
+      if (prof && /bridge$/.test(prof) && link.kind === 'usb') add('warn', `This is the build for boards behind a USB-to-serial chip (${prof}), on a board reached by its own USB. It works here; its UART starts at 921600 baud, which only matters to something wired to the UART pins.`);
+      if (bridge && link.baud === 2000000 && id.kind === 'sdr') add('info', 'It answers at 2 Mbaud, so this serial chip is a fast one: the full capture rate is available.'); }
     add('info', 'To test capturing itself, run the self-test in the main tool\'s Diagnostics tab.');
   }
   if (id.kind === 'sigsrc') {

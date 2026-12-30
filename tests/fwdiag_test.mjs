@@ -3,7 +3,7 @@
 // is the exact exchange an ESP32-C3 gave on 22 December 2026.
 //   node tests/fwdiag_test.mjs
 import assert from 'node:assert/strict';
-import { identify, imageIdOf, runDiagnostics, judge } from '../web/js/ui/fwdiag.js';
+import { identify, imageIdOf, runDiagnostics, judge, DIAG_BAUDS } from '../web/js/ui/fwdiag.js';
 import { publishedFrom } from '../web/js/ui/fwdiagpanel.js';
 
 // A board that answers from a table: a string, a list used in turn, a function, or nothing (no answer).
@@ -145,4 +145,37 @@ assert.equal(imageIdOf(identify('C5SDR 6 burst 16380'), ['XW_META', 'GAIN']), 's
   v = judge(await runDiagnostics(board({ SYNC: 'garbage', INFO: 'XWTONE 1 esp32c3', CAPS: 'CAPS', 'VERSION?': 'VERSION {', 'STATUS?': 'STATUS {' }), quick), published);
   assert.match(text(v), /SYNC came back changed/); assert.match(text(v), /VERSION\? answered, but not with readable JSON/);
 }
-console.log('fwdiag_test: every image recognised and judged, the 22 December STATUS fault explained, silent and foreign boards told apart');
+// ---- a board behind a USB-to-serial chip (Heltec WiFi LoRa 32 V3 and V2): the rate has to be found ----
+{
+  // a port that is a CP2102, with a board whose UART runs at `at`: it answers only while the port is open at that rate
+  const bridged = (table, at, { vendor = 0x10c4, refuse = [] } = {}) => { const b = board(table), inner = b.ask.bind(b); return Object.assign(b, { usb: { usbVendorId: vendor, usbProductId: 0xea60 }, baud: 115200, open: true, opened: [],
+    async openAt(baud) { if (refuse.includes(baud)) throw new Error('Failed to set the baud rate.'); this.baud = baud; this.opened.push(baud); }, ask(cmd) { return this.baud === at ? inner(cmd) : Promise.reject(new Error(`no answer to ${cmd}`)); } }); };
+  const fast = { ...quick, syncMs: 5 };
+  const s3 = { SYNC: echo, INFO: 'S3SDR 6 burst 16380', CAPS: 'CAPS VERSION GPIO GAIN XW_META XW_HEALTH XW_LABEL XW_GATE XW_WHEN', 'VERSION?': `VERSION {"revision":"${'c'.repeat(40)}","build_timestamp":"2026-12-30T20:00:00Z","profile":"esp32s3bridge"}`,
+    'LIMITS?': 'LIMITS {"gain":[0,82,1],"rates":[80000000,40000000,16000000],"bits":[8,10]}', 'GAIN?': 'GAIN HARDWARE -1 0 82 0', 'XW_META?': 'XW_META 0 2', 'XW_TIME?': 'XW_TIME 1234', 'XW_LABEL?': 'XW_LABEL -',
+    'XW_HEALTH?': 'XW_HEALTH {"v":1,"reset":"power-on","reset_code":1,"uptime_ms":9000,"temp_c":38.5,"heap_free":200000,"heap_min":190000,"captures_sent":0,"send_failures":0,"label":""}' };
+  // two builds for the S3 on the site: the board says which it is, and is compared with that one
+  const pub = publishedFrom(index, { 'sdr-xw': { version: 'x', variants: { esp32s3: { target: 'esp32s3', git_revision: 'c'.repeat(40), build_timestamp: '2026-12-30T19:00:00Z' }, esp32s3bridge: { target: 'esp32s3', git_revision: 'c'.repeat(40), build_timestamp: '2026-12-30T20:00:00Z' } } } });
+  assert.deepEqual(DIAG_BAUDS, [115200, 2000000, 921600, 1000000]);
+  let b = bridged(s3, 921600), run = await runDiagnostics(b, fast), v = judge(run, pub);
+  assert.deepEqual(b.opened, [2000000, 921600], 'already open at 115200; then each rate until one answers'); assert.equal(run.format, 3);
+  assert.deepEqual(run.link, { kind: 'bridge', usbVendor: 0x10c4, usbProduct: 0xea60, baud: 921600, tried: [{ baud: 115200, opened: true, answered: false }, { baud: 2000000, opened: true, answered: false }, { baud: 921600, opened: true, answered: true }] });
+  assert.match(text(v), /SDR receiver, ya-esp32-sdr build on an ESP32-S3/); assert.match(text(v), /Reached through a USB-to-serial chip \(USB vendor 10c4\) at 921600 baud: a full capture takes about 0\.36 s to arrive, so expect 2 to 3 captures a second/);
+  assert.match(text(v), /This is the build currently published on the site/, 'compared with the bridge build, not the plain one'); assert.ok(!levels(v).includes('fail') && !levels(v).includes('warn'), text(v));
+  assert.equal(pub('sdr-xw', 'esp32s3').build_timestamp, '2026-12-30T19:00:00Z'); assert.equal(pub('sdr-xw', 'esp32s3', 'esp32s3bridge').build_timestamp, '2026-12-30T20:00:00Z'); assert.equal(pub('sdr-xw', 'esp32s3', 'esp32c3').build_timestamp, '2026-12-30T19:00:00Z', 'a profile for another chip is not believed');
+  // a fast serial chip with stock ESP-SDR at 2 Mbaud; and a serial chip whose driver refuses that rate
+  v = judge(await runDiagnostics(bridged({ ...s3, 'VERSION?': s3['VERSION?'].replace('esp32s3bridge', 'esp32s3') }, 2000000), fast), pub); assert.match(text(v), /at 2000000 baud\./); assert.match(text(v), /this serial chip is a fast one/);
+  b = bridged(s3, 921600, { refuse: [2000000] }); run = await runDiagnostics(b, fast); assert.equal(run.link.baud, 921600); assert.deepEqual(run.link.tried[1], { baud: 2000000, opened: false, error: 'Failed to set the baud rate.' });
+  // a Heltec V2: an original ESP32, whose receiver does not list this project's additions
+  const v2 = { SYNC: echo, INFO: 'ESP32SDR 6 burst 16380', CAPS: 'CAPS VERSION GPIO SPEC UARTBAUD RXLIMITS GAIN HWAGC IQ8', 'VERSION?': `VERSION {"revision":"${'c'.repeat(40)}","profile":"esp32bridge"}`, 'LIMITS?': 'LIMITS {"gain":[0,60,1],"rates":[80000000,40000000,16000000],"bits":[8,10]}', 'GAIN?': 'GAIN HARDWARE -1 0 60 0' };
+  v = judge(await runDiagnostics(bridged(v2, 921600), fast), pub); assert.match(text(v), /SDR receiver, stock build on an ESP32, protocol 6/); assert.match(text(v), /The original ESP32 \(a Heltec WiFi LoRa 32 V2, for one\).*not offered on this chip/); assert.match(text(v), /rates 80, 40, 16 MS\/s/); assert.ok(!levels(v).includes('fail'));
+  // nothing at any rate: said with the rates, and with what can and cannot be reached through such a port
+  b = bridged(s3, 57600); run = await runDiagnostics(b, fast); v = judge(run, pub); assert.equal(run.link.baud, null); assert.deepEqual(b.opened, [2000000, 921600, 1000000, 115200], 'left open at the first rate again');
+  assert.match(text(v), /did not answer at any rate tried \(115200, 2000000, 921600, 1000000 baud\)/); assert.match(text(v), /only firmware that talks on the chip's UART can be reached.*flash "SDR receiver, ya-esp32-sdr build"/);
+  // the bridge build on a board reached by its own USB (a Heltec V4 flashed by hand with the wrong one): works, and said
+  const own = Object.assign(board(s3), { usb: { usbVendorId: 0x303a, usbProductId: 0x1001 }, openAt() { throw new Error('not called'); } }); run = await runDiagnostics(own, fast); v = judge(run, pub);
+  assert.equal(run.link.kind, 'usb'); assert.deepEqual(run.link.tried, []); assert.match(text(v), /build for boards behind a USB-to-serial chip \(esp32s3bridge\), on a board reached by its own USB/); assert.ok(!/Reached through/.test(text(v)));
+  // a port that does not say what it is, as every board above this block: no link claimed, nothing reopened
+  run = await runDiagnostics(board(s3), fast); assert.equal(run.link.kind, null); assert.ok(!/USB-to-serial/.test(text(judge(run, pub))));
+}
+console.log('fwdiag_test: every image recognised and judged, the 22 December STATUS fault explained, silent and foreign boards told apart, boards behind a serial chip found at their rate');

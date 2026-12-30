@@ -26,7 +26,9 @@ r.capture = async () => ({ captureUs: 205, samples: 16380, retries: 1, peakHz: 2
 
 const session = { simulated: false, replay: false };
 const settings = () => ({ frequency: 2442, rate: 80e6, fft: 2048, bits: 8, gainMode: 'HARDWARE', gain: 40 });
+r.link = { kind: 'bridge', baud: 921600, usbVendor: 0x10c4, usbProduct: 0xea60 };      // a board behind a USB-to-serial chip (a Heltec V3)
 const d = await collectDiagnostics({ radio: r, session, settings, version: 'test' });
+assert.deepEqual(d.session.link, r.link, 'the sample says how the board is reached');
 
 assert.equal(d.commands.length, DIAG_COMMANDS.length);
 assert.deepEqual(d.commands.map(c => c.cmd), DIAG_COMMANDS);

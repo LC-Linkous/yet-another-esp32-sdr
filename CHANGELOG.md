@@ -27,6 +27,14 @@
   build is missing and offers the rest. The workflow's own check still
   refuses to publish anything short of the full set.
 - `tools/hw_collect.py` tries the same three rates.
+- **The diagnostics know these boards.** *Check a board* opened every
+  port at 115200 baud, where a receiver behind a serial chip is silent: it
+  now tries 115200, 2 Mbaud, 921600 and 1 Mbaud, says which answered and
+  what capture rate to expect, compares the board with the build made for
+  such boards, and explains an original ESP32. Its report (format 3), the
+  hardware check, the self-test, *Collect sample* and the session report all
+  record how the board is reached; the session report's list of what was
+  put to use gains two entries.
 - **Not run on a Heltec, and the two builds are not compiled yet.** The
   boards' LoRa chip, screen and battery circuit are not used. A sub-GHz
   sweep with the LoRa chip is planned and is not in this change.

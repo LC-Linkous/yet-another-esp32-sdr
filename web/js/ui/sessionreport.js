@@ -85,6 +85,8 @@ export function exercised(parts) {
   return [
     item('board', 'A real board connected', real.length, real.map(b => `${b.id} ${b.device ?? ''}`).join(', ')),
     item('xw', 'The ya-esp32-sdr receiver build', real.some(b => b.timing === 'board' || b.timing === 'wire' || b.when), real.filter(b => b.timing === 'board' || b.timing === 'wire').map(b => b.id).join(', ')),
+    item('bridge', 'A board through a USB-to-serial chip (Heltec V3 or V2)', real.some(b => b.port?.kind === 'bridge'), real.filter(b => b.port?.kind === 'bridge').map(b => `${b.id} ${b.device ?? ''} at ${b.port.baud} baud`).join(', ')),
+    item('esp32', 'An original ESP32 (Heltec V2)', real.some(b => b.family === 'ESP32'), real.filter(b => b.family === 'ESP32').map(b => b.id).join(', ')),
     item('two', 'Two real boards at once', real.length >= 2, real.length >= 2 ? `${real.length} boards` : ''),
     item('health', 'A board\'s own health report', real.some(b => b.health), real.filter(b => b.health).map(b => `${b.id} ${b.health.temp_c ?? '?'} °C`).join(', ')),
     item('crystal', 'A crystal rate worked out', real.some(b => b.clock?.ratePpm != null), real.filter(b => b.clock?.ratePpm != null).map(b => `${b.id} ${-b.clock.ratePpm} ppm`).join(', ')),
@@ -141,6 +143,7 @@ export function summaryText(r) {
     const s = b.settings || {}, k = b.link || {}, h = b.rateHistory || {};
     L.push(`  ${b.id}${b.selected ? '*' : ' '} ${b.device ?? '?'}${b.label ? ` "${b.label}"` : ''} · ${b.kind}${b.firmware ? ` · ${b.firmware}` : ''}${b.paused ? ' · PAUSED' : ''}${b.surveying ? ' · surveying' : ''}`);
     L.push(`      ${s.frequency ?? '?'} MHz · ${s.rate ? s.rate / 1e6 : '?'} MS/s · ${s.bits ?? '?'} bit · gain ${s.gainMode === 'MANUAL' ? 'index ' + s.gain : 'automatic'} · ${n1(b.capturesPerSecond)} captures/s (last 15 min: ${n1(h.min)} to ${n1(h.max)}${h.dips ? `, ${h.dips} dips` : ''})`);
+    if (b.port?.kind === 'bridge') L.push(`      port: a USB-to-serial chip (USB vendor ${Number(b.port.usbVendor).toString(16)}) at ${b.port.baud} baud`);
     L.push(`      link: wait ${n1(k.waitMs)} ms, read ${n1(k.readMs)} ms, worst wait ${n1(k.worstWaitMs)} ms · ${k.kilobytesPerSecond ?? '—'} kB/s · ${k.retriedCaptures ?? 0} captures retried · ${k.errors ?? 0} errors${k.lastError ? ` (last: ${k.lastError})` : ''}`);
     L.push(`      timing: ${b.timing === 'board' ? `board clock, ±${n1(b.clock?.bestRoundTripMs / 2)} ms${b.clock?.ratePpm != null ? `, crystal ${sg(-b.clock.ratePpm)} ppm against this computer` : ''}` : b.timing === 'wire' ? 'the pulsing board\'s clock, over a wire' : b.timing === 'arrival' ? 'arrival time (firmware gives no board time)' : 'no captures yet'}${b.health ? ` · ${b.health.temp_c ?? '?'} °C, heap ${b.health.heap_free ?? '?'}, up ${Math.round((b.health.uptime_ms ?? 0) / 1000)} s, last reset: ${b.health.reset ?? '?'}` : ''}`);
   }

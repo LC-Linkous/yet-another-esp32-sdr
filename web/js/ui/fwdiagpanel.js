@@ -32,7 +32,7 @@ export function initDiagPanel({ canSerial, loadPublished }) {
 
   async function run() {
     busy = true; setOn(true); ui.Findings.replaceChildren(); ui.Steps.replaceChildren(); ui.StepsWrap.hidden = false; ui.Download.disabled = true;
-    ui.State.textContent = 'Asking the board… (a few seconds; up to fifteen for a board that is restarting or silent)';
+    ui.State.textContent = 'Asking the board… (a few seconds; up to fifteen for a board that is restarting or silent, and up to twenty-five through a USB-to-serial chip, where four rates are tried)';
     const result = await runDiagnostics(port, { frames: () => frames, stray, onStep: s => {
       log(`→ ${s.cmd}\n${s.reply == null ? '✖ ' + s.error : '← ' + s.reply}`);
       const tr = el('tr', s.reply == null ? 'bad' : null);
@@ -74,8 +74,8 @@ export function initDiagPanel({ canSerial, loadPublished }) {
 
 /** Builds the lookup judge() wants from the site's firmware index and manifests. */
 export function publishedFrom(index, manifests) {
-  return (imageId, target) => {
-    const image = index.images.find(i => i.id === imageId), m = image && manifests[imageId], v = m && variantFor(m, target);
+  return (imageId, target, profile = null) => {
+    const image = index.images.find(i => i.id === imageId), m = image && manifests[imageId], v = m && (profile && m.variants?.[profile]?.target === target ? { id: profile, ...m.variants[profile] } : variantFor(m, target));
     return v ? { version: v.version ?? m.version ?? null, git_revision: v.git_revision ?? null, build_timestamp: v.build_timestamp ?? null } : null;
   };
 }

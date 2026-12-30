@@ -75,7 +75,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     generated: new Date().toISOString(), label: opt.label || null, scope: opt.only === 'decoders' ? 'decoder check only' : 'full',
     page: typeof location !== 'undefined' ? location.href : null,
     browser: typeof navigator !== 'undefined' ? { userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency ?? null } : null,
-    board: { device: radio.deviceName ?? null, family, protocol: radio.protocol ?? null, build: radio.build ?? null, captureDetails: !!radio.xwMeta, clock: radio.clock ?? null, caps: radio.caps ? [...radio.caps] : null,
+    board: { device: radio.deviceName ?? null, family, link: radio.link ?? null, protocol: radio.protocol ?? null, build: radio.build ?? null, captureDetails: !!radio.xwMeta, clock: radio.clock ?? null, caps: radio.caps ? [...radio.caps] : null,
       rates: radio.rxRates ?? null, simulated: !!session.simulated, supports5GHz: has5, measuredRange: rangeText(family) || null },
     expected: { apChannel: opt.apChannel, apWidthMHz: opt.apWidth, decoderScale: opt.decoderScale },
     settings: base,

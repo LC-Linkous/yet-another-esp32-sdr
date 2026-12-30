@@ -258,7 +258,7 @@ export function initHwPanel({ canSerial, open }) {
   ui.Download.addEventListener('click', () => {
     const a = antenna(), now = new Date().toISOString();
     const report = { tool: 'yet-another-esp32-sdr', kind: 'hardware-check', format: HW_FORMAT, generated: now, page: location.href.split('?')[0], browser: navigator.userAgent,
-      board: info && { identity: info.identity, label: dev?.label ?? info.label ?? null, family: info.family, device: info.device, protocol: info.protocol, build: info.build, caps: dev?.caps ?? null, capture_details: info.capture_details, gain_range: dev?.hasGain ? [dev.gainMin, dev.gainMax] : null },
+      board: info && { identity: info.identity, label: dev?.label ?? info.label ?? null, family: info.family, device: info.device, link: info.link ?? dev?.link ?? null, protocol: info.protocol, build: info.build, caps: dev?.caps ?? null, capture_details: info.capture_details, gain_range: dev?.hasGain ? [dev.gainMin, dev.gainMax] : null },
       settings: { rate, fft: FFT, samples_per_capture: SAMPLES, captures_per_tuning: CAPTURES_PER_TUNING, captures_per_survey_point: SURVEY_CAPTURES, scale: 'dB on the receiver\'s own scale at the gain given, not dBm' },
       readings: readings.map(r => ({ state: r.state, what: STATE_NAME[r.state], at: r.at, seconds: r.seconds ?? null, antenna_switch: r.switch, bands: r.bands.map(({ linear, ...b }) => b) })),
       antenna: { overall: a.overall, bands: a.rows.filter(r => r.verdict).map(r => ({ name: r.band.name, first: r.band.first, last: r.band.last, mhz: r.band.first + r.verdict.cell, ...r.verdict })) },

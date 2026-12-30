@@ -81,6 +81,7 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
   const radio = fakeRadio(), said = [];
   const { report, recording } = await runSelfTest({ radio, settings, options: { ...quick, label: 'XIAO ESP32-S3' }, progress: t => said.push(t),
     pageRate: async s => ({ captures: 90, seconds: s }) });
+  assert.ok('link' in report.board, 'the report says how the board is reached (null for a source that has no port)');
   assert.equal(report.format, SELFTEST_FORMAT); assert.equal(report.scope, 'full'); assert.equal(report.kind, 'self-test'); assert.equal(report.board.supports5GHz, false);
   assert.equal(report.steps.gate, undefined, 'a board without XW_GATE is not asked to wait for a signal');
   assert.deepEqual(report.steps.identity.map(c => c.cmd), ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?']);

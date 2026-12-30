@@ -33,7 +33,7 @@ export async function collectDiagnostics({ radio, session, settings, version = '
     } : null,
     session: {
       simulated: !!session.simulated, replay: !!session.replay,
-      device: radio.deviceName ?? null, family: radio.family ?? null,
+      device: radio.deviceName ?? null, family: radio.family ?? null, link: radio.link ?? null,      // the chip's own USB, or a USB-to-serial chip and the rate it answered at
       rates: radio.rxRates ?? null, bandwidth: radio.bwLimits ?? null,
       gain: radio.hasGain ? { min: radio.gainMin, max: radio.gainMax } : null,
       gpio: radio.gpioPins ?? null,

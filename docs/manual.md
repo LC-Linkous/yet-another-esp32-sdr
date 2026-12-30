@@ -125,6 +125,19 @@ chip to the chip's UART, and both ends must use the same rate.
 - From a terminal: `tools/hw_collect.py` tries the same three rates;
   `tools/hw_baseline.py` takes `--baud 921600`.
 
+Every diagnostic knows about these boards:
+
+| Diagnostic | What it does for a board behind a serial chip |
+|---|---|
+| *Check a board* (Firmware tab) | Tries 115200, 2 Mbaud, 921600 and 1 Mbaud until the board answers; says the rate, the capture rate to expect, and compares with the build for such boards. Up to 25 s on a board that never answers |
+| *Check hardware*, the self-test, *Collect sample* | Connect at whichever rate answers; the report's `link` gives the kind of port and the rate |
+| Session report | Each board's `port`; two entries in the list of what the session put to use (a board through a serial chip; an original ESP32) |
+| `tools/hw_collect.py` | Tries the three receiver rates; the report's `baud` says which |
+
+Through a serial chip only the receiver can be checked. The signal source,
+sniffer and test tone talk on the chip's own USB, which a V3's or V2's
+socket is not wired to; *Check a board* says so when nothing answers.
+
 ### Several boards
 
 With a board connected, **+ Board** connects one more and keeps the first;

@@ -721,7 +721,7 @@ async function sessionReport(extra = {}) {
     const r = b.radio, s = (b === sel ? settings() : b.settings) ?? {};
     // the board's own account of itself, where the firmware has one; not asked of a board that is paused (its link is being left alone)
     let health = null; if (r.hasHealth && !b.paused && b.connected) health = await Promise.race([r.boardHealth().catch(() => null), new Promise(res => setTimeout(() => res(null), 1500))]);
-    return { id: b.id, selected: b === sel, kind: b.kind, device: b.device, label: b.label, family: r.family ?? null,
+    return { id: b.id, selected: b === sel, kind: b.kind, device: b.device, label: b.label, family: r.family ?? null, port: b.kind === 'board' ? r.link ?? null : null,      // port: the chip's own USB, or a USB-to-serial chip and its rate ("link" below is the link's measured timing)
       firmware: b.kind === 'board' ? `protocol ${r.protocol ?? '?'}${r.build?.revision ? `, ${String(r.build.revision).slice(0, 12)}` : ''}${r.build?.profile ? ` (${r.build.profile})` : ''}` : null,
       build: r.build ?? null, caps: r.caps ?? null, info: b.info ? { identity: b.info.identity, rates: b.info.rates, bandwidth: b.info.bandwidth, captureDetails: b.info.capture_details } : null,
       gainRange: [r.gainMin ?? null, r.gainMax ?? null, r.gainStep ?? null],

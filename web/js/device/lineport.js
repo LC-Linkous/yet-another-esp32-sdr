@@ -9,6 +9,7 @@ export class LinePort {
   constructor({ eventPrefix = null, onEvent = null, onStray = null, onClose = null, timeoutMs = 3000 } = {}) {
     Object.assign(this, { eventPrefix, onEvent, onStray, onClose, timeoutMs });
     this.port = this.reader = this.writer = null; this.buffer = ''; this.waiting = null; this.open = false; this.chain = Promise.resolve();
+    this.baud = 115200;      // this project's own images talk on the chip's USB, where the rate means nothing; a receiver behind a USB-to-serial chip needs its own (openAt)
     this.enc = new TextEncoder(); this.dec = new TextDecoder();
   }
   async connect() {
@@ -21,8 +22,12 @@ export class LinePort {
     if (this.open) return; if (!this.last) throw new Error('no port chosen yet');
     this.port = this.last; await this._open();
   }
+  /** Which USB device the port is: { usbVendorId, usbProductId }, or {} when it does not say. */
+  get usb() { try { return (this.port || this.last)?.getInfo?.() || {}; } catch { return {}; } }
+  /** Close and open again at another rate; the rate is kept for reopen(). */
+  async openAt(baud) { if (this.open) await this.close(); this.baud = baud; this.port = this.last; await this._open(); }
   async _open() {
-    await this.port.open({ baudRate: 115200 });
+    await this.port.open({ baudRate: this.baud });
     this.reader = this.port.readable.getReader(); this.writer = this.port.writable.getWriter(); this.buffer = ''; this.open = true;
     this._pump();
   }
