@@ -1,48 +1,106 @@
 # yet-another-esp32-sdr
 
-> Yet another ESP32 SDR platform: an independent project, not affiliated with ESPARGOS, whose firmware it runs on and whose own browser viewer is [ESP-WebSDR](https://espargos.net/espsdr/app/). Until 28 December 2026 this project was called espsdr-web; it was renamed so that it would not be taken for theirs.
+A browser tool that turns an ordinary ESP32 board into a small, receive-only
+radio bench: spectrum and waterfall, packet decoding, recording and replay,
+over USB, with nothing to install.
 
-A browser SDR for ESP32 boards running [ESP-SDR](https://github.com/ESPARGOS/esp-sdr)
-burst firmware: live spectrum, waterfall, time domain and raw I/Q over Web
-Serial — no install, no server, nothing leaves the laptop. Plus packet
-decoding — BLE advertising, 802.15.4 → Zigbee/Thread, Wi-Fi 802.11b →
-ESP-NOW, and Wi-Fi 802.11a/g airtime — SigMF record & replay, and a
-diagnostics panel.
+- **Live site:** <https://lc-linkous.github.io/yet-another-esp32-sdr/>
+- **Manual:** [docs/manual.md](docs/manual.md)
+- **Independent project.** The receiver firmware is
+  [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) by ESPARGOS; this project is
+  not affiliated with them. Their own browser viewer is
+  [ESP-WebSDR](https://espargos.net/espsdr/app/). (Until 28 December 2026
+  this project was called `espsdr-web`.)
 
-**v1.0.0 — receive-only.**
-Everything below works in the page and in CI: 
-* the spectrum / waterfall / time-domain / I-Q views, 
-* bit-exact SigMF record & replay, 
-* the diagnostics panel, 
-* and all four decoders (BLE, 802.15.4 → Zigbee/Thread, Wi-Fi 802.11b → ESP-NOW, Wi-Fi 802.11a/g airtime). 
+## Quick start
 
-Each decoder is validated against an independent synthetic signal generator. 
-The next steps for this require hardware testing with the UI and to include
-real data in the test set.
+There are three ways in. Pick one.
 
-See [Scope and limits](#scope-and-limits).
+### 1. In the browser, with a board
 
-## Use it
+Nothing to install. You need Chrome or Edge on a laptop or desktop, and an
+ESP32-C3, C5, C6 or S3 board on a USB cable.
 
-1. Flash a board from the [Firmware tab](https://lc-linkous.github.io/yet-another-esp32-sdr/#firmware)
-   in Chrome or Edge. It offers two receiver images: ESPARGOS's ESP-SDR
-   unchanged, and this project's build of it with a few added commands.
-   ESPARGOS's own [browser installer](https://espargos.net/espsdr/app/flash.html)
-   works too.
-2. Open [the tool](https://lc-linkous.github.io/yet-another-esp32-sdr/),
-   click **Connect board**, pick the port named *USB JTAG/serial*.
-3. No board? **Try simulator** runs a simulated S3.
+1. Open <https://lc-linkous.github.io/yet-another-esp32-sdr/>.
+2. Go to the **Firmware** tab and flash *SDR receiver*. This replaces
+   whatever is on the board. Hold the board's BOOT button while plugging it
+   in if it cannot be reached.
+3. Press the board's reset button, or unplug and replug it.
+4. Click **Connect board** in the top bar and pick the port named
+   *USB JTAG/serial* (on Windows, *USB Serial Device*).
+5. Press **Scan 2.4 GHz**, or one of the *Decode* buttons, in the
+   *I want to* row.
 
-To run your own copy, or build the firmware yourself, see
-[Run your own copy](#run-your-own-copy) and
+### 2. In the browser, with no board
+
+Works in any modern browser.
+
+1. Open <https://lc-linkous.github.io/yet-another-esp32-sdr/>.
+2. Click **Try simulator** for a simulated ESP32-S3, or **Open recording…**
+   to play a `.sigmf` file (there are some in [`fixtures/`](fixtures/)).
+
+### 3. On your own computer
+
+For working offline, or trying a change. You need git and
+[Node](https://nodejs.org) 22 or newer; nothing else is installed.
+
+```bash
+git clone https://github.com/LC-Linkous/yet-another-esp32-sdr
+cd yet-another-esp32-sdr
+node tools/serve.mjs
+```
+
+It prints an address, opens it in your browser, and serves the pages until
+you press Ctrl+C. A board connects exactly as on the live site. More in
+[Run your own copy](#run-your-own-copy); to build the firmware too, see
 [Build the firmware](#build-the-firmware).
+
+## What it does
+
+- **Views**: spectrum and waterfall, channel occupancy, time domain and I/Q
+  scatter, in one, two or four windows.
+- **Decoders**: BLE advertising, 802.15.4 with Zigbee and Thread, Wi-Fi
+  802.11b with ESP-NOW, Wi-Fi OFDM airtime at 2.4 and 5 GHz, and nRF24.
+- **Packets**: a table with a filter language like Wireshark's. Any packet
+  can show the capture it came from, or save its I/Q.
+- **Devices**: follow one device over time, see changes flagged, keep a log,
+  and count what comes and goes.
+- **Several boards at once**: one packet list from all of them, and a
+  comparison of what each heard.
+- **Measure**: survey a range of frequencies, or measure a receiver with a
+  test-tone board.
+- **Recordings**: SigMF files, written straight into a folder you choose,
+  that replay in the page and open in GNU Radio and inspectrum. Packets
+  export as JSON or pcap.
+- **Firmware**: flash a board from the browser and check it afterwards.
+
+It is **receive-only**, and it samples the air in short captures; see
+[Scope and limits](#scope-and-limits).
+
+## Finding your way around
+
+| Part of the page | What is there |
+|---|---|
+| Top bar | Connect, simulator, open a recording; Record, Stop, Download; About and Source |
+| *I want to* row | One press sets the page up for a job. The icon at its left hides the sidebar |
+| Sidebar | The controls, as cards: Boards, Tune, Display, Decode |
+| **Plots** | Spectrum, waterfall and the windows, with the packet table underneath |
+| **Packets** | The packet table at full height |
+| **Devices** | Every device heard, to pick one and follow it |
+| **Measure** | Survey, measuring with a tone, all boards at once, comparing boards |
+| **Recordings** | The folder recordings go to, and the list of them |
+| **Firmware** | Flash a board; check or drive a flashed one |
+| **Settings** | Look (theme, contrast, text size), saved setups, what the browser keeps |
+
+Everything that saves says where it is kept: in this browser, in a file, in
+your folder, or on the board.
 
 ## Whose work this is
 
 The receiver firmware, and the discovery that an ESP32's radio can be read
 as an SDR at all, is **ESP-SDR by [ESPARGOS](https://espargos.net/espsdr/)**
 ([source](https://github.com/ESPARGOS/esp-sdr), GPL-3.0-or-later). This
-project is independent of them and builds on their work:
+project builds on their work:
 
 - **[`firmware/sdr-xw/`](firmware/sdr-xw/) is a copy of ESP-SDR's source**
   at one commit, with this project's additions.
@@ -54,25 +112,28 @@ project is independent of them and builds on their work:
 - **Everything else** (the page, the decoders, the signal source, sniffer
   and test tone firmware, the tests and tools) is this project's own.
 
-The page's own [About page](web/about.html) (linked as *About*)
-carries these steps, the limits and the links for people who never open this
-repository.
-
 ## Boards
 
-Any chip that speaks the ESP-SDR burst protocol connects; these are the
-supported, tested ones. Every burst is 16 380 I/Q samples — the sample rate
-sets how much time and bandwidth that covers.
+Any chip that speaks the ESP-SDR burst protocol connects. These four have
+been run with this project; the runs are in
+[`hardware-log/`](hardware-log/README.md).
 
-| Board | Role | Burst rates (MS/s) | Longest burst |
+| Board | Capture rates (MS/s) | Longest capture | Notes |
 |---|---|---|---|
-| XIAO ESP32-S3 | default | 80, 40, 16 | 1.02 ms at 16 MS/s |
-| XIAO ESP32-C5 | supported | 80, 40, 20, 10, 8, 4 | 4.10 ms at 4 MS/s — long 802.15.4 frames; also tunes 5 GHz |
-| XIAO ESP32-C3 | supported | 80, 40, 16 | 1.02 ms (the [espsdr-demo](https://github.com/interactive-hardware-interfacing/espsdr-demo) board) |
+| XIAO ESP32-S3 | 80, 40, 16 | 1.02 ms at 16 MS/s | |
+| XIAO ESP32-C5 | 80, 40, 20, 10, 8, 4 | 4.10 ms at 4 MS/s | Also tunes 5 GHz; fits long 802.15.4 frames |
+| ESP32-C3 | 80, 40, 16 | 1.02 ms at 16 MS/s | |
+| XIAO ESP32-C6 | 80, 40, 16 | 1.02 ms at 16 MS/s | The newest here, and the least tried |
 
-The page fills its Span and Analog-filter menus from what the connected board
-reports (`LIMITS?`), so other ESP-SDR chips mostly work too — they're just not
-tested here.
+Every capture is 16,380 I/Q samples; the sample rate sets how much time and
+bandwidth that covers. The page fills its menus from what the board reports.
+
+Two receiver images can be flashed from the Firmware tab:
+
+- **SDR receiver, stock ESP-SDR**: ESPARGOS's firmware, built unchanged.
+- **SDR receiver, ya-esp32-sdr build**: the same firmware with a few added
+  commands (capture details, board health, a stored name, waiting for a
+  signal, timed captures). The page uses one only when the board lists it.
 
 ## Recording real packets
 
@@ -80,23 +141,25 @@ To capture live 802.15.4 (Zigbee/Thread) with a known transmitter — an ESP32-C
 running an 802.15.4 TX sketch makes an unencrypted beacon/data source you
 control:
 
-1. **Connect** the receive board (for now, this works best with the S3 or C5) and set the decoder to
+1. **Connect** the receive board (the S3 or C5 work best for this) and set the decoder to
    **802.15.4 / Zigbee / Thread**. Leave **Optimize rate** on — on a C5 it drops
    to 4 MS/s, the longest window, which matters for full-length frames.
 2. **Tune** to the C6's channel (channels 11–26 → 2405–2480 MHz, 5 MHz apart),
    or turn on **Auto** to hop every 3 s across all sixteen until packets land.
    The page tunes +2 MHz off-channel; the channelizer mixes it back, so the
    board's DC spike stays out of the signal.
-3. Watch the **Decoder** panel: valid frames appear in the table with channel,
+3. Watch the **packet table**: valid frames appear in the table with channel,
    addresses, SNR/RSSI and — for data frames — the Zigbee or Thread summary.
    The counters show detections vs valid vs CRC-fail, so a weak link is visible.
-4. **Record** at the same time (Recording panel). Set it to keep **only bursts
-   that decode** for a dense file, or **all bursts** for a faithful one. Stop to
-   download the `.sigmf` archive.
+4. **Record** at the same time (top bar). On the Recordings tab, set it to
+   keep **only bursts that decode** for a dense file, or **all bursts** for a
+   faithful one. **Stop** writes the `.sigmf` archive to your recordings
+   folder, or keeps it in the tab to download.
 5. **Export** the decoded packets as JSON, or as **pcap** to open in Wireshark
    (link type `IEEE802_15_4_WITHFCS`, so Wireshark dissects Zigbee/Thread too).
 
-A recorded `.sigmf` reloads via **Replay a recording…**, which re-runs the
+A recorded `.sigmf` reloads via **Open recording…** (or *Replay* on the
+Recordings tab), which re-runs the
 views and decoder offline — the way a captured fixture becomes a CI test once
 its expected packets are known. (BLE works the same way; its transmitter is any
 phone or beacon advertising on 37/38/39.)
@@ -154,137 +217,95 @@ span of 40 or 80 MS/s the copies are folded into one frame marked 40 or 80
 MHz. The C3 and S3 do not receive 5 GHz and the page says so if you tune
 them there.
 
-## On the page
+## How the decoders work
 
-- **Spectrum + waterfall** with click-to-tune, a band overlay (Wi-Fi channels,
-  BLE, 802.15.4), trace averaging, peak/max hold and a persistence display.
-- **Markers**: shift-click up to two; with two you get Δf, ΔdB, the power
-  between them and the SNR over that band.
-- **Time domain**: one capture sample by sample — envelope or I and Q — with an
-  on-air share and a clipping warning.
-- **Channel occupancy**: how often each channel of the chosen band was busy
-  over recent captures.
-- **Console**: every command and reply, plus a send box for typing firmware
-  commands (`INFO`, `LIMITS?`, …) that prints their replies.
-- **Recording**: bit-exact SigMF archives (`.sigmf`), one capture entry per
-  burst, replayable in the page and readable by GNU Radio, inspectrum and
-  friends. **Replay a recording…** runs the views and the decoder on a file —
-  try it with `fixtures/ble_adv_15db.sigmf`.
-- **Decoder**, running in a Web Worker as a composable engine (one shared
-  channelizer, one decoder per PHY):
-  - **BLE advertising** (LE 1M, channels 37/38/39) — all three advertising
-    channels inside the span are checked per burst.
-  - **802.15.4 / Zigbee / Thread** (O-QPSK/DSSS, 2.4 GHz channels 11–26) —
-    every 802.15.4 channel inside the span is checked per burst; good-FCS data
-    frames are then run through **Zigbee NWK** and **Thread 6LoWPAN**
-    dissectors, which surface the protocol, addresses and header in the
-    *info* column (encrypted payloads decode to headers only).
-  - **Wi‑Fi 802.11b / ESP‑NOW** (1 Mbps DBPSK/Barker-11 DSSS, channels 1/6/11)
-    — Barker despread → differential demod → descramble → PLCP CRC-16 → 802.11
-    FCS → MAC. Beacons/probe-responses show their **SSID**; Espressif vendor
-    action frames are dissected as **ESP‑NOW** with the payload pulled out.
-    Wi-Fi is wide and 1 Mbps frames are long, so a whole frame only fits the
-    burst window at a low capture rate; longer frames are marked truncated
-    (header and addresses kept). Receive-only — this never transmits.
-  - **Wi‑Fi 802.11a/g (airtime)** — decodes the OFDM **L-SIG** header (the one
-    thing every OFDM frame sends in the clear: a BPSK, rate-1/2 coded SIGNAL
-    symbol) to recover the **PHY rate** (6–54 Mbit/s) and frame length, and
-    from those the **airtime** the frame occupies. STF/LTF sync → 64-FFT →
-    equalize → deinterleave → Viterbi → parse + parity. The counter line shows
-    **airtime by rate** (who is using the air, at what speed). It reads the
-    header only, not the OFDM payload, so there are no MAC bytes to export and
-    no pcap — JSON only.
+The decoders run in a Web Worker, sharing one channelizer. The table shows
+only packets whose checksum passed (a truncated one is marked); the counters
+keep the totals of detections, valid packets and failures.
 
-  Each packet carries **SNR and RSSI** (RSSI reads dBm once calibrated).
-  **Auto tune + hop** steps a live board across the active decoder's channels
-  every 3 s (offset +2 MHz, clear of the DC spike). **Optimize rate** (on by
-  default) drops a live board to the lowest sample rate the decoder can use — a
-  longer listen window per burst (16 MS/s on the S3, 4 MS/s on the C5); with it
-  off and a high rate, the counters say so and name the gain. The table shows
-  only CRC-valid packets (truncated marked); counters keep the honest totals.
-  Export is JSON (default) or pcap (`LINKTYPE_BLUETOOTH_LE_LL` for BLE,
-  `LINKTYPE_IEEE802_15_4_WITHFCS` for 802.15.4, `LINKTYPE_IEEE802_11` for
-  Wi-Fi — Wireshark's own dissectors then take over).
-- **Spectrum tuning**: selectable FFT **window** (Hann / Blackman-Harris /
-  flat-top / rectangular), optional **I/Q image rejection** (spectrum only —
-  the raw scatter keeps the imbalance visible), **min-hold** alongside
-  peak/max, and **dBm calibration** (one-point reference; only absolute
-  readouts shift, never SNR/Δ). Export the trace as **CSV** or the plot as
-  **PNG**.
-- **Recording** can keep **all bursts** (faithful, default) or **only bursts
-  that decode** — dense fixtures that still include failed-CRC hard cases.
-- **Diagnostics** (bottom of the page): *Collect sample* records the board's
-  raw replies to a fixed set of queries (with timing) plus three timed test
-  captures, alongside browser and session details; *Download JSON* saves it to
-  attach to a bug report. Changes nothing on the board.
-- **Data-rate readouts**: `bursts / s` is the real capture cadence (link-bound
-  — 15 to 19/s measured on an ESP32-C5 at 8-bit), and `% duty` is the share of wall-clock time
-  spent listening (a fraction of a percent: one short window per burst, the
-  link busy shipping it the rest of the time). The simulator paces itself to
-  the same serial-transfer time, so these read like hardware rather than
-  flattering it. Lower sample rate = longer window = higher duty — hence
-  **Optimize rate**.
-- Levels are uncalibrated dBFS, not dBm.
+| Decoder | What it reads | Export |
+|---|---|---|
+| BLE advertising | LE 1M on channels 37, 38, 39; every advertising channel inside the span is checked. Extended advertising on the data channels is optional | JSON, pcap |
+| 802.15.4 / Zigbee / Thread | O-QPSK on channels 11 to 26. Frames with a good checksum go on to the Zigbee and Thread dissectors; encrypted payloads give headers and addresses only | JSON, pcap |
+| Wi-Fi 802.11b / ESP-NOW | 1 Mbit/s DSSS. Beacons show their SSID; Espressif action frames are read as ESP-NOW with the payload | JSON, pcap |
+| Wi-Fi OFDM airtime | The header every OFDM frame sends in the clear: rate, length, and so airtime, at 2.4 and 5 GHz. Payloads of the legacy rates where the capture holds them | JSON |
+| nRF24 | Enhanced ShockBurst packets with a 16-bit checksum | JSON |
+
+Things that apply to all of them:
+
+- **Auto tune + hop** steps a live board across the decoder's channels every
+  3 s, tuned a little off-channel so the board's DC spike stays clear.
+- **Optimize rate** (on by default) drops a live board to the lowest sample
+  rate the decoder can use, which gives the longest capture: 16 MS/s on the
+  S3, 4 MS/s on the C5.
+- **SNR and RSSI** are on every packet. RSSI reads dBm once you calibrate.
+- **Wi-Fi is wide and its slow frames are long**, so a whole 1 Mbit/s frame
+  fits a capture only at a low rate. Longer ones are marked truncated, with
+  the header and addresses kept.
+
+Two readouts explain what a capture-based radio sees:
+
+- **`bursts / s`** is the real capture rate, set by the USB link: 15 to 20
+  per second measured.
+- **`% duty`** is the share of time spent listening. It is small, because
+  each capture is short and sending it takes about 43 ms.
 
 ## Scope and limits
 
-Decoders work on **burst captures** — ~1 ms windows with long gaps between
-them — so they sample the air rather than hearing everything. The UI reports
-that honestly: it marks frames the window truncated, never shows a failed CRC
-as a valid packet, and counts detections vs valid vs CRC-fail so a weak link is
-visible. Encrypted payloads (most Zigbee / Thread traffic) decode to headers
-and addresses only, and OFDM Wi-Fi is read at the **header** (rate / length /
-airtime), not demodulated.
+These come from how the hardware captures, so they are not a to-do list.
 
-Every decoder is validated in CI against an **independent synthetic signal
-generator** — a separate numpy implementation of each PHY, so the generator and
-the decoder cross-check each other — at the SNRs listed under [Checks](#checks).
-The one piece still open is the **over-the-air hardware pass**: real recordings
-to stand in for those synthetic fixtures. [Recording real packets](#recording-real-packets)
-is the guide for making them.
+- **It samples the air; it does not hear everything.** A capture is a fifth
+  of a millisecond to four milliseconds long, followed by a gap.
+- **Receive-only.** The tool and both receiver images never transmit. The
+  *Signal source* and *Test tone* images exist to transmit known signals for
+  testing, and are flashed on purpose.
+- **No continuous audio, no real-time wideband monitoring.** AM, FM and SSB
+  need an unbroken stream.
+- **Decoders report what they could prove.** A failed checksum is never
+  shown as a valid packet.
+- **Levels are uncalibrated** dBFS until you set a one-point calibration.
+- **Tuning range depends on the chip.** The page says so when you tune
+  outside what your board was measured to receive.
 
-**What this tool is not** — fundamental to the burst hardware, not a to-do
-list. It is **receive-only**; a transmit tool would be a different project.
-Because captures are short windows with long gaps, there is **no continuous
-audio demod** (AM/FM/SSB) and **no real-time wideband monitoring** — the
-*% duty* readout shows how little of the air any one burst sees.
+How it is checked: every decoder is tested against an independent synthetic
+signal generator (a separate implementation of each signal, in
+[`tools/`](tools/)), and runs on real boards are recorded in
+[`hardware-log/`](hardware-log/README.md).
 
 ## Repository layout
 
 | Where | What |
 |---|---|
-| `web/` | The page; GitHub Pages deploys this directory as the site root. No build step, no framework. |
-| `web/js/device/` | `ya-esp32-sdr.js` (Web Serial client for ESP-SDR), `sim.js` (simulated S3). |
-| `web/js/plot/` | One module per view: `spectrum`, `waterfall`, `iq`, `timeview`, `occupancy`, `stats`, plus `bands.js` (channel tables) and `dom.js` (helpers). |
-| `web/js/record/` | `sigmf.js`: the SigMF writer/parser (plus the tiny tar). |
-| `web/js/decode/` | `worker.js` (the Web Worker), `pipeline.js` (registry, imported directly by tests), `dsp.js` (channelizer, FM discriminator), `ble.js`, `ieee802154.js` (O-QPSK/DSSS) with `zigbee.js` + `thread.js`, `ieee80211.js` (Wi-Fi DSSS) with `espnow.js`, `ieee80211g.js` (Wi-Fi OFDM L-SIG), `export.js` (JSON/pcap). |
-| `web/js/ui/` | `recorder.js`, `packets.js` — the Recording and Decoder panels. |
-| `fixtures/` | SigMF captures with expected-packets JSON, run by CI. `ble_adv_15db`, `ieee802154_15db`, `wifi_15db` and `wifiofdm_12db` are synthetic (`tools/synth_*.py`); real recordings join as the hardware pass makes them. |
-| `firmware/` | The firmware images the project builds and where each comes from (`PROVENANCE.md`). `sdr-xw/` is a copy of ESPARGOS's ESP-SDR source with this project's additions (`UPSTREAM.md`, `CHANGES.md` inside it); `sigsrc/`, `sniffer/` and `tone/` are this project's own; `test/` runs them on a PC. |
-| `tools/` | `synth_ble.py`, `synth_802154.py`, `synth_80211b.py`, `synth_80211g.py` — independent numpy generators of the synthetic fixtures (own modulators, so they cross-check the JS decoders). `hw_baseline.py <port>` replays the frozen protocol baseline against a real board; `upstream_watch.mjs` reports when upstream ESP-SDR changes the files that baseline came from (`PROTOCOL.md`). |
-| `tests/` | Node tests run by `.github/workflows/check.yml` on every push. |
+| `web/` | The site. GitHub Pages deploys this directory. No build step, no framework |
+| `web/index.html` | The tool: every tab, including Firmware |
+| `web/about.html` | The About page |
+| `web/js/device/` | Talking to a board: the serial client (`espsdr.js`), the simulator, several boards at once, timed captures |
+| `web/js/decode/` | The decoders and dissectors, and the worker they run in |
+| `web/js/plot/` | One module per view |
+| `web/js/record/` | SigMF writing and reading; the recordings folder |
+| `web/js/ui/` | The panels: packets, devices, settings, recordings, the firmware tabs |
+| `firmware/` | The firmware images and where each comes from. `sdr-xw/` is ESP-SDR's source with this project's additions; `sigsrc/`, `sniffer/` and `tone/` are this project's own; `test/` runs them on a PC |
+| `fixtures/` | Recordings with their expected packets, used by the tests |
+| `tools/` | The local server, the signal generators behind the fixtures, and the checks on the firmware source |
+| `tests/` | The tests |
+| `docs/manual.md` | The manual. Its pictures are in `media/` |
+| `hardware-log/` | What was run on real boards, and the reports |
 
 ## Checks
 
-| check | runs |
+66 tests run on every push ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
+To run them yourself, see [Run your own copy](#run-your-own-copy). In groups:
+
+| Group | What is checked |
 |---|---|
-| page | `node tests/check_imports.mjs` — every module parses, every relative import exists, every `$('#id')` is in `index.html` |
-| protocol baseline | `node tests/protocol_baseline_test.mjs` — the serial client sends exactly the frozen baseline's commands, in order, and reads the protocol version and firmware build |
-| simulator | `node tests/sim_test.mjs` — S3 identity, rates, burst size, filter, clipping vs AGC |
-| radio | `node tests/radio_send_test.mjs` — console send box, the board-I/O lock, cache invalidation |
-| diag | `node tests/diag_test.mjs` — the diagnostics collector against a fake board: all queries asked, ERR replies kept as data, simulator path skips commands |
-| sigmf | `node tests/sigmf_test.mjs` — 100 bursts record and replay bit-identically, via archive and player |
-| rate-opt | `node tests/rate_opt_test.mjs` — the decoder picks the lowest usable sample rate (longest window), and only one the board offers |
-| engine | `node tests/pipeline_test.mjs` — channelizer cache, decoder merge, the `interesting` flag record-on-decode uses |
-| spectrum | `node tests/spectrum_test.mjs` — FFT windows place a tone correctly; I/Q correction suppresses an injected image |
-| cal | `node tests/cal_test.mjs` — dBm offset on absolute levels; relative metrics invariant |
-| ble | `node tests/ble_test.mjs` — ≥99 % of the committed 15 dB fixture decodes, fields match ground truth exactly, nothing invalid shown as valid; JSON and pcap exports checked |
-| 802.15.4 | `node tests/ieee802154_test.mjs` — PN near-orthogonality, ≥99 % of the committed 15 dB fixture decodes, all MAC fields match, nothing invalid shown as valid |
-| dissectors | `node tests/dissector_test.mjs` — Zigbee NWK and Thread 6LoWPAN parse crafted payloads and do not cross-match |
-| wifi | `node tests/wifi_test.mjs` — ≥99 % of the committed 15 dB fixture decodes, a known SSID and a known ESP-NOW payload come back byte-for-byte, nothing invalid shown as valid |
-| wifi-ofdm | `node tests/wifiofdm_test.mjs` — L-SIG parity on ≥90 % of detected OFDM packets, decoded rate + length + airtime match ground truth, a silent burst yields nothing |
-| export | `node tests/export_test.mjs` — pcap link types and on-air byte order (BLE AA+CRC, 802.15.4 PSDU+FCS, Wi-Fi MAC+FCS), JSON stays free of raw byte arrays |
-| synth | regenerates every fixture from scratch (BLE two seeds, 802.15.4 one, Wi-Fi DSSS two seeds, OFDM one) and decodes them — each Python generator and its JS decoder are independent implementations of the same spec, so this guards both |
+| The page | Every module parses, every import exists, every control the code names is in the page, no id is used twice |
+| The serial protocol | The client sends exactly the commands of the frozen baseline, in order |
+| Decoders | Each decodes its fixture (99 % or better for BLE, 802.15.4 and Wi-Fi DSSS), fields match the generator's ground truth, and nothing invalid is shown as valid |
+| Fixtures | Every fixture is regenerated from scratch and decoded, so generator and decoder check each other |
+| Recording | 100 captures record and replay bit for bit; the recordings folder never writes over a file |
+| Several boards | Clocks, matching the same packet across boards, timed captures |
+| The frame and settings | Tabs, the address, saved setups, the nine colour palettes' contrast |
+| Firmware | The receiver's source differs from ESP-SDR only in the files its change log lists; the images' real source runs on a PC against stand-in headers |
 
 ## Run your own copy
 
@@ -511,8 +532,7 @@ One core file, [`web/js/device/espsdr.js`](web/js/device/espsdr.js) (the serial
 client the whole app talks to the board through), is **GPL-3.0-or-later**: it is
 adapted from ESPARGOS/esp-web-sdr and keeps the licence it arrived with. Both
 are GPL version 3, so the project as a whole is one work under GPLv3 and can be
-redistributed under those terms. (Through v1.0.0 the author's files were
-GPL-2.0-only; `LICENSES.md` has the history.)
+redistributed under those terms. (`LICENSES.md` has the history.)
 
 ## Manual
 

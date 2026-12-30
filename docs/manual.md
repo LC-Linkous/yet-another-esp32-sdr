@@ -21,6 +21,7 @@ recordings, so the addresses in them are made up.
 
 **Using the page**
 
+0. [Getting started](#getting-started)
 1. [Connecting](#connecting)
 2. [The top of the page](#the-top-of-the-page)
 3. [Tuning, gain and what gets sent](#tuning-gain-and-what-gets-sent)
@@ -44,11 +45,55 @@ recordings, so the addresses in them are made up.
 - [C. What is checked automatically](#c-what-is-checked-automatically)
 - [D. Not built yet](#d-not-built-yet)
 
+## Getting started
+
+There are three ways to run the tool.
+
+### In the browser, with a board
+
+Nothing is installed. You need Chrome or Edge on a laptop or desktop, and an
+ESP32-C3, C5, C6 or S3 on a USB cable.
+
+1. Open <https://lc-linkous.github.io/yet-another-esp32-sdr/>.
+2. On the **Firmware** tab, flash *SDR receiver*. This replaces whatever is
+   on the board.
+3. Press the board's reset button, or unplug and replug it.
+4. Click **Connect board** in the top bar and pick the port named *USB
+   JTAG/serial* (on Windows, *USB Serial Device*).
+5. Press **Scan 2.4 GHz** or one of the *Decode* buttons in the *I want to*
+   row.
+
+If the board cannot be reached to flash, hold its BOOT button while plugging
+it in. If you are not sure what a board is running, *Check a board* on the
+Firmware tab tells you.
+
+### In the browser, with no board
+
+- **Try simulator** runs a simulated ESP32-S3.
+- **Open recording…** plays a `.sigmf` file through the same views and
+  decoders. The repository's `fixtures/` folder has some.
+
+Both work in any modern browser.
+
+### On your own computer
+
+For working offline, or trying a change. You need git and Node 22 or newer.
+
+```sh
+git clone https://github.com/LC-Linkous/yet-another-esp32-sdr
+cd yet-another-esp32-sdr
+node tools/serve.mjs
+```
+
+It prints an address, opens it in your browser, and serves the pages until
+you press Ctrl+C. A board connects as it does on the live site.
+[Running the site from your own copy](#running-the-site-from-your-own-copy)
+has the options.
+
 ## Connecting
 
-Chrome or Edge on a laptop or desktop. *Connect* asks for the board's serial
-port. *Try without hardware* runs a simulated board; *Open recording…* replays
-a saved capture.
+*Connect board* asks for the board's serial port; only Chrome and Edge can
+do that. *Try simulator* and *Open recording…* need no board.
 
 ### Several boards
 

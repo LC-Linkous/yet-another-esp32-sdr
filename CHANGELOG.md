@@ -2,6 +2,25 @@
 
 ## [Unreleased] — task-first layout
 
+### README, About page and manual: how to start, and easier to read
+
+- **Three ways in, stated the same way in all three places**: in the
+  browser with a board, in the browser with no board, and on your own
+  computer (clone, then `node tools/serve.mjs`).
+- **About page rewritten to be scanned**: a short lead and six small cards
+  for what the tool does; numbered steps to get started with a fold for
+  "if the board does not answer"; tables for the parts of the page, the
+  boards and the five firmware images; code on the same card as the steps
+  it belongs to. The longest paragraph is 43 words. Two sections are new:
+  *Finding your way around* and *What is kept, and where*.
+- **README**: opens with what the tool is and a quick start; new *What it
+  does* and *Finding your way around*; the boards table has the C6; the
+  decoders are a table (nRF24 and 5 GHz included); the repository layout and
+  the checks describe what is there now. Stale statements from version 1.0
+  are gone.
+- **Manual**: a *Getting started* section with the same three ways; button
+  names corrected (*Connect board*, *Try simulator*).
+
 ### Everything that saves says where
 
 - **One set of marks, used everywhere**: *kept in this browser*, *held in
