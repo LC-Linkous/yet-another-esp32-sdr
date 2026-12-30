@@ -18,7 +18,7 @@
  */
 export const REPORT_FORMAT = 1;
 
-const ADDRESS = /\bnrf-[0-9A-Fa-f]{6,10}\b|\b(?:[0-9A-Fa-f]{2}:){7}[0-9A-Fa-f]{2}\b|\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g;      // nRF24 addresses as the page writes them, then the longer MAC form before the shorter
+const ADDRESS = /\bnrf-[0-9A-Fa-f]{6,10}\b|\bbt-[0-9A-Fa-f]{6}\b|\bant-\d{1,5}\b|\b(?:[0-9A-Fa-f]{2}:){7}[0-9A-Fa-f]{2}\b|\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g;      // nRF24 addresses, Bluetooth Classic address halves and ANT+ device numbers as the page writes them, then the longer MAC form before the shorter
 /** Returns scrub(text): every MAC-style address (6 or 8 bytes) becomes device-1, device-2, … in order of first appearance. */
 export function scrubber() {
   const seen = new Map();
@@ -67,6 +67,9 @@ export function packetKind(p) {
   if (d === 'wifi-ofdm') return 'Wi-Fi OFDM: ' + (f.contents === 'read' ? 'frame read whole' : f.ht ? '802.11n signal field' : f.vht ? '802.11ac signal field' : /^OFDM (HE|EHT)/.test(p.type || '') ? '802.11ax/be identified' : 'header only');
   if (d === 'ble-adv') return (p.phy && p.phy !== '1M' ? `BLE ${p.phy}: ` : 'BLE: ') + (p.crcOk === false ? 'did not check' : p.type || '?');
   if (d === 'ieee802154') return '802.15.4: ' + (p.crcOk === false ? 'did not check' : String(p.type || '?').split(' ')[0]);
+  if (d === 'ant') return 'ANT+: ' + (f.variant ? `sensor (${f.variant})` : 'sensor');
+  if (d === 'bt-classic') return 'Bluetooth Classic: ' + (f.kind === 'device' ? 'access code of a link' : 'inquiry');
+  if (d === 'lte') return 'LTE: ' + (p.crcOk ? `cell found (${f.duplex}, ${f.prefix} prefix)` : 'sync signal only');
   if (d === 'wifi-dsss') return 'Wi-Fi 802.11b: ' + (p.crcOk === false ? 'did not check' : String(p.type || '?').split(' ')[0]);
   return `${d}: ${p.crcOk === false ? 'did not check' : String(p.type || '?').split(' ').slice(0, 2).join(' ')}`;
 }
@@ -92,13 +95,18 @@ export function exercised(parts) {
     item('ble', 'BLE advertising decoded', n(/^BLE: (ADV_|SCAN_)/), n(/^BLE: (ADV_|SCAN_)/)),
     item('bleext', 'BLE extended advertising: a pointer seen', n(/^BLE: ADV_EXT_IND/), n(/^BLE: ADV_EXT_IND/)),
     item('bleaux', 'BLE extended advertising: read on another channel', n(/^BLE: AUX_/), n(/^BLE: AUX_/)),
-    item('ble2m', 'BLE on the 2M or coded PHY', n(/^BLE (2M|coded)/), n(/^BLE (2M|coded)/)),
+    item('ble2m', 'BLE on the 2M PHY', n(/^BLE 2M/), n(/^BLE 2M/)),
+    item('blecodedseen', 'BLE long range: a packet found', n(/^BLE coded/), n(/^BLE coded/)),
     item('z154', '802.15.4 decoded', n(/^802\.15\.4: (?!did not)/), n(/^802\.15\.4: (?!did not)/)),
     item('dsss', 'Wi-Fi 802.11b decoded', n(/^Wi-Fi 802\.11b: (?!did not)/), n(/^Wi-Fi 802\.11b: (?!did not)/)),
     item('ofdm', 'Wi-Fi OFDM headers', n(/^Wi-Fi OFDM/), n(/^Wi-Fi OFDM/)),
     item('ofdmread', 'A Wi-Fi OFDM frame read whole', n(/frame read whole/), n(/frame read whole/)),
     item('ht', 'An 802.11n or 802.11ac signal field read', n(/signal field/), n(/signal field/)),
     item('nrf', 'An nRF24-style packet', n(/^nrf24/i), n(/^nrf24/i)),
+    item('blecoded', 'BLE long range: a packet read whole', n(/^BLE coded[^:]*: (?!did not|coded)/), n(/^BLE coded[^:]*: (?!did not|coded)/)),
+    item('ant', 'An ANT+ sensor decoded', n(/^ANT\+/), Object.keys(d).filter(k => /^ANT\+/.test(k)).join('; ')),
+    item('btclassic', 'A Bluetooth Classic access code', n(/^Bluetooth Classic/), n(/^Bluetooth Classic/)),
+    item('lte', 'An LTE cell identified', n(/^LTE: cell/), n(/^LTE: cell/)),
     item('survey', 'A survey', parts.survey?.captures, parts.survey ? `${parts.survey.lo} to ${parts.survey.hi} MHz, ${parts.survey.captures} captures` : ''),
     item('tone', 'A measurement with the tone board', m.length, m.join(', ')),
     item('source', 'Signal source packets caught', parts.sourcePackets, parts.sourcePackets || ''),

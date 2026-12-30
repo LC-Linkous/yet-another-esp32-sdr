@@ -8,3 +8,6 @@ web/firmware/
 .env
 # Espressif's esp-dsp, fetched for a build of firmware/sdr-xw by firmware/fetch_esp_dsp.py
 firmware/sdr-xw/components/esp-dsp/
+
+# captures taken by tools/hw_collect.py: they hold whatever was on the air, other people's devices included
+captures/

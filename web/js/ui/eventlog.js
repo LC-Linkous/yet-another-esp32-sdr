@@ -20,14 +20,16 @@
  */
 export const LOG_FORMAT = 1;
 const MAC = /\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b/gi, SHORT = /\b0x[0-9a-f]{4}\b/gi;
+// the other forms the decoders write a sender in: nRF24 addresses, Bluetooth Classic address halves, ANT+ device numbers
+const NAMED = /\b(?:nrf-[0-9a-f]{6,10}|bt-[0-9a-f]{6}|ant-\d{1,5})\b/gi;
 
 /** Address -> stand-in, stable for as long as this object lives. */
 export class StandIns {
   constructor() { this.map = new Map(); }
   of(address) { const k = String(address).toLowerCase(); if (!this.map.has(k)) this.map.set(k, `device-${this.map.size + 1}`); return this.map.get(k); }
   get size() { return this.map.size; }
-  /** Replaces every address found in a piece of text: full addresses, and 802.15.4 short ones. */
-  scrub(text) { return String(text).replace(MAC, m => this.of(m)).replace(SHORT, m => this.of(m)); }
+  /** Replaces every address found in a piece of text: full addresses, 802.15.4 short ones, and the nrf-, bt- and ant- forms. */
+  scrub(text) { return String(text).replace(MAC, m => this.of(m)).replace(NAMED, m => this.of(m)).replace(SHORT, m => this.of(m)); }
 }
 
 /** Everything in an event that could hold an address, made safe. Works on nested objects and arrays. */

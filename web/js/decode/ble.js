@@ -23,6 +23,7 @@
 
 import { channelize, fmDemod, mean } from './dsp.js';
 import { dissectAdv } from './bleadv.js';
+import { findCoded } from './blecoded.js';
 
 export const ADV_CHANNELS = [
   { ch: 37, mhz: 2402 },
@@ -162,8 +163,10 @@ const ALL_BLE_CHANNELS = [...ADV_CHANNELS, ...DATA_CHANNELS];
 /**
  * options.secondary: also look on the 37 other channels inside the span, where extended advertising continues.
  * Off by default: every channel looked at costs time, and a decoder slower than the captures arrive drops captures.
+ * options.coded: also look for the Coded PHY ("long range") on the channels looked at (blecoded.js). Off by default
+ * for the same reason.
  */
-export function decodeBle(frame, ctx, { maxPackets = 8, secondary = false } = {}) {
+export function decodeBle(frame, ctx, { maxPackets = 8, secondary = false, coded = false } = {}) {
   const { iq, rateHz, centerHz, t } = frame;
   const packets = []; let detections = 0, crcFails = 0;
   // 37, 38 and 39 first; then, when asked, the other channels inside the span, where extended advertising continues:
@@ -180,6 +183,24 @@ export function decodeBle(frame, ctx, { maxPackets = 8, secondary = false } = {}
       const d = fmDemod(i, q);
       const found = scanChannel(d, ch);
       if (pass.phy === '1M') { detections += found.detections; crcFails += found.crcFails; }      // the 2M look at the same air is not counted twice: only what it reads is
+      if (coded && pass.phy === '1M') {
+        // the Coded PHY on the same channel: found by its own long beginning, so a packet is never read twice
+        const floor = noiseFloorPow(i, q);
+        const lengthOf = head => { whitenBits(head, ch); let len = 0; for (let k = 0; k < 8; k++) len |= head[8 + k] << k; return len; };
+        for (const c of findCoded(d, { lengthOf })) {
+          detections++;
+          const phy = c.s ? `coded S=${c.s}` : 'coded';
+          let p = c.bits.length >= 16 ? pduFromBits(c.bits.slice(), ch) : null;
+          if (!p) p = { pduType: null, type: 'coded, cut off', len: null, bits: 0, crcOk: false, truncated: true, addr: null, fields: {}, raw: null };
+          if (!p.crcOk && !p.truncated) { crcFails++; continue; }
+          const symbols = Math.min(c.symbols, 376 + (p.bits || 0) * (c.s === 2 ? 2 : 8) + (c.s === 2 ? 6 : 24));
+          Object.assign(p, { t, channel: ch, mhz, phy, s0: c.s0 }, measure(i, q, c.s0, symbols, floor));
+          p.fields = { ...p.fields, phy, codedFit: c.fit };
+          if (p.truncated) p.fields.summary = `long-range packet${c.s ? `, ${c.s} symbols a bit` : ''}: ${p.len != null ? `${p.type}, ${p.len} bytes, ` : ''}${Math.round(c.symbols)} µs of it in the capture`;
+          packets.push(p);
+          if (packets.length >= maxPackets) return { packets, detections, crcFails };
+        }
+      }
       const noise = found.packets.length ? noiseFloorPow(i, q) : 0;
       for (const p of found.packets) {
         if (pass.phy !== '1M' && !p.crcOk) continue;        // at the wrong speed nearly everything fails: only a packet that checks is one
@@ -284,6 +305,15 @@ function readPdu(d, phase, jStart, thresh, channel) {
   const take = Math.min(avail, (2 + 255 + 3) * 8);
   const bits = new Uint8Array(take);
   for (let k = 0; k < take; k++) bits[k] = at(jStart + k) > thresh ? 1 : 0;
+  return pduFromBits(bits, channel);
+}
+
+/**
+ * A PDU from its bits as received (whitened, at least the 16 of the header), in the order sent: dewhitened here, its
+ * CRC checked, its contents read. Bits that stop before the packet's end give a truncated result. Changes `bits`.
+ */
+export function pduFromBits(bits, channel) {
+  const take = bits.length; if (take < 16) return null;
   whitenBits(bits, channel);
   const byteAt = o => { let b = 0; for (let i = 0; i < 8; i++) b |= bits[o * 8 + i] << i; return b; };
   const h0 = byteAt(0), len = byteAt(1);

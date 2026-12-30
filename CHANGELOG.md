@@ -2,6 +2,49 @@
 
 ## [Unreleased] — task-first layout
 
+### Four decoders, and a collection run for real boards
+
+- **ANT+ sensors** (new decoder). Heart-rate straps, power meters and the
+  like on 2457 MHz: the sensor's number and kind, heart rate, power and
+  cadence. ANT's radio layer is unpublished; this follows what others have
+  measured and tries the twelve bit orders that fit their descriptions,
+  taking a packet only when its CRC is right in one. Which one is kept
+  with the packet. Not yet met a real sensor.
+- **Bluetooth Classic (presence)** (new decoder). Finds the access code
+  that starts every packet, on every channel in the span, and shows the
+  half of an address it is made from (`bt-5A11C3`), or that devices are
+  looking for each other. Reads nothing after it. The sync word is checked
+  against the specification's two printed values.
+- **BLE long range** (a tick box on the BLE decoder). The Coded PHY at 8
+  and at 2 symbols a bit, with a Viterbi decoder on the symbols' values:
+  made-up packets at 8 symbols a bit read at 4 dB over the noise. A packet
+  at 8 is 1.2 to 1.6 ms long, so it is read whole only on an ESP32-C5 at
+  8 MS/s or less, and shown as cut off elsewhere.
+- **LTE cell search** (new decoder). The two sync signals of a downlink:
+  the cell's identity, FDD or TDD, the prefix, and how far the board's
+  tuning is from the cell's frequency (in kHz and ppm). The carrier is
+  looked for on the 100 kHz grid up to 0.5 MHz from the tuned megahertz.
+- **All four are checked against made-up signals only.** The page says so
+  under the decoder, and the manual's table of what was seen on real air
+  lists them as not yet seen.
+- **`tools/hw_collect.py`** (new): one run per board. Asks the board what
+  it is, runs the receiver build's commands that had not run on hardware
+  (captures at a set time, waits on a pin, the wait for a signal), records
+  captures where each new decoder looks, scans the LTE downlink bands, and
+  runs the decoders over all of it. The report in `hardware-log/` holds
+  replies and counts and is safe to commit; the captures go to `captures/`
+  (ignored by git), which holds whatever was on the air.
+- **`tools/decode_recording.mjs`** (new): the page's decoders over any
+  recording, from a terminal. Prints counts and names no sender unless
+  asked with `--show`.
+- **Stand-ins now cover every form a sender is written in.** `bt-…` and
+  `ant-…` are replaced in the session report and the event log. The event
+  log had been leaving `nrf-…` (nRF24 addresses) as they were since that
+  decoder was added: fixed. A log of nRF24 devices made before today holds
+  their addresses even though its first line says stand-ins.
+- The session report's list of what a session put to use has entries for
+  each of the four, and counts BLE long range apart from the 2M PHY.
+
 ### Tidying: doubled headers, and the firmware's build recorded
 
 - **Packets and Devices tabs no longer repeat themselves.** On Packets the

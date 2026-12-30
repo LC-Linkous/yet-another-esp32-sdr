@@ -27,7 +27,7 @@
 import { sourceOf } from '../decode/xwsource.js';
 
 // Which decoder produced the packet: the table notes it on each packet as _decoder; without that, the type gives it away for BLE.
-const protoOf = p => { const d = p._decoder || p.decoder || ''; return d === 'nrf24' ? 'nrf24' : d === 'ble-adv' ? 'ble' : d === 'ieee802154' ? '802.15.4' : d.startsWith('wifi') ? 'wifi' : /^(ADV_|SCAN_|CONNECT_)/.test(p.type || '') ? 'ble' : null; };
+const protoOf = p => { const d = p._decoder || p.decoder || ''; return d === 'nrf24' ? 'nrf24' : d === 'ant' ? 'ant' : d === 'bt-classic' ? 'bt' : d === 'lte' ? 'lte' : d === 'ble-adv' ? 'ble' : d === 'ieee802154' ? '802.15.4' : d.startsWith('wifi') ? 'wifi' : /^(ADV_|SCAN_|CONNECT_)/.test(p.type || '') ? 'ble' : null; };
 const sourceRecord = p => { if (p._src === undefined) { let r = null; for (const decoder of p._decoder || p.decoder ? [p._decoder || p.decoder] : ['ble-adv', 'ieee802154', 'wifi']) { try { r = sourceOf({ raw: p.raw, decoder }); } catch { r = null; } if (r) break; } Object.defineProperty(p, '_src', { value: r, enumerable: false, writable: true }); } return p._src; };
 const infoOf = p => { const f = p.fields || {}; return p.truncated ? 'truncated' : f.summary != null ? String(f.summary) : [f.name, f.payload?.text, f.company, f.txPower != null && `${f.txPower} dBm`].filter(Boolean).join(' '); };
 

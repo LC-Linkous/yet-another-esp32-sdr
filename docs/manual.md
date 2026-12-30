@@ -541,7 +541,18 @@ other 37 channels.
   and 2 Msym/s (the 2M PHY), which needs a sample rate of 8 MS/s or a
   multiple of it. A packet read at 2 Msym/s says so (`phy: 2M`). The I/Q
   views and the device report's sample measurements are for 1 Msym/s only.
-- The coded (long range) PHY is named by its pointer and not read.
+- **Long range (coded)**, a second tick box, also looks for the Coded PHY
+  on the channels being looked at. Each bit is sent as 8 or 2 symbols, and
+  the decoder takes that coding off before reading the packet as usual; a
+  packet read this way says `phy: coded S=8` or `coded S=2`.
+- A packet at 8 symbols a bit lasts 0.4 ms before its contents begin and
+  64 µs for each byte after, so a typical one is 1.2 to 1.6 ms long. It is
+  read whole only where a capture is that long: an ESP32-C5 at 8 MS/s
+  (2.05 ms) or 4 MS/s (4.1 ms). On a 1.02 ms capture (the C3, S3 and C6 at
+  16 MS/s) it is found, named from its header where that fits, and shown
+  as cut off. Packets at 2 symbols a bit fit everywhere.
+- Checked against made-up signals only: no real long-range advertiser has
+  been decoded yet.
 
 **nRF24 (Enhanced ShockBurst).** Older wireless mice and keyboards, radio
 control and many hobby links use Nordic's format at 1 or 2 Mbit/s on any
@@ -554,6 +565,72 @@ whole megahertz from 2400 to 2525.
 - Each row gives the address (written `nrf-E73C5A1142`), the channel, the
   payload length and bytes, the packet number and whether an
   acknowledgement was asked for. An empty packet is an acknowledgement.
+
+**ANT+ sensors.** Heart-rate straps, bike power meters, speed and cadence
+sensors and trainers send one short packet a few times a second on
+2457 MHz.
+
+- Each row gives the sensor's number (written `ant-4660`), its kind, and
+  what it says where that is read: the heart rate of a heart-rate sensor,
+  power and cadence from a power meter's main page. Other kinds show their
+  eight bytes.
+- ANT's radio layer is not published by its owner. The decoder follows what
+  others have measured (the ESPwn32 paper, WOOT 2023, and the WHAD
+  project's description): one preamble byte, two bytes worked out from the
+  network key (`A6 C5` for ANT+), device number, device type, transmission
+  type, a flags byte, eight payload bytes and a CRC-16.
+- Those descriptions do not say which bit goes on the air first. The
+  decoder tries the twelve orders that fit them and shows a packet only
+  when its CRC is right in one. The order that fitted is in the packet's
+  details (`variant`). **No real sensor has been decoded yet**: the first
+  one settles the order, and the others can then be taken out.
+- ANT on other networks and frequencies, and ANT-FS file transfer, are not
+  read.
+
+**Bluetooth Classic (presence).** Headsets, speakers, car kits and older
+keyboards.
+
+- Every packet begins with an access code made from the lower half of one
+  device's address (the link's master). No address has to be known
+  beforehand: at each bit position the decoder takes the 24 bits where
+  that half would be, works out the code it would give, and compares. A
+  match is shown as `bt-5A11C3`.
+- `bt-9E8B33` is not a device: it is the code devices use while looking
+  for others. Type *Inquiry* marks these; *ID* is an access code alone
+  (searching, calling); *Packet* is one with more after it.
+- Nothing after the access code is read. The header is scrambled with the
+  master's clock and checked with more of its address, neither of which is
+  in the packet.
+- These links change channel 1600 times a second across 79 MHz, so a
+  capture catches about span / 79 of the packets: a fifth at 16 MS/s.
+  *Optimize rate* picks 16 MS/s (20 on a C5), and *Auto tune* walks the
+  band in six steps.
+- The sync word arithmetic is checked against the two values printed in
+  the Bluetooth specification. No real device has been decoded yet.
+
+**LTE cell search.** Tune to the middle of an LTE downlink, to the nearest
+whole megahertz. The Survey view shows downlinks as flat blocks 5 to 20 MHz
+wide, in North America near 1.9, 2.1 and 2.5 GHz.
+
+- Every cell sends two sync signals every 5 ms in the middle 0.93 MHz of
+  its carrier. The first gives the cell's number within its group and
+  where a symbol begins; the second, one or three symbols earlier, gives
+  the group. Together: the cell's identity, 0 to 503.
+- A capture is one window and the signals come every 5 ms, so a 1.02 ms
+  capture holds them about one time in five. An ESP32-C5 at 4 MS/s
+  (4.1 ms) holds them most times.
+- Shown: the identity, FDD or TDD, the prefix length, and the carrier's
+  frequency. Carriers sit on a 100 kHz grid and a base station holds its
+  frequency to 0.05 parts in a million, so what is left between the
+  carrier and the grid is this board's own tuning error. That is shown in
+  kHz and in parts per million, and is a better reference than anything
+  else the board can receive.
+- The carrier is looked for up to 0.5 MHz either side of where the board
+  is tuned. When only the first signal is in the capture the row says
+  *LTE sync* and names no cell.
+- Not read: what the cell broadcasts (its operator, its bandwidth), and
+  5G, whose sync block is a different signal. Checked against made-up
+  signals only.
 - Up to 8 MS/s every whole megahertz in the span is searched; above that,
   only the three busiest, so tune near the link.
 - Not read: the older fixed-length ShockBurst format, 250 kbit/s, and
@@ -1193,9 +1270,18 @@ Other people's devices have addresses, and an address identifies a device.
 | Event log whose first line says `"addresses":"real"` | real addresses and names | no |
 | Device report whose `addresses` says `stand-ins` | figures about one device, named device-1 | yes |
 | Device report whose `addresses` says `real` (file name has `real`) | the device's address and name | no |
-| Recordings (`.sigmf`, self-test `.tar`), packet exports (JSON, pcap), sniffer frame logs | whatever was on the air | no |
+| Collection report (`hardware-log/…-collect-….json`, from `tools/hw_collect.py`) and the summary `tools/decode_recording.mjs` prints or saves | the board's replies; counts of packets and of different senders; LTE cells by number | yes |
+| Recordings (`.sigmf`, self-test `.tar`, everything in `captures/`), packet exports (JSON, pcap), sniffer frame logs | whatever was on the air | no |
 
 "Yes" means it can go in the repository or be shown in a demo.
+
+Senders are written in several forms, and stand-ins replace all of them:
+addresses like `C6:BA:4D:F7:89:50`, 802.15.4 short addresses, `nrf-…`,
+`bt-…` (half of a Bluetooth Classic address) and `ant-…` (an ANT+ sensor's
+number). Until 30 December 2026 the event log left `nrf-…` as it was: a log
+of nRF24 devices made before then holds their addresses even when its first
+line says stand-ins. LTE cells (`cell-301`) are masts, not people's devices,
+and are left as they are.
 
 ---
 
@@ -1248,6 +1334,8 @@ Serial/JTAG). Later runs are listed in `hardware-log/README.md`.
 | BLE advertising | ESP32-C3, ESP32-S3, ESP32-C5 | 38, 54 and 58 packets with a good CRC-24 in 10 s, from 31, 33 and 39 addresses (the C5 at 8 MS/s, a 2.05 ms capture). About half of what is found passes; a fifth to a quarter runs past the 1.02 ms capture |
 | Wi-Fi 802.11b | ESP32-S3 | ACK, RTS and CTS frames with a good FCS. Beacons are found but never fit in one capture |
 | 802.15.4 | none yet | Nothing was on the air in any run |
+| nRF24, BLE extended and 2M, Wi-Fi OFDM payloads and 802.11n/ac fields | none yet | Checked against made-up signals only |
+| ANT+, Bluetooth Classic, BLE long range, LTE cell search | none yet | Added 30 December 2026. Checked against made-up signals only; `tools/hw_collect.py` records what a check on real air needs |
 
 ### Levels
 
@@ -1420,6 +1508,71 @@ ask, how the gate and the temperature sensor behave on each chip, and the
 page itself in a browser, which is checked by hand during development and
 not in the automatic run.
 
+### Collecting for a check on real air
+
+The newest decoders and the newest firmware commands have been checked on a
+PC only. Two tools collect what a check on real hardware needs. Run them
+from your copy of the repository, with the web page closed (one program per
+port).
+
+```
+python -m pip install pyserial
+python tools/hw_collect.py COM7 --label "XIAO ESP32-C5"            (Windows)
+python3 tools/hw_collect.py /dev/ttyACM0 --label "XIAO ESP32-S3"   (Linux)
+```
+
+One run per board takes about five minutes and does four things:
+
+1. **Asks the board what it is**: `INFO`, `CAPS`, the build, its rates,
+   its health report.
+2. **Runs the receiver build's commands that have not run on hardware**:
+   eight captures at a set time (and how long after that time each began),
+   a wait on a pin with nothing connected (the right answer is a timeout),
+   a pulse on a pin, and the wait for a signal with a level nothing
+   reaches and one everything reaches. On stock ESP-SDR these are skipped.
+3. **Records captures where each new decoder looks**: 2457 MHz for ANT+,
+   six tunings across 2.4 GHz for Bluetooth Classic, the three advertising
+   channels for BLE long range (at 4 MS/s on a C5, the longest capture),
+   and for LTE a scan of the downlink bands from 1805 to 2690 MHz, then
+   more captures on up to four carriers it found.
+4. **Runs the page's own decoders over them** with node, and prints the
+   counts.
+
+It leaves two kinds of file:
+
+| File | Holds | Share it? |
+|---|---|---|
+| `hardware-log/<label>-collect-<time>.json` | the board's replies, the firmware checks, and for each decoder how many captures held something, how many packets of which kind, from how many different senders | yes: commit it |
+| `captures/<label>-<time>-<what>.sigmf` and `…-kept.sigmf` | the captures; the *kept* file has only those in which something was found | no: send privately. `captures/` is in `.gitignore` |
+
+The recordings are the page's own format: *Open recording…* plays them.
+
+The firmware checks wait on one spare pin and put a 0.2 ms pulse on it.
+Leave that pin unconnected, or name another with `--pin`.
+
+Worth having switched on while it runs: a heart-rate strap or bike sensor
+(ANT+), and headphones or a speaker playing over Bluetooth (Classic).
+
+| Option | Does |
+|---|---|
+| `--only firmware,ant,bt,coded,lte` | some parts only |
+| `--lte 1960,2145` | record these LTE carriers (whole MHz) in place of the scan |
+| `--scale 0.5` | half as many captures; `2` for twice as many |
+| `--pin 5` | the spare pin the firmware checks wait on and pulse (default: the first the board lists) |
+| `--no-decode` | record only; for a computer without node |
+| `--selftest` | run against a made-up board, to check the script itself |
+
+To decode a recording again later, or one the page made:
+
+```
+node tools/decode_recording.mjs captures/xiao-esp32-c5-…-bt.sigmf
+node tools/decode_recording.mjs my-recording.sigmf --decoder ble-adv
+```
+
+It prints counts and names no sender. `--show` adds every packet with its
+sender, for your own eyes. `--json FILE` saves the counts; `--keep FILE`
+writes the smaller recording.
+
 ### Running the site from your own copy
 
 ```sh
@@ -1457,6 +1610,7 @@ ten minutes after a green deploy wants a hard reload (Ctrl+F5).
 - Colouring rules for the packet table; dragging a time span on the
   waterfall; aligning several captures of one packet type; measurement
   cursors on a time axis.
-- Payloads of 802.11n and newer; BLE on the coded PHY; following an extended advertisement's pointer to its channel by itself; ANT+, Bluetooth Classic and LTE cell search; a timed start and BLE transmit power for
+- Payloads of 802.11n and newer; following an extended advertisement's pointer to its channel by itself; a Bluetooth Classic packet's header; what an LTE cell broadcasts, and 5G; a timed start and BLE transmit power for
   the signal source.
+- Remembering frequency, rate and gain for each board by its label.
 - A browser test in the automatic checks; a key for the cell menu.

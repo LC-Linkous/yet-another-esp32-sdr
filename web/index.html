@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.67.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.67.0">
+<script src="js/look.js?v=1.68.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.68.0">
 </head>
 <body>
 <div class="wrap">
@@ -163,10 +163,11 @@
     <div class="stripgroup sidecard" data-card="decode">
       <h2><button type="button" class="cardhead" aria-expanded="true">Decode</button></h2>
       <div class="controls row decctl">
-      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi OFDM airtime (2.4 and 5 GHz)</option><option value="nrf24" title="Nordic Enhanced ShockBurst at 1 and 2 Mbit/s: older wireless mice and keyboards, radio control, hobby links. Found by energy, preamble, length and CRC, on whichever whole megahertz in the span is busy.">nRF24 (Enhanced ShockBurst)</option></select>
+      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi OFDM airtime (2.4 and 5 GHz)</option><option value="nrf24" title="Nordic Enhanced ShockBurst at 1 and 2 Mbit/s: older wireless mice and keyboards, radio control, hobby links. Found by energy, preamble, length and CRC, on whichever whole megahertz in the span is busy.">nRF24 (Enhanced ShockBurst)</option><option value="ant" title="ANT+ sensors on 2457 MHz: heart-rate straps, bike power meters, speed and cadence sensors. Shows the sensor's number and kind, and the heart rate or power it sends.">ANT+ sensors</option><option value="bt-classic" title="Bluetooth Classic (headsets, speakers, car kits): finds the access code that starts every packet and shows the part of the address it is made from. Says that devices are near, how many and how strong; reads nothing they send.">Bluetooth Classic (presence)</option><option value="lte" title="Tune to an LTE downlink (the survey shows them near 1.9, 2.1 and 2.5 GHz). Finds the cell's two sync signals and shows the cell's identity and how far off this board's tuning is. A sync signal comes every 5 ms, so most captures hold none.">LTE cell search</option></select>
       <label class="inline" title="Steps across the decoder's channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
       <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Untick to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
       <label class="inline" hidden title="Bluetooth 5 extended advertising sends a short pointer on 37, 38 or 39 and the advertisement itself on one of the other 37 channels. Ticked, the decoder also looks on every such channel inside the span (1M only). It costs decoding time for each channel, so leave it off unless you are after these. A wider sample rate holds more channels."><input type="checkbox" id="decBleExt"> Extended (other channels)</label>
+      <label class="inline" hidden title="Bluetooth 5 long range (the Coded PHY): each bit is sent as 8 or 2 symbols. Ticked, the decoder also looks for these on the channels it is looking at. A packet at 8 symbols a bit lasts 1.2 to 1.6 ms, so it is read whole only where a capture is that long (an ESP32-C5 at 8 MS/s or less); elsewhere it is shown as found and cut off."><input type="checkbox" id="decBleCoded"> Long range (coded)</label>
       </div>
     </div>
   </div>
@@ -1019,7 +1020,7 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.67.0"></script>
-<script type="module" src="js/firmware-page.js?v=1.67.0"></script>
+<script type="module" src="js/app.js?v=1.68.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.68.0"></script>
 </body>
 </html>

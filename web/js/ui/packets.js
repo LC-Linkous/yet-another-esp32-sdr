@@ -23,13 +23,18 @@ import { WIFI5_CHANNELS } from '../decode/ieee80211g.js';
 // Channel plan each decoder hops across in auto mode. A decoder with no entry
 // (or whose signal fills the whole span) is left on whatever the user tuned.
 const NRF_HOP = Array.from({ length: 40 }, (_, k) => ({ ch: 2 + 2 * k, mhz: 2402 + 2 * k }));      // nRF24 links sit on any whole megahertz: auto tune walks the band
-const HOP_CHANNELS = { 'nrf24': NRF_HOP, 'ble-adv': ADV_CHANNELS, 'ieee802154': Z154_CHANNELS, 'wifi-dsss': WIFI_CHANNELS, 'wifi-ofdm': WIFI_CHANNELS };
+// Bluetooth Classic uses all 79 channels: auto tune walks the band in steps a 16 MS/s span covers. ANT+ has one frequency.
+const BT_HOP = [2409, 2423, 2437, 2451, 2465, 2474].map(mhz => ({ ch: mhz - 2402, mhz }));
+const HOP_CHANNELS = { 'ant': [{ ch: 57, mhz: 2457 }], 'bt-classic': BT_HOP, 'nrf24': NRF_HOP, 'ble-adv': ADV_CHANNELS, 'ieee802154': Z154_CHANNELS, 'wifi-dsss': WIFI_CHANNELS, 'wifi-ofdm': WIFI_CHANNELS };
 // OFDM exists in both Wi-Fi bands, so its plan follows the band the radio is in:
 // tuned at 5 GHz it steps the 5 GHz channels, otherwise 1 / 6 / 11.
 export const hopPlan = (decoder, mhz) => decoder === 'wifi-ofdm' && mhz >= 4900 ? WIFI5_CHANNELS : HOP_CHANNELS[decoder];
 
 // Said on screen while a decoder is on: what it can and cannot read.
 const DECODER_NOTE = {
+  'ant': 'ANT+ sensors on 2457 MHz: heart-rate straps, bike power meters, speed and cadence sensors, trainers. Shown: the sensor\'s number and kind, and the heart rate, or power and cadence, it sends. The radio layer of ANT is not published; this follows what others have measured, tries the bit orders that fit their descriptions, and shows a packet only when its CRC is right in one of them (which one is in the packet\'s details). It has not met a real sensor yet: the first one decoded settles the order.',
+  'bt-classic': 'Bluetooth Classic (headsets, speakers, car kits, older keyboards). Every packet begins with an access code made from the lower half of one device\'s address; the decoder finds that code on every channel in the span and shows that half (bt-xxxxxx). 9E8B33 is not a device: it is devices looking for others. Nothing after the access code is read, since it is scrambled with a clock the packet does not carry. These links change channel 1600 times a second across 79 MHz, so a capture catches about span / 79 of the packets: use the widest span that still decodes.',
+  'lte': 'Tune to the middle of an LTE downlink, to the nearest whole megahertz (the survey shows them as flat blocks 5 to 20 MHz wide near 1.9, 2.1 and 2.5 GHz). A cell sends its two sync signals every 5 ms, so a 1 ms capture holds them about one time in five and a 4 ms one (an ESP32-C5 at 4 MS/s) most times. Shown: the cell\'s identity (0 to 503), FDD or TDD, and how far this board\'s tuning is from the cell\'s frequency, which is exact to 0.05 parts in a million. Not read: what the cell broadcasts, and 5G.',
   'nrf24': 'Nordic Enhanced ShockBurst at 1 and 2 Mbit/s (older wireless mice and keyboards, radio control, hobby links). These packets have no fixed marker to look for, so the decoder goes by energy: a burst is shown only when its preamble alternates, its length field matches how long the burst lasted, and its two-byte CRC is right. Above 8 MS/s only the three busiest whole megahertz of the span are searched. Not read: the older fixed-length format, 250 kbit/s, and links set to a one-byte CRC.',
   'wifi-ofdm': 'Reads the legacy header that every OFDM frame sends on each 20 MHz channel it uses: rate, length and airtime. Where that header says 6 Mbit/s it reads on: a plain frame that fits in the capture is read whole (beacons with their network name), and an 802.11n or 802.11ac frame has its signal field read (MCS, streams, width). Payloads at other rates are not read. A 40 or 80 MHz frame repeats that header on each of its channels; when the span covers more than one of them, matching copies in a capture are shown as one frame with its width. With a 20 MS/s span (what Optimize rate picks) you see one channel, in the longest window.',
 };
@@ -37,7 +42,8 @@ const DECODER_NOTE = {
 // How far above the channel to tune, to keep the chip's DC spike out of a
 // narrow signal. Wide OFDM is the exception: it leaves its DC subcarrier null,
 // so it tunes dead-centre and the spike lands on an unused bin.
-const HOP_OFFSET = { 'wifi-ofdm': 0 }, HOP_OFFSET_DEFAULT = 2;
+// Bluetooth Classic sits on every whole megahertz, so there is nowhere to put the spike: it is left on one channel.
+const HOP_OFFSET = { 'wifi-ofdm': 0, 'bt-classic': 0, 'lte': 0 }, HOP_OFFSET_DEFAULT = 2;
 /** How far off a channel's centre the radio is tuned for a decoder, in MHz (keeps the chip's DC spike out of the channel). */
 export const hopOffset = decoder => HOP_OFFSET[decoder] ?? HOP_OFFSET_DEFAULT;
 
@@ -63,6 +69,9 @@ const DECODER_RATE = {
   'ble-adv': { unit: 4e6, edge: 1e6 },
   'ieee802154': { unit: 4e6, edge: 1.2e6 },
   'nrf24': { unit: 8e6, edge: 1.2e6 },          // 8 MS/s: enough for its 2 Mbit/s rate too
+  'ant': { unit: 4e6, edge: 0.9e6 },
+  'bt-classic': { unit: 4e6, edge: 7e6 },        // as many of the 79 channels as a long window allows: 16 MS/s, or 20 where there is no 16
+  'lte': { unit: 2e6, edge: 1.5e6 },             // the sync signals are 0.93 MHz wide and the carrier may sit 0.5 MHz from the tuned megahertz; the longest window wins
   'wifi-dsss': { min: 16e6, edge: 5.5e6 },
   'wifi-ofdm': { unit: 20e6, edge: 8.5e6 },   // 20 MHz channel → a clean 20 MS/s baseband (20/40/80)
 };
@@ -112,7 +121,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   };
 
   // what the decoder is told besides its name; so far one thing, for Bluetooth
-  const decoderOptions = () => ({ secondary: !!$('#decBleExt')?.checked });
+  const decoderOptions = () => ({ secondary: !!$('#decBleExt')?.checked, coded: !!$('#decBleCoded')?.checked });
   const post = (w, frame) => w.postMessage({ type: 'frame', seq: frame.seq, iq: frame.iq, rateHz: frame.rateHz, centerHz: frame.centerHz, t: frame.t, meta: frame.meta }, [frame.iq.buffer]);
   function submit(frame) { state.busy = true; post(worker, frame); }
   // which board took the capture, and when on the computer's clock (app.js works that out from the board's own clock)
@@ -442,6 +451,8 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   ui.auto.addEventListener('change', () => { state.lastHop = 0; });
   const bleExt = $('#decBleExt'), showBleExt = () => { bleExt.closest('label').hidden = state.decoder !== 'ble-adv'; };
   bleExt.addEventListener('change', () => { worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); for (const s of sides.values()) s.worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); log(`[decode] extended advertising on the other channels: ${bleExt.checked ? 'on' : 'off'}`); });
+  const bleCoded = $('#decBleCoded'); if (bleCoded) { const show = () => { bleCoded.closest('label').hidden = state.decoder !== 'ble-adv'; }; ui.decoder.addEventListener('change', show); show();
+    bleCoded.addEventListener('change', () => { worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); for (const s of sides.values()) s.worker.postMessage({ type: 'config', decoder: state.decoder, options: decoderOptions() }); log(`[decode] long range (coded PHY): ${bleCoded.checked ? 'on' : 'off'}`); }); }
   ui.decoder.addEventListener('change', showBleExt); showBleExt();
   ui.optRate.addEventListener('change', () => { applyRateOpt(); counters(); });
   ui.pause.addEventListener('click', () => setPaused(!state.paused));

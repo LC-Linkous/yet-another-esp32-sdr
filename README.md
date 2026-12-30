@@ -60,7 +60,8 @@ you press Ctrl+C. A board connects exactly as on the live site. More in
 - **Views**: spectrum and waterfall, channel occupancy, time domain and I/Q
   scatter, in one, two or four windows.
 - **Decoders**: BLE advertising, 802.15.4 with Zigbee and Thread, Wi-Fi
-  802.11b with ESP-NOW, Wi-Fi OFDM airtime at 2.4 and 5 GHz, and nRF24.
+  802.11b with ESP-NOW, Wi-Fi OFDM airtime at 2.4 and 5 GHz, nRF24, ANT+
+  sensors, Bluetooth Classic presence, BLE long range, and LTE cell search.
 - **Packets**: a table with a filter language like Wireshark's. Any packet
   can show the capture it came from, or save its I/Q.
 - **Devices**: follow one device over time, see changes flagged, keep a log,
@@ -111,6 +112,11 @@ project builds on their work:
   their browser viewer.
 - **Everything else** (the page, the decoders, the signal source, sniffer
   and test tone firmware, the tests and tools) is this project's own.
+- **The ANT+ decoder's packet layout** comes from other people's
+  measurements, since ANT's radio layer is not published: R. Cayre and
+  others, *ESPwn32* (WOOT 2023), and the description of ANT in the
+  [WHAD](https://github.com/whad-team/whad-client) project. Their findings
+  are used; none of their code is.
 
 ## Boards
 
@@ -230,6 +236,15 @@ keep the totals of detections, valid packets and failures.
 | Wi-Fi 802.11b / ESP-NOW | 1 Mbit/s DSSS. Beacons show their SSID; Espressif action frames are read as ESP-NOW with the payload | JSON, pcap |
 | Wi-Fi OFDM airtime | The header every OFDM frame sends in the clear: rate, length, and so airtime, at 2.4 and 5 GHz. Payloads of the legacy rates where the capture holds them | JSON |
 | nRF24 | Enhanced ShockBurst packets with a 16-bit checksum | JSON |
+| ANT+ sensors | Heart-rate straps, power meters and the like on 2457 MHz: the sensor's number and kind, and heart rate or power | JSON |
+| Bluetooth Classic (presence) | The access code that starts every packet, on every channel in the span: the lower half of one device's address. Nothing after it | JSON |
+| BLE long range | A tick box on the BLE decoder: the Coded PHY at 8 and at 2 symbols a bit. A packet at 8 lasts 1.2 to 1.6 ms, so it is read whole only on an ESP32-C5 at 8 MS/s or less | JSON, pcap |
+| LTE cell search | A cell's identity (0 to 503), FDD or TDD, and how far the board's tuning is from the cell's frequency | JSON |
+
+The last four were added on 30 December 2026 and have been checked against
+made-up signals only. `tools/hw_collect.py` records what is needed to check
+them on real air; the [manual](docs/manual.md#collecting-for-a-check-on-real-air)
+says how.
 
 Things that apply to all of them:
 
@@ -286,21 +301,22 @@ signal generator (a separate implementation of each signal, in
 | `web/js/ui/` | The panels: packets, devices, settings, recordings, the firmware tabs |
 | `firmware/` | The firmware images and where each comes from. `sdr-xw/` is ESP-SDR's source with this project's additions; `sigsrc/`, `sniffer/` and `tone/` are this project's own; `test/` runs them on a PC |
 | `fixtures/` | Recordings with their expected packets, used by the tests |
-| `tools/` | The local server, the signal generators behind the fixtures, and the checks on the firmware source |
+| `tools/` | The local server, the signal generators behind the fixtures, the checks on the firmware source, and the two tools that collect from a real board and decode what was collected |
 | `tests/` | The tests |
 | `docs/manual.md` | The manual. Its pictures are in `media/` |
 | `hardware-log/` | What was run on real boards, and the reports |
 
 ## Checks
 
-66 tests run on every push ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
+71 tests run on every push ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
 To run them yourself, see [Run your own copy](#run-your-own-copy). In groups:
 
 | Group | What is checked |
 |---|---|
 | The page | Every module parses, every import exists, every control the code names is in the page, no id is used twice |
 | The serial protocol | The client sends exactly the commands of the frozen baseline, in order |
-| Decoders | Each decodes its fixture (99 % or better for BLE, 802.15.4 and Wi-Fi DSSS), fields match the generator's ground truth, and nothing invalid is shown as valid |
+| Decoders | Each decodes its fixture (99 % or better for BLE, 802.15.4 and Wi-Fi DSSS), fields match the generator's ground truth, and nothing invalid is shown as valid. The newest four (ANT+, Bluetooth Classic, BLE long range, LTE) are checked against signals made in the test itself |
+| Collecting from hardware | `tools/hw_collect.py` runs against a made-up board; its recordings open as the page's own; the summary of what was decoded names no sender |
 | Fixtures | Every fixture is regenerated from scratch and decoded, so generator and decoder check each other |
 | Recording | 100 captures record and replay bit for bit; the recordings folder never writes over a file |
 | Several boards | Clocks, matching the same packet across boards, timed captures |
@@ -328,6 +344,8 @@ Other things you may want from the same folder:
 node tools/serve.mjs --browser edge                      # open in Edge, whatever the system browser is
 node tools/serve.mjs --page firmware --firmware fetch    # the Firmware tab, with the published builds downloaded
 node tools/xw_source.mjs                                 # is firmware/sdr-xw still ESP-SDR plus the listed changes?
+python tools/hw_collect.py COM7 --label "XIAO ESP32-C5"   # with a board: check the newest firmware commands and record for the newest decoders
+node tools/decode_recording.mjs captures/NAME.sigmf      # the page's decoders over a recording, counts only
 ```
 
 Every test, as the repository's own check runs them:

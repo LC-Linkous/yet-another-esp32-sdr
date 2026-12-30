@@ -94,3 +94,36 @@ export function mean(d, a, b) {
   let s = 0; for (let k = a; k < b; k++) s += d[k];
   return s / (b - a);
 }
+
+/**
+ * Bits of an FSK signal, burst by burst, for packets whose carrier offset is not known and whose bits may hold long
+ * runs of one value (so a running mean cannot be the line between 0 and 1).
+ *
+ * d: the discriminator's output; i, q: the channel it came from; phase and sps: where bits sit; floor: the channel's
+ * quiet power. Returns [{ from (bit index), bits (Uint8Array), thr }] for each stretch of at least minBits with power
+ * over twice the floor, and v, one value per bit (the middle three of its four samples). Each stretch's line is midway
+ * between its high and its low values over its first `head` bits, leaving out the few most extreme: the bits at a
+ * burst's edges are half noise.
+ */
+export function burstBits(d, i, q, phase, sps, floor, minBits = 60, head = 72) {
+  const m = Math.floor((i.length - phase - 2) / sps), v = new Float32Array(Math.max(0, m)), on = new Uint8Array(Math.max(0, m)), h = sps >> 1, bursts = [];
+  for (let b = 0; b < m; b++) { const c = phase + b * sps + h; v[b] = d[c - 1] + d[c] + d[c + 1]; on[b] = i[c] * i[c] + q[c] * q[c] > floor * 2 ? 1 : 0; }
+  for (let b = 0; b < m; b++) {
+    if (!on[b]) continue;
+    let e = b, gap = 0; while (e < m && gap <= 2) { gap = on[e] ? 0 : gap + 1; e++; } e -= gap;
+    const from = Math.max(0, b - 2), to = Math.min(m, e + 2), len = to - from; b = e;
+    if (len < minBits) continue;
+    const first = Array.from(v.subarray(from, Math.min(to, from + head))).sort((x, y) => x - y), n = first.length, skip = Math.min(6, n >> 3), take = Math.max(1, Math.min(6, n >> 3));
+    let low = 0, high = 0; for (let k = skip; k < skip + take; k++) { low += first[k]; high += first[n - 1 - k]; }
+    const thr = (low + high) / (2 * take), bits = new Uint8Array(len); for (let k = 0; k < len; k++) bits[k] = v[from + k] > thr ? 1 : 0;
+    bursts.push({ from, bits, thr });
+  }
+  return { bursts, v };
+}
+
+/** The quiet power of a channel and its loudest, over stretches of `block` samples: { floor, top }. */
+export function powerRange(i, q, block) {
+  const nb = Math.floor(i.length / block), pw = new Float32Array(nb);
+  for (let b = 0; b < nb; b++) { let s = 0; for (let k = b * block; k < (b + 1) * block; k++) s += i[k] * i[k] + q[k] * q[k]; pw[b] = s / block; }
+  pw.sort(); return { floor: pw[Math.floor(nb * 0.25)] || 1e-12, top: pw[nb - 1] || 0 };
+}

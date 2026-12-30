@@ -11,7 +11,17 @@ run of `tools/hw_baseline.py`, saved here by the script:
 python tools/hw_baseline.py COM7 --label "XIAO ESP32-S3, stock ESP-SDR"
 ```
 
-Each JSON file holds the label, the port and host, the protocol baseline it
+Files named `…-collect-….json` come from `tools/hw_collect.py`: the board's
+replies, the checks of the receiver build's newest commands, and counts of
+what each of the newest decoders found in the captures it took (no sender is
+named). The captures themselves go to `captures/`, which git ignores: they
+hold other people's devices.
+
+```
+python tools/hw_collect.py COM7 --label "XIAO ESP32-C5"
+```
+
+Each baseline JSON file holds the label, the port and host, the protocol baseline it
 was run against, every step with the board's actual reply, three read-only
 queries, and the timing of a run of captures. `passed` is true when every
 baseline step matched. The files are evidence, so commit them unedited; put

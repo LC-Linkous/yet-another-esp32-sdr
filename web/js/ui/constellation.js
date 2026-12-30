@@ -24,6 +24,9 @@ const CHANNEL = {
   'ble-adv': { rate: 4e6, cutoff: 0.65e6, band: ['ble'] },
   'ieee802154': { rate: 4e6, cutoff: 1.5e6, band: ['z154'] },
   'nrf24': { rate: 4e6, cutoff: 0.6e6, band: [] },
+  'ant': { rate: 4e6, cutoff: 0.6e6, band: [] },
+  'bt-classic': { rate: 4e6, cutoff: 0.6e6, band: [] },
+  'lte': { rate: 2e6, cutoff: 0.55e6, band: [] },
   'wifi-dsss': { rate: null, cutoff: 9.8e6, band: ['wifi'] },
   'wifi-ofdm': { rate: 20e6, cutoff: 9e6, band: ['wifi', 'wifi5'] },
 };
