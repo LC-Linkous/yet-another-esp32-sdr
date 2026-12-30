@@ -49,7 +49,8 @@ export async function flash(pick, { eraseAll = true, baud = 460800, onLog = () =
   const terminal = { clean() {}, writeLine: t => onLog(t), write: t => onLog(t) };
   const loader = new lib.ESPLoader({ transport, baudrate: baud, romBaudrate: 115200, terminal });
   const t0 = performance.now();
-  const facts = { chip: '', target: '', revision: '', features: '', crystal: '', mac: '', flash_size: '', erase_ok: '', flash_ok: '', parts: [], seconds: 0 };
+  const usb = (() => { try { return port?.getInfo?.() || {}; } catch { return {}; } })();      // which USB device the port is: the chip itself, or a USB-to-serial chip in front of it
+  const facts = { chip: '', target: '', revision: '', features: '', crystal: '', mac: '', flash_size: '', usb_vendor: usb.usbVendorId ?? null, usb_product: usb.usbProductId ?? null, erase_ok: '', flash_ok: '', parts: [], seconds: 0 };
   try {
     onPhase('Connecting (if it does not answer: hold the BOOT button, tap RESET, release BOOT)');
     facts.chip = await loader.main();                   // detect, print facts, run the stub, change baud

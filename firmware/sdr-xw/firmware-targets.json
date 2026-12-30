@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "_modified": "Modified from ESP-SDR (github.com/ESPARGOS/esp-sdr at 3ab3b65) by the yet-another-esp32-sdr project, December 2026: two profiles added, esp32bridge and esp32s3bridge. The changes are listed in CHANGES.md at the top of this source tree.",
   "profiles": [
     {
       "id": "esp32",
@@ -8,6 +9,15 @@
       "idf_ref": "25fe69f946311abdaf9ad56591f25fedbc20ac98",
       "allow_larger_flash": true,
       "preview": false
+    },
+    {
+      "id": "esp32bridge",
+      "target": "esp32",
+      "label": "ESP32 through a USB-to-serial chip, UART at 921600 baud (Heltec WiFi LoRa 32 V2)",
+      "idf_ref": "25fe69f946311abdaf9ad56591f25fedbc20ac98",
+      "allow_larger_flash": true,
+      "preview": false,
+      "sdkconfig": "sdkconfig.defaults.esp32bridge"
     },
     {
       "id": "esp32c2",
@@ -48,6 +58,15 @@
       "idf_ref": "25fe69f946311abdaf9ad56591f25fedbc20ac98",
       "allow_larger_flash": true,
       "preview": false
+    },
+    {
+      "id": "esp32s3bridge",
+      "target": "esp32s3",
+      "label": "ESP32-S3 through a USB-to-serial chip, UART at 921600 baud (Heltec WiFi LoRa 32 V3)",
+      "idf_ref": "25fe69f946311abdaf9ad56591f25fedbc20ac98",
+      "allow_larger_flash": true,
+      "preview": false,
+      "sdkconfig": "sdkconfig.defaults.esp32s3bridge"
     },
     {
       "id": "esp32s31",

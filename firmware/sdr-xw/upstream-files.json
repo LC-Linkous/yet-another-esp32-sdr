@@ -3,7 +3,7 @@
  "repo": "ESPARGOS/esp-sdr",
  "commit": "3ab3b65bb62f2d9427ee33c2c3b627427e729294",
  "commit_date": "2026-11-16",
- "taken": "2026-12-29",
+ "taken": "2026-12-30",
  "licence": "GPL-3.0-or-later",
  "submodules": {
   "components/esp-dsp": {
@@ -16,6 +16,7 @@
  "changed": [
   "README.md",
   "docs/protocol.md",
+  "firmware-targets.json",
   "main/CMakeLists.txt",
   "main/common/burst_capture.h",
   "main/common/burst_commands.h",
@@ -28,7 +29,9 @@
  "added": [
   "main/common/xw_health.c",
   "main/common/xw_health.h",
-  "main/common/xw_when.h"
+  "main/common/xw_when.h",
+  "sdkconfig.defaults.esp32bridge",
+  "sdkconfig.defaults.esp32s3bridge"
  ],
  "files": {
   ".clang-format": "9ebfb047bf4dd1152112d6b39549731bd3cd12fcdca1584fc7e1be28cea82aec",

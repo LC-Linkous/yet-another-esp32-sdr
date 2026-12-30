@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks, sha256, stampFor, bundled } from '../web/js/ui/firmware.js';
+import { variantFor, chipNames, manifestProblems, missingBuilds, linkOf, loadParts, sourceLinks, sha256, stampFor, bundled } from '../web/js/ui/firmware.js';
 import { checkSet } from '../tools/firmware_check.mjs';
 import { flash, chipId, ESPTOOL_VERSION } from '../web/flasher/flasher.js';
 
@@ -116,7 +116,23 @@ assert.equal(sourceLinks(image, { idf: { esp32c3: 'a'.repeat(40), esp32s3: 'a'.r
 
 // what must stop a publish or a flash
 const bad = fn => { const m = structuredClone(manifest); fn(m); return manifestProblems(m, image).join(' | '); };
-assert.match(bad(m => { delete m.variants.esp32c5; }), /no build for esp32c5/);
+// A profile with no build yet: the page goes on offering the others and says which is missing; the workflow's check refuses the set
+{ const m = structuredClone(manifest); delete m.variants.esp32c5; assert.deepEqual(manifestProblems(m, image), []); assert.deepEqual(missingBuilds(m, image), ['esp32c5']); assert.deepEqual(missingBuilds(manifest, image), []); }
+// Two builds for one chip: the plain one, and one for boards whose socket goes through a USB-to-serial chip
+{ const links = index.links, m = structuredClone(manifest); m.variants.esp32s3bridge = { ...m.variants.esp32s3 }; m.variants.esp32bridge = { ...m.variants.esp32s3, target: 'esp32' };
+  assert.equal(linkOf(0x303a), 'usb'); assert.equal(linkOf(0x10c4), 'bridge'); assert.equal(linkOf(0x1a86), 'bridge'); assert.equal(linkOf(undefined), null);
+  assert.deepEqual(links.bridge, { esp32s3: 'esp32s3bridge', esp32: 'esp32bridge' }); assert.equal(links.bridge_baud, 921600);
+  assert.equal(variantFor(m, 'esp32s3', { link: 'usb', links }).id, 'esp32s3'); assert.equal(variantFor(m, 'esp32s3', { link: 'bridge', links }).id, 'esp32s3bridge'); assert.equal(variantFor(m, 'esp32s3', { links }).id, 'esp32s3', 'a port that does not say what it is gets the plain build');
+  assert.equal(variantFor(m, 'esp32s3').id, 'esp32s3'); assert.equal(variantFor(m, 'esp32', { link: 'bridge', links }).id, 'esp32bridge'); assert.equal(variantFor(m, 'esp32', { link: 'usb', links }).id, 'esp32bridge', 'the only build for that chip');
+  assert.equal(variantFor(m, 'esp32c3', { link: 'bridge', links }).id, 'esp32c3', 'no bridge build for that chip: the plain one'); assert.equal(variantFor(manifest, 'esp32s3', { link: 'bridge', links }).id, 'esp32s3', 'the bridge build not made yet: the caller sees it got the plain one');
+  assert.equal(chipNames(['esp32s3bridge', 'esp32bridge', 'esp32c5']), 'ESP32-S3 through a serial chip, ESP32 through a serial chip and ESP32-C5');
+  // the index: the receiver build lists both, every listed profile is in the copy's catalogue, and each bridge profile starts its UART at the rate the index says
+  const xw = index.images.find(i => i.id === 'sdr-xw'), catalogue = JSON.parse(readFileSync(new URL('../firmware/sdr-xw/firmware-targets.json', import.meta.url), 'utf8')).profiles;
+  for (const [target, id] of Object.entries(links.bridge)) { assert.ok(xw.profiles.includes(id)); const prof = catalogue.find(c => c.id === id); assert.equal(prof.target, target); assert.match(id, /^esp32[a-z0-9]*$/, 'ESP-SDR\'s export tool takes only such names');
+    const cfg = readFileSync(new URL('../firmware/sdr-xw/' + prof.sdkconfig, import.meta.url), 'utf8'); assert.match(cfg, new RegExp(`^CONFIG_ESP_SDR_UART_BAUD=${links.bridge_baud}$`, 'm')); assert.match(cfg, new RegExp(`^CONFIG_IDF_TARGET="${target}"$`, 'm'));
+    const base = readFileSync(new URL('../firmware/sdr-xw/sdkconfig.defaults.' + target, import.meta.url), 'utf8').split('\n').filter(l => l && !/UART_BAUD/.test(l)); for (const line of base) assert.ok(cfg.includes(line), `${id} keeps ${line}`); }
+  for (const id of xw.profiles) assert.ok(catalogue.some(c => c.id === id), `${id} is in the copy's catalogue`);
+  for (const b of index.boards) for (const id of b.profiles) assert.ok(xw.profiles.includes(id), `${b.name}: ${id}`); assert.ok(index.boards.filter(b => /Heltec/.test(b.name)).every(b => b.tested === false), 'no Heltec board has been run yet, and the index says so'); }
 assert.match(bad(m => { m.variants.esp32c3.git_revision = pin.commit + '-dirty'; }), /not the pinned/);
 assert.match(bad(m => { m.variants.esp32c3.parts[1].offset = 0x100; }), /overlaps/);
 assert.match(bad(m => { m.variants.esp32s3.parts[2].size = 3 * 1024 * 1024; }), /past the flash/);

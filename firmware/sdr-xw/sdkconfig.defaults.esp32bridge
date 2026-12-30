@@ -1,0 +1,24 @@
+# Not part of upstream ESP-SDR: added by the yet-another-esp32-sdr project, December 2026 (CHANGES.md, change 7).
+# Copyright (C) 2026 LC Linkous for the lines that differ; everything else is ESP-SDR's sdkconfig.defaults.esp32, GPL-3.0-or-later.
+# The ESP32 settings for boards with a USB-to-serial chip (Heltec WiFi LoRa 32 V2).
+# What differs: the UART starts at 921600 baud, the fastest rate a plain CP2102 offers;
+# and the crystal's frequency is found at start-up, since these boards are sold with 26 MHz and with 40 MHz crystals.
+CONFIG_IDF_TARGET="esp32"
+CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y
+CONFIG_ESP_PHY_ENABLE_CERT_TEST=y
+CONFIG_ESP_PHY_DEBUG=y
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_FREERTOS_HZ=1000
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_UNICORE=y
+# CONFIG_ESP_WIFI_IRAM_OPT is not set
+# CONFIG_ESP_WIFI_RX_IRAM_OPT is not set
+# CONFIG_ESP_PHY_IRAM_OPT is not set
+# CONFIG_ESP_WIFI_AMPDU_TX_ENABLED is not set
+# CONFIG_ESP_WIFI_AMPDU_RX_ENABLED is not set
+
+CONFIG_ESP_SDR_UART_ENABLED=y
+CONFIG_ESP_SDR_UART_BAUD=921600
+CONFIG_XTAL_FREQ_AUTO=y

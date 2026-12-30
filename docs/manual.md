@@ -95,6 +95,36 @@ has the options.
 *Connect board* asks for the board's serial port; only Chrome and Edge can
 do that. *Try simulator* and *Open recording…* need no board.
 
+### Boards with a USB-to-serial chip (Heltec WiFi LoRa 32 V3 and V2)
+
+On a XIAO the USB socket goes to the chip itself and there is no serial
+rate to agree on. On a Heltec V3 or V2 it goes through a CP2102 serial
+chip to the chip's UART, and both ends must use the same rate.
+
+- **What the page does.** When the port is a serial chip (any USB vendor but
+  Espressif's) it tries 2 Mbaud, then 921600, then 1 Mbaud, waiting up to
+  3 s at each, and connects at the first the board answers at. The console
+  says which, and so does *Settings → Board → Link*. The rate that worked
+  is tried first the next time.
+- **Which firmware.** Flash *SDR receiver, ya-esp32-sdr build*. For a
+  board behind a serial chip the flasher writes the build whose link starts
+  at 921600 baud, the fastest a plain CP2102 offers. Stock ESP-SDR starts
+  at 2 Mbaud, which that chip cannot do.
+- **How fast.** A full capture is 32 kB, so it takes about 0.36 s to arrive
+  at 921600 baud: 2 to 3 captures a second in place of 15 to 20. Decoding
+  works as on any board, on fewer captures.
+- **The Heltec V4** has no serial chip: it is an ESP32-S3 on its own USB,
+  and takes the same build as a XIAO S3.
+- **The V2 is an original ESP32.** Its receiver comes from ESP-SDR as it
+  is, without this project's added commands, so the page works with it as
+  with stock firmware. Its rates are 80, 40 and 16 MS/s.
+- **Not used:** the LoRa chip, the screen and the battery circuit.
+- **None of the three has been run with this project yet.** The two new
+  builds have not been compiled yet either; the workflow makes them when
+  this change is pushed.
+- From a terminal: `tools/hw_collect.py` tries the same three rates;
+  `tools/hw_baseline.py` takes `--baud 921600`.
+
 ### Several boards
 
 With a board connected, **+ Board** connects one more and keeps the first;

@@ -87,7 +87,10 @@ gain for `MAG` at a level taken from six plain captures (`web/js/device/gate.js`
 
 ## Serial
 
-Web Serial at 2 000 000 baud. Text commands end in `\n`; errors start with
+Web Serial at 2 000 000 baud on a board's own USB (where the rate means
+nothing). When the port is a USB-to-serial chip, the page tries 2 000 000,
+921 600 (this project's builds for such boards) and 1 000 000 (what
+ESP-SDR's viewer can switch a board to) until the board answers. Text commands end in `\n`; errors start with
 `ERR`. After opening the port the page resyncs with `SYNC <nonce>` and
 discards everything up to its echo.
 

@@ -3,7 +3,7 @@
  * The Firmware tab of the tool: one card per image in firmware/index.json, and flashing
  * the image's build for whatever chip is on the chosen port.
  */
-import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks } from './ui/firmware.js';
+import { variantFor, chipNames, manifestProblems, missingBuilds, linkOf, loadParts, sourceLinks } from './ui/firmware.js';
 import { flash } from '../flasher/flasher.js';
 import { settingsPart, DEFAULT_SETTINGS, WIFI5_ALLOWED } from './decode/xwsource.js';
 import { initSnifferPanel } from './ui/snifferpanel.js';
@@ -30,6 +30,7 @@ function facts(rows) {
   return dl;
 }
 
+let LINKS = null;      // firmware/index.json's table of which build goes on a board reached through a USB-to-serial chip
 async function card(image) {
   const root = el('div', 'toolpane fwcard'); root.dataset.image = image.id; root.dataset.name = image.name;
   root.append(el('p', null, image.summary));
@@ -51,7 +52,8 @@ async function card(image) {
   if (!manifest || problems.length) root.dataset.unready = '1';
   if (!manifest) { state.textContent = 'Not built yet: nothing to flash. Run the "Build firmware" workflow in the repository\'s Actions tab, then deploy the site.'; state.classList.add('warn'); return root; }
   if (problems.length) { state.textContent = 'This build does not pass its checks, so it is not offered: ' + problems.join('; ') + '.'; state.classList.add('warn'); return root; }
-  state.textContent = `Ready${first?.build_timestamp || first?.build_date ? ', built ' + String(first.build_timestamp || first.build_date).slice(0, 10) : ''}. The chip on the port you choose is detected, and its build is the one written.`;
+  const missing = missingBuilds(manifest, image);
+  state.textContent = `Ready${first?.build_timestamp || first?.build_date ? ', built ' + String(first.build_timestamp || first.build_date).slice(0, 10) : ''}. The chip on the port you choose is detected, and its build is the one written.` + (missing.length ? ` Not built yet for ${chipNames(missing)}: run the "Build firmware" workflow.` : '');
 
   const settings = image.settings?.format === 'xwt1' ? toneSettingsForm() : image.settings ? settingsForm(image) : null;
   if (settings) root.append(settings.root);
@@ -71,10 +73,13 @@ async function card(image) {
     const log = t => { logText.textContent += String(t).replace(/\r/g, '') + (String(t).endsWith('\n') ? '' : '\n'); logText.scrollTop = logText.scrollHeight; };
     try {
       await takePort();   // a tab below that is still connected lets go, or the flash could not open the port
-      const f = await flash(async target => {
-        const v = variantFor(manifest, target);
+      const f = await flash(async (target, facts) => {
+        // a board whose socket goes through a USB-to-serial chip gets the build whose serial link starts at a rate that chip can do
+        const link = linkOf(facts?.usb_vendor), v = variantFor(manifest, target, { link, links: LINKS }), wanted = link === 'bridge' ? LINKS?.bridge?.[target] : null;
         if (!v) throw new Error(`this image is built for ${chipNames(image.profiles)}; the board on that port is an ${chipNames([target])}. Nothing was erased or written.`);
-        state.textContent = `Fetching and checking the ${chipNames([target])} build…`;
+        if (wanted && image.profiles.includes(wanted) && v.id !== wanted) throw new Error(`this board's USB socket goes through a serial chip, and the build for that (${chipNames([wanted])}) has not been made yet: run the "Build firmware" workflow. The plain ${chipNames([target])} build talks at 2 Mbaud, which such a chip may not manage, so it was not written. Nothing was erased or written.`);
+        if (link === 'bridge') log(v.id === wanted ? `The port is a USB-to-serial chip (USB vendor ${Number(facts.usb_vendor).toString(16)}): writing the build whose serial link starts at ${LINKS?.bridge_baud ?? 921600} baud.` : `The port is a USB-to-serial chip (USB vendor ${Number(facts.usb_vendor).toString(16)}). This image has one build for this chip, with its serial link at the usual rate.`);
+        state.textContent = `Fetching and checking the ${chipNames([v.id])} build…`;
         const parts = await loadParts(v, async name => { const r = await fetch(new URL(`${v.id}/${name}`, dir)); if (!r.ok) throw new Error(`${name}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); });
         // the settings chosen on the card go into their own partition, written with the firmware
         if (settings) parts.push({ name: 'settings', address: image.settings.offset, data: (image.settings.format === 'xwt1' ? toneSettingsPart : settingsPart)(settings.read(target), image.settings.size) });
@@ -142,6 +147,7 @@ function planned(p) {
 
 try {
   const index = await getJson(new URL('index.json', BASE));
+  LINKS = index.links || null;
   const cards = await Promise.all(index.images.map(card));
   // one tab per image; a tab is marked while its image is being written, and dimmed when there is nothing to flash
   const panes = [...cards, ...(index.planned || []).map(planned)];

@@ -25,6 +25,7 @@ export function boardFacts(radio, session, baseline = PROTOCOL_BASELINE) {
     const b = radio.build, rev = b.revision ? b.revision.slice(0, 7) + (b.revision.endsWith('-dirty') ? ' (modified)' : '') : 'unknown';
     facts.push(['Firmware build', [`revision ${rev}`, b.build_timestamp || b.build_date, b.profile && `profile ${b.profile}`].filter(Boolean).join(' · ')]);
   } else if (!session.simulated && radio.caps?.length) facts.push(['Firmware build', 'not reported (this firmware has no VERSION query)']);
+  if (radio.link && !session.simulated) facts.push(['Link', radio.link.kind === 'bridge' ? `through a USB-to-serial chip at ${radio.link.baud} baud${radio.link.baud < 2000000 ? `: about ${(radio.link.baud / 10 / 32760).toFixed(1)} full captures a second at most` : ''}` : 'the chip\'s own USB']);
   if (radio.maxSamples) facts.push(['Burst length', `up to ${radio.maxSamples} samples`]);
   if (radio.caps?.length) facts.push(['Capabilities', radio.caps.join(' ')]);
   if (radio.rxRates?.length) facts.push(['Sample rates', radio.rxRates.map(mhz).join(', ') + ' MS/s']);

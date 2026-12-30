@@ -14,6 +14,7 @@ from ESP-SDR's.
 
 | # | Date | What | Files | Run on |
 |---|---|---|---|---|
+| 7 | 2026-12-30 | Two build profiles for boards with a USB-to-serial chip (Heltec WiFi LoRa 32 V3 and V2) | 3 | not built yet, not run on a board |
 | 6 | 2026-12-29 | Notices: every changed file says it was changed | 13 | no behaviour to run; built 29 December |
 | 5 | 2026-12-29 | ESP-SDR's own tests pass again; capability words moved to the end of `CAPS` | 6 | a PC; built 29 December, not yet on a board |
 | 4 | 2026-12, late | `XW_WHEN`: capture at a time or on a pin, clocks tied by a wire | 8 | a PC; built 29 December, not yet on a board |
@@ -22,10 +23,11 @@ from ESP-SDR's.
 | 1 | 2026-12-08, revised 12-22 | `XW_META`: capture details | 6 | ESP32-C3, C5, S3 (22 December), C6 (28 December) |
 
 "Run on" is what `hardware-log/README.md` at the top of the repository
-records; the reports themselves are there. All six changes are in the build
+records; the reports themselves are there. Changes 1 to 6 are in the build
 the workflow made from this directory on 29 December 2026 (18:42 UTC, from
 commit `37d12ab` of this repository) for the ESP32-C3, C5, C6 and S3.
-Changes 4 and 5 have not run on a board yet.
+Changes 4 and 5 have not run on a board yet. Change 7 adds two builds that
+the workflow has not made yet.
 
 What all of them have in common:
 
@@ -43,6 +45,37 @@ What all of them have in common:
 
 The commands themselves are documented in
 [docs/protocol.md](docs/protocol.md), section "ya-esp32-sdr additions".
+
+## 7. Build profiles for boards with a USB-to-serial chip (2026-12-30)
+
+No code is changed. Two build profiles are added, so that the workflow builds
+the receiver for boards whose USB socket does not go to the chip itself.
+
+- `esp32s3bridge`: the ESP32-S3 build with its UART (GPIO 43 and 44)
+  starting at 921600 baud. For the Heltec WiFi LoRa 32 V3, whose socket goes
+  through a CP2102.
+- `esp32bridge`: ESP-SDR's original-ESP32 build with its UART (GPIO 1 and 3)
+  starting at 921600 baud, and the crystal's frequency found at start-up.
+  For the Heltec WiFi LoRa 32 V2. This project had not built the original
+  ESP32 before.
+- **Why 921600.** ESP-SDR's UART starts at 2 Mbaud and can be told to switch
+  to 1 Mbaud, but only by a command sent at 2 Mbaud. Silicon Labs gives
+  921600 as the plain CP2102's fastest rate, so a board behind one hears
+  neither. 921600 is inside the range ESP-SDR's own build setting allows.
+- **What these builds do not have.** The original ESP32's receiver does not
+  list this project's capability words (see above), so a V2 behaves as stock
+  ESP-SDR at the slower rate. Nothing is done with the boards' LoRa chip,
+  screen or battery circuit; ESP-SDR floats the pins it does not use, and
+  that includes the ones wired to those parts.
+- `firmware-targets.json` gains the two entries and a line saying it was
+  changed. ESP-SDR's own profiles are as they were.
+
+Not built yet: the workflow has not run with these profiles, so whether they
+compile is not known. Not run on a board. The crystal setting is an ESP-IDF
+option this project has not used before.
+
+Files: `firmware-targets.json`, `sdkconfig.defaults.esp32bridge` (new),
+`sdkconfig.defaults.esp32s3bridge` (new).
 
 ## 6. Notices (2026-12-29)
 

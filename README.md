@@ -107,7 +107,7 @@ project builds on their work:
   at one commit, with this project's additions.
   [`UPSTREAM.md`](firmware/sdr-xw/UPSTREAM.md) says exactly what was copied
   and how the copy is checked; [`CHANGES.md`](firmware/sdr-xw/CHANGES.md)
-  lists every change. 162 of its 172 files are byte for byte theirs.
+  lists every change. 161 of its 172 files are byte for byte theirs.
 - **The serial client** the page talks to a board through is adapted from
   their browser viewer.
 - **Everything else** (the page, the decoders, the signal source, sniffer
@@ -133,6 +133,20 @@ been run with this project; the runs are in
 
 Every capture is 16,380 I/Q samples; the sample rate sets how much time and
 bandwidth that covers. The page fills its menus from what the board reports.
+
+Three more are built for and **not yet run**: the Heltec WiFi LoRa 32
+boards. They receive at 2.4 GHz like the others. Their LoRa chip, screen
+and battery circuit are not used.
+
+| Board | Chip | USB socket goes to | Build | Expect |
+|---|---|---|---|---|
+| Heltec WiFi LoRa 32 V4 | ESP32-S3R2 | the chip itself | the ESP32-S3 build, as for a XIAO S3 | the same as a XIAO S3 |
+| Heltec WiFi LoRa 32 V3 | ESP32-S3FN8 | a CP2102 serial chip | ESP32-S3, serial link at 921600 baud | 2 to 3 captures a second in place of 15 to 20 |
+| Heltec WiFi LoRa 32 V2 | ESP32-D0 (the original ESP32) | a CP2102 serial chip | ESP32, serial link at 921600 baud | the same slow link, and none of this project's added commands |
+
+The flasher tells which build a board needs from its chip and from whether
+the port is a serial chip, and the page tries 2 Mbaud, 921600 and 1 Mbaud
+when it connects through one.
 
 Two receiver images can be flashed from the Firmware tab:
 
@@ -308,7 +322,7 @@ signal generator (a separate implementation of each signal, in
 
 ## Checks
 
-71 tests run on every push ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
+72 tests run on every push ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
 To run them yourself, see [Run your own copy](#run-your-own-copy). In groups:
 
 | Group | What is checked |

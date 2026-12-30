@@ -50,6 +50,7 @@ from hw_baseline import Link  # noqa: E402  (the same port handling as the basel
 
 RATE_CODES = [80000000, 40000000, 20000000, 10000000, 8000000, 4000000, 16000000, 32000000, 10666667, 6400000]
 N = 16380
+BAUDS = (2000000, 921600, 1000000)      # the rates a board's UART may run at; the same ones the page tries
 # LTE downlink bands a 1.85 to 2.75 GHz receiver can reach: 3 (Europe, Asia), 2/25 (Americas), 1 and 66 (2.1 GHz), 40, and 7/38/41 (2.5 to 2.7 GHz)
 LTE_BANDS = [(1805, 1880), (1930, 1995), (2110, 2200), (2300, 2400), (2496, 2690)]
 PARTS = ("firmware", "ant", "bt", "coded", "lte")
@@ -427,7 +428,7 @@ def main():
     ap.add_argument("--lte", default="", help="LTE carriers to record, whole MHz, comma-separated (default: scan for them)")
     ap.add_argument("--scale", type=float, default=1.0, help="more or fewer captures (default 1)")
     ap.add_argument("--pin", type=int, default=None, help="the spare pin the firmware checks wait on and pulse (default: the first the board lists). Leave it unconnected")
-    ap.add_argument("--baud", type=int, default=2000000)
+    ap.add_argument("--baud", type=int, default=None, help="the serial rate, for a board behind a USB-to-serial chip (default: 2000000, then 921600 and 1000000 are tried)")
     ap.add_argument("--out", default=str(ROOT / "captures"), help="where the captures go (default: captures/, which git ignores)")
     ap.add_argument("--log", default=str(ROOT / "hardware-log"), help="where the report goes (default: hardware-log/)")
     ap.add_argument("--no-decode", action="store_true", help="do not run node over the captures afterwards")
@@ -447,12 +448,30 @@ def main():
     else:
         if not a.port:
             sys.exit('which port?  e.g.  python tools/hw_collect.py COM7 --label "XIAO ESP32-C5"')
-        try:
-            link = Link(a.port, a.baud)
-        except ImportError:
-            sys.exit("pyserial is not installed:  python -m pip install pyserial")
-        except Exception as e:  # serial.SerialException: port missing, busy, no permission
-            sys.exit(f"could not open {a.port}: {e}\n(close the web page and any serial monitor first: one program per port)")
+        # A board on its own USB answers at any rate. One behind a USB-to-serial chip (a Heltec V3 or V2) answers only at
+        # the rate its firmware's UART runs at: ESP-SDR's 2 Mbaud, this project's bridge builds' 921600, or 1 Mbaud.
+        link = None
+        for baud in ([a.baud] if a.baud else BAUDS):
+            try:
+                link = Link(a.port, baud)
+            except ImportError:
+                sys.exit("pyserial is not installed:  python -m pip install pyserial")
+            except Exception as e:  # serial.SerialException: port missing, busy, no permission, or a rate the serial chip refuses
+                if a.baud or baud == BAUDS[0]:
+                    sys.exit(f"could not open {a.port}: {e}\n(close the web page and any serial monitor first: one program per port)")
+                print(f"note  {a.port} would not open at {baud} baud: {e}")
+                link = None
+                continue
+            try:
+                link.sync_any()
+                if baud != BAUDS[0]:
+                    print(f"note  the board answers at {baud} baud (through a USB-to-serial chip): a full capture takes about {N * 2 * 10 / baud:.2f} s to arrive")
+                break
+            except TimeoutError:
+                link.s.close()
+                link = None
+        if link is None:
+            sys.exit(f"FAIL  the port opened, but nothing on it speaks ESP-SDR at {a.baud or ', '.join(map(str, BAUDS))} baud. To see what it does say:  python tools/hw_baseline.py {a.port} --probe")
     say = print
     node = None if a.no_decode else shutil.which("node")
     if not node and not a.no_decode:
@@ -474,7 +493,7 @@ def main():
     log_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{slug}-{stamp}"
     report = {"kind": "ya-esp32-sdr-collect", "format": 1, "addresses": "none", "label": a.label, "when": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-              "host": {"os": platform.platform(), "python": platform.python_version(), "node": None}, "dtr_asserted": getattr(link, "dtr", False),
+              "host": {"os": platform.platform(), "python": platform.python_version(), "node": None}, "dtr_asserted": getattr(link, "dtr", False), "baud": link.s.baudrate,
               "board": identity, "firmware": None, "skipped": [], "decoders": [], "lte_scan": None, "captures": None, "private_files": []}
     if node:
         try:

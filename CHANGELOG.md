@@ -2,6 +2,35 @@
 
 ## [Unreleased] — task-first layout
 
+### Heltec WiFi LoRa 32 V2, V3 and V4: the 2.4 GHz receiver
+
+- **Two new builds of the receiver** for boards whose USB socket goes
+  through a USB-to-serial chip: `esp32s3bridge` (Heltec V3) and
+  `esp32bridge` (Heltec V2, the original ESP32, which this project had not
+  built before). Their serial link starts at 921600 baud, the fastest a
+  plain CP2102 offers; stock ESP-SDR starts at 2 Mbaud. No code is changed:
+  they are build profiles in `firmware/sdr-xw` (change 7 in its
+  `CHANGES.md`). The Heltec V4 is an ESP32-S3 on its own USB and takes the
+  existing ESP32-S3 build.
+- **The page connects through a serial chip.** When the port is not
+  Espressif's own USB it tries 2 Mbaud, 921600 and 1 Mbaud until the board
+  answers, says which in the console and on *Settings → Board*, and tries
+  that one first the next time (kept in this browser as `linkbaud`). A
+  board on its own USB connects exactly as before.
+- **The flasher picks the build by chip and by port.** An ESP32-S3 behind
+  a serial chip gets the 921600 build; on its own USB, the usual one. If
+  the serial-chip build has not been made yet it says so and writes
+  nothing.
+- **A build that is missing no longer hides the others.** A profile added
+  to `firmware/index.json` before the workflow has built it used to make
+  the whole image unavailable on the Firmware tab. Now the card says which
+  build is missing and offers the rest. The workflow's own check still
+  refuses to publish anything short of the full set.
+- `tools/hw_collect.py` tries the same three rates.
+- **Not run on a Heltec, and the two builds are not compiled yet.** The
+  boards' LoRa chip, screen and battery circuit are not used. A sub-GHz
+  sweep with the LoRa chip is planned and is not in this change.
+
 ### Four decoders, and a collection run for real boards
 
 - **ANT+ sensors** (new decoder). Heart-rate straps, power meters and the

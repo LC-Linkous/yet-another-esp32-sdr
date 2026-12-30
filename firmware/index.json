@@ -27,7 +27,7 @@
    "id": "sdr-xw",
    "name": "SDR receiver, ya-esp32-sdr build",
    "kind": "sdr",
-   "summary": "ESP-SDR at the same pinned commit with this project's additions: capture details (gain used, board clock), board health and a stored label, waiting on the board for a signal, and captures at a chosen time or on a pin. Each is off unless the page asks for it, so another client sees the stock protocol. Built from the copy of ESP-SDR's source kept in this repository.",
+   "summary": "ESP-SDR at the same pinned commit with this project's additions: capture details (gain used, board clock), board health and a stored label, waiting on the board for a signal, and captures at a chosen time or on a pin. Each is off unless the page asks for it, so another client sees the stock protocol. Built from the copy of ESP-SDR's source kept in this repository. Also built for boards whose USB socket goes through a USB-to-serial chip (the Heltec WiFi LoRa 32 V3 and V2), with the serial link at 921600 baud.",
    "licence": "GPL-3.0-or-later",
    "derived": true,
    "source": {
@@ -38,10 +38,12 @@
     "changes": "firmware/sdr-xw/CHANGES.md"
    },
    "profiles": [
+    "esp32bridge",
     "esp32c3",
     "esp32c5",
     "esp32c6",
-    "esp32s3"
+    "esp32s3",
+    "esp32s3bridge"
    ],
    "release_tag": "firmware-sdr-xw-3ab3b65",
    "path": "sdr-xw"
@@ -121,5 +123,55 @@
    }
   }
  ],
- "planned": []
+ "planned": [],
+ "links": {
+  "about": "Which build of an image goes on a board when a chip has more than one. 'usb': the socket goes to the chip itself. 'bridge': it goes through a USB-to-serial chip, which the flasher tells from the port's USB vendor (anything but Espressif's own).",
+  "bridge": {
+   "esp32s3": "esp32s3bridge",
+   "esp32": "esp32bridge"
+  },
+  "bridge_baud": 921600
+ },
+ "boards": [
+  {
+   "name": "Seeed XIAO ESP32-S3, XIAO ESP32-C3, XIAO ESP32-C5, XIAO ESP32-C6",
+   "link": "usb",
+   "profiles": [
+    "esp32s3",
+    "esp32c3",
+    "esp32c5",
+    "esp32c6"
+   ],
+   "tested": true
+  },
+  {
+   "name": "Heltec WiFi LoRa 32 V4",
+   "chip": "ESP32-S3R2",
+   "link": "usb",
+   "profiles": [
+    "esp32s3"
+   ],
+   "tested": false
+  },
+  {
+   "name": "Heltec WiFi LoRa 32 V3",
+   "chip": "ESP32-S3FN8",
+   "link": "bridge",
+   "bridge": "CP2102",
+   "profiles": [
+    "esp32s3bridge"
+   ],
+   "tested": false
+  },
+  {
+   "name": "Heltec WiFi LoRa 32 V2",
+   "chip": "ESP32-D0",
+   "link": "bridge",
+   "bridge": "CP2102",
+   "profiles": [
+    "esp32bridge"
+   ],
+   "tested": false
+  }
+ ]
 }

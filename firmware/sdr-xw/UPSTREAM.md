@@ -54,7 +54,7 @@ only at the top of a repository.
 2. **Against ESPARGOS's repository.** The firmware workflow checks ESP-SDR
    out at the commit and requires the recorded hashes to be its files'
    hashes (`node tools/xw_source.mjs --verify <checkout>`), then repeats
-   check 1. So the 162 unchanged files are proven to be theirs, and the ones
+   check 1. So the 161 unchanged files are proven to be theirs, and the ones
    that differ are exactly those `CHANGES.md` lists. A build is published
    only if that passes.
 3. **Their own tests** (`python3 -m unittest discover -s tests`) are run on

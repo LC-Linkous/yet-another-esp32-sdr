@@ -140,6 +140,15 @@ export const PROTOCOL_BASELINE = 6;
 export const LABEL_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,23}$/;
 
 // Rate code table from the firmware protocol doc.
+/** Espressif's USB vendor number: a port with it is the chip's own USB, with no serial chip between. */
+export const ESPRESSIF_USB_VENDOR = 0x303a;
+/** Rates tried on a port that is a USB-to-serial chip: ESP-SDR's own, this project's builds for slow serial chips, and the one ESP-SDR's viewer can switch a board to. */
+export const LINK_BAUDS = [2000000, 921600, 1000000];
+/** The rates in the order to try them: the one that worked last time on this kind of serial chip first. */
+export const linkRates = remembered => (LINK_BAUDS.includes(remembered) ? [remembered, ...LINK_BAUDS.filter(b => b !== remembered)] : [...LINK_BAUDS]);
+const BAUD_KEY = 'ya-esp32-sdr.linkbaud';
+function rememberedBaud(key) { try { return JSON.parse(globalThis.localStorage?.getItem(BAUD_KEY) || '{}')[key] ?? null; } catch { return null; } }
+function rememberBaud(key, baud) { try { const all = JSON.parse(globalThis.localStorage?.getItem(BAUD_KEY) || '{}'); all[key] = baud; globalThis.localStorage?.setItem(BAUD_KEY, JSON.stringify(all)); } catch { /* storage off: asked again next time */ } }
 export const RATE_CODES = [80000000, 40000000, 20000000, 10000000, 8000000, 4000000, 16000000, 32000000, 10666667, 6400000];
 
 /**
@@ -177,6 +186,8 @@ export class EspSdr {
     this.frequency = null; this.gainSetting = null;
     this.hasGpio = false; this.gpioPins = [];
     this.onLog = () => {};
+    this.link = null;                                  // how the port reaches the chip: { kind: 'usb' | 'bridge', baud, usbVendor, usbProduct }
+    this.linkSyncMs = 1500;                            // connect(): how long to wait for an answer at each rate tried on a USB-to-serial chip
     this.resetPulseMs = 120; this.bootWaitMs = 1500;   // reset(): EN low time, then time for the firmware to boot
   }
 
@@ -305,9 +316,9 @@ export class EspSdr {
 
   // Resync after a port open (which may reset the board) by sending a unique
   // marker and discarding everything up to its echo.
-  async _sync() {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const marker = 'SYNC ' + Date.now(), deadline = performance.now() + 2000;
+  async _sync(attempts = 3, waitMs = 2000) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const marker = 'SYNC ' + Date.now(), deadline = performance.now() + waitMs;
       await this._cmd('\n' + marker);
       let w = '';
       try {
@@ -380,14 +391,42 @@ export class EspSdr {
     if (!navigator.serial) throw new Error('This browser has no Web Serial. Use Chrome or Edge on a laptop or desktop.');
     if (!isSecureContext) throw new Error('Serve this page over HTTPS or localhost.');
     const port = await navigator.serial.requestPort();
-    await port.open({ baudRate: 2000000, bufferSize: 131072, flowControl: 'none' });
-    this.port = port;
-    this.reader = port.readable.getReader();
-    this.writer = port.writable.getWriter();
-    this.queue = []; this.queued = 0; this.failed = null;
-    this.pumping = this._pump();
-    await this._sync();
-    return this._negotiate();
+    // What the port is. Espressif's own USB is the chip itself, where the baud rate means nothing. Anything else is a
+    // USB-to-serial chip in front of the chip's UART, and then both ends must agree on a rate: ESP-SDR starts at
+    // 2 Mbaud, builds for slow serial chips (this project's "bridge" builds) at 921600, and 1 Mbaud is what ESP-SDR's
+    // own viewer can switch to. Each is tried until the board answers; the one that worked is tried first next time.
+    let usb = {}; try { usb = port.getInfo?.() || {}; } catch { /* a port that does not say */ }
+    const bridge = usb.usbVendorId != null && usb.usbVendorId !== ESPRESSIF_USB_VENDOR, key = `${usb.usbVendorId}:${usb.usbProductId}`;
+    const rates = bridge ? linkRates(rememberedBaud(key)) : [LINK_BAUDS[0]];
+    let lastError = null;
+    for (const [i, baudRate] of rates.entries()) {
+      try {
+        await port.open({ baudRate, bufferSize: 131072, flowControl: 'none' });
+      } catch (e) {
+        if (!bridge || /already open|in use/i.test(String(e.message))) throw e;      // a rate the serial chip refuses is one more to pass over; a port that is taken is not
+        lastError = e; this.onLog(`[link] ${baudRate} baud: the port would not open at that rate`); continue;
+      }
+      this.port = port;
+      this.reader = port.readable.getReader();
+      this.writer = port.writable.getWriter();
+      this.queue = []; this.queued = 0; this.failed = null;
+      this.pumping = this._pump();
+      try {
+        await this._sync(bridge ? 2 : 3, bridge ? this.linkSyncMs : 2000);      // a board behind a serial chip may be restarting (opening the port can reset it): two tries of 1.5 s cover that
+        this.link = { kind: bridge ? 'bridge' : 'usb', baud: bridge ? baudRate : null, usbVendor: usb.usbVendorId ?? null, usbProduct: usb.usbProductId ?? null };
+        if (bridge) { rememberBaud(key, baudRate); this.onLog(`[link] through a USB-to-serial chip at ${baudRate} baud${baudRate < 2000000 ? `: a full capture takes about ${(32760 * 10 / baudRate).toFixed(2)} s to arrive` : ''}`); }
+        return await this._negotiate();
+      } catch (e) {
+        lastError = e;
+        if (!bridge || i === rates.length - 1 || !/Could not sync/.test(String(e.message))) { if (bridge && /Could not sync/.test(String(e.message))) e.message = `The board did not answer at ${rates.join(', ')} baud. ` + e.message.replace('Unplug the XIAO and plug it back in', 'Tap its RESET button, or unplug it and plug it back in'); throw e; }
+        this.onLog(`[link] no answer at ${baudRate} baud, trying ${rates[i + 1]}`);
+        // let go of the port to open it again at the next rate
+        try { await this.reader.cancel(); } catch {} try { await this.pumping; } catch {} try { this.reader.releaseLock(); } catch {} this.reader = null;
+        try { this.writer.releaseLock(); } catch {} this.writer = null;
+        try { await port.close(); } catch {} this.port = null;
+      }
+    }
+    throw lastError || new Error('Could not open the port.');
   }
 
   async _negotiate() {
@@ -477,7 +516,7 @@ export class EspSdr {
       try { await this._cmd('XW_LABEL?'); const m = /^XW_LABEL (\S+)$/.exec(await this._line()); this.label = m && m[1] !== '-' ? m[1] : null; if (this.label) this.onLog('← this board is labelled ' + this.label); }
       catch { /* a label is optional */ }
     }
-    return { identity: info, label: this.label, capture_details: this.xwMeta, protocol: this.protocol, build: this.build, family: this.family, device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins };
+    return { link: this.link, identity: info, label: this.label, capture_details: this.xwMeta, protocol: this.protocol, build: this.build, family: this.family, device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins };
   }
 
   async disconnect() {

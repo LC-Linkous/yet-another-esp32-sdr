@@ -20,8 +20,8 @@ name: Build firmware
 # so one failing does not hold back the others.
 #
 # Runs by hand (Actions tab -> Build firmware -> Run workflow) and when the
-# index, a firmware source or this file changes. Nineteen builds (five images,
-# three or four chips each), about 10 to 15 minutes each on a cold cache, run side by side.
+# index, a firmware source or this file changes. Twenty-one builds (five images,
+# three to six builds each), about 10 to 15 minutes each on a cold cache, run side by side.
 
 on:
   workflow_dispatch:

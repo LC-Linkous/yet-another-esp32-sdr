@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.68.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.68.0">
+<script src="js/look.js?v=1.69.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.69.0">
 </head>
 <body>
 <div class="wrap">
@@ -136,6 +136,22 @@ node tools/serve.mjs</pre>
     <li><strong>The ranges for the S3, C5 and C3 were measured by ESPARGOS.</strong> The C6's is from this project's readings of 28 December 2026.</li>
     <li><strong>5 GHz needs a C5.</strong> With one, <em>Scan 5 GHz</em> and <em>Decode 5 GHz Wi-Fi</em> unlock.</li>
     <li><strong>The C6 is the newest here</strong>, and the least tried.</li>
+  </ul>
+  <h3>Built for, not yet run: Heltec WiFi LoRa 32</h3>
+  <div class="tablewrap">
+    <table class="facts-table">
+      <thead><tr><th>Board</th><th>Chip</th><th>USB socket goes to</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>V4</td><td>ESP32-S3R2</td><td>the chip itself</td><td>the same as a XIAO S3</td></tr>
+        <tr><td>V3</td><td>ESP32-S3FN8</td><td>a CP2102 serial chip</td><td>2 to 3 captures a second, at 921600 baud</td></tr>
+        <tr><td>V2</td><td>ESP32-D0</td><td>a CP2102 serial chip</td><td>the same slow link; none of the added commands</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li><strong>They receive at 2.4 GHz only.</strong> The LoRa chip, screen and battery circuit are not used.</li>
+    <li><strong>Flash <em>SDR receiver, ya-esp32-sdr build</em>.</strong> The flasher picks the right build from the chip and the port.</li>
+    <li><strong>Nobody has run one with this project yet.</strong></li>
   </ul>
   <details class="more"><summary>What was run on each, and when</summary>
     <div class="tablewrap">

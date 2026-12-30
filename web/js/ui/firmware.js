@@ -9,15 +9,27 @@
  * a target, a flash size and a list of parts { name, offset, size, sha256 }.
  */
 
-/** The variant of a manifest built for an ESP-IDF target ("esp32c5"), or null. */
-export function variantFor(manifest, target) {
-  for (const [id, v] of Object.entries(manifest?.variants || {})) if (v.target === target) return { id, ...v };
-  return null;
+/** How a board's USB socket reaches its chip, from the port's USB vendor: 'usb' for Espressif's own (the chip itself), 'bridge' for anything else (a USB-to-serial chip). Null when the port does not say. */
+export const ESPRESSIF_USB = 0x303a;
+export const linkOf = usbVendorId => (usbVendorId == null ? null : usbVendorId === ESPRESSIF_USB ? 'usb' : 'bridge');
+
+/**
+ * The variant of a manifest built for an ESP-IDF target ("esp32c5"), or null.
+ * A chip can have two builds: the plain one, named as its target, and one for boards whose socket goes through a
+ * USB-to-serial chip (its serial link starts slower). `links` is firmware/index.json's table of the second kind
+ * ({ bridge: { esp32s3: 'esp32s3bridge' } }) and `link` what the port is ('usb', 'bridge' or null). Through a bridge
+ * the bridge build is taken when there is one; otherwise the plain build; and when only one of the two exists, that one.
+ */
+export function variantFor(manifest, target, { link = null, links = null } = {}) {
+  const all = Object.entries(manifest?.variants || {}).filter(([, v]) => v.target === target).map(([id, v]) => ({ id, ...v }));
+  if (!all.length) return null;
+  const bridgeId = links?.bridge?.[target], bridge = all.find(v => v.id === bridgeId), plain = all.find(v => v.id === target) || all.find(v => v !== bridge);
+  return (link === 'bridge' ? bridge || plain : plain || bridge) || all[0];
 }
 
-/** "ESP32-C3, ESP32-C5 and ESP32-S3" for a list of targets or profile ids. */
+/** "ESP32-C3, ESP32-C5 and ESP32-S3" for a list of targets or profile ids. A profile for boards with a USB-to-serial chip ("esp32s3bridge") is named as its chip, "through a serial chip". */
 export function chipNames(ids) {
-  const names = ids.map(t => 'ESP32' + (t.slice(5) ? '-' + t.slice(5).toUpperCase() : ''));
+  const names = ids.map(t => { const bridge = /bridge$/.test(t), chip = bridge ? t.slice(0, -6) : t; return 'ESP32' + (chip.slice(5) ? '-' + chip.slice(5).toUpperCase() : '') + (bridge ? ' through a serial chip' : ''); });
   return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 }
 
@@ -32,11 +44,13 @@ export const stampFor = image => image?.source?.commit && !image.source.path ? i
  *  repository that built them, which only the build itself knows. */
 export const bundled = image => !!(image?.source?.commit && image.source.path);
 
+/** Profiles the index lists for an image that this build set has no build for (a profile added since the workflow last ran). The page says so and goes on offering the rest; the workflow's own check (tools/firmware_check.mjs) accepts nothing short of the full set. */
+export const missingBuilds = (manifest, image) => (image?.profiles || []).filter(p => !Object.keys(manifest?.variants || {}).includes(p));
+
 export function manifestProblems(manifest, image) {
   const out = [];
   if (!manifest || manifest.schema_version !== 1 || !manifest.variants) return ['not a schema-1 firmware manifest'];
   const have = Object.keys(manifest.variants);
-  for (const p of image?.profiles || []) if (!have.includes(p)) out.push(`no build for ${p}`);
   for (const [id, v] of Object.entries(manifest.variants)) {
     if (!/^esp32[a-z0-9]*$/.test(v.target || '')) out.push(`${id}: bad target`);
     const mb = /^(\d+)MB$/.exec(v.flash_size || ''), limit = mb ? Number(mb[1]) * 1024 * 1024 : 0;

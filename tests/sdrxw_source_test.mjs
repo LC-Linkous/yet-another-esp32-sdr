@@ -16,7 +16,7 @@ const root = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8'
 // ---- the copy matches its record ----
 assert.deepEqual(checkCopy(record), [], 'firmware/sdr-xw matches upstream-files.json');
 assert.equal(Object.keys(record.files).length, 172, 'every file upstream has at the commit');
-assert.equal(record.changed.length, 10); assert.deepEqual(record.added, ['main/common/xw_health.c', 'main/common/xw_health.h', 'main/common/xw_when.h']);
+assert.equal(record.changed.length, 11); assert.deepEqual(record.added, ['main/common/xw_health.c', 'main/common/xw_health.h', 'main/common/xw_when.h', 'sdkconfig.defaults.esp32bridge', 'sdkconfig.defaults.esp32s3bridge']);
 
 // ---- one commit, named the same everywhere ----
 const index = JSON.parse(root('firmware/index.json')), pin = JSON.parse(root('tools/upstream_watch.json'));
@@ -45,13 +45,13 @@ for (const path of record.added) assert.ok(/Copyright \(C\) 2026 LC Linkous/.tes
 {
   const changes = read('CHANGES.md');
   const entries = changes.split(/\n(?=## \d+\. )/).slice(1), named = new Set();
-  assert.equal(entries.length, 6);
+  const N = 7; assert.equal(entries.length, N);
   entries.forEach((entry, i) => {
-    assert.ok(entry.startsWith(`## ${6 - i}. `), 'newest first, numbered');
+    assert.ok(entry.startsWith(`## ${N - i}. `), 'newest first, numbered');
     const files = entry.slice(entry.lastIndexOf('\nFiles: ')).split('\n## ')[0];
-    assert.ok(files.startsWith('\nFiles: '), `entry ${6 - i} lists its files`);
+    assert.ok(files.startsWith('\nFiles: '), `entry ${N - i} lists its files`);
     for (const m of files.matchAll(/`([^`]+)`/g)) named.add(m[1]);
-    assert.ok(new RegExp(`^\\| ${6 - i} \\|`, 'm').test(changes), `entry ${6 - i} has a row in the table`);
+    assert.ok(new RegExp(`^\\| ${N - i} \\|`, 'm').test(changes), `entry ${N - i} has a row in the table`);
   });
   assert.deepEqual([...named].sort(), [...record.changed, ...record.added].sort(), 'the entries name exactly the files recorded as changed or added');
   assert.ok(!/patches\//.test(changes) && !/patches\//.test(read('UPSTREAM.md')), 'no patch files: the directory is the source and this file is the record');
