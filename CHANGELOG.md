@@ -14,6 +14,11 @@
   and that a Decoded cell's count is the one in the file.
 - The data is `docs/band-chart.json`. `node tools/band_chart.mjs --write`
   redraws both charts from it; without `--write` it checks they match.
+- **An antenna table sits under the chart**: the two Seeed FPC antennas used
+  with the XIAO boards and two bought for tests (YIC ATIF2458G-3010, Molex
+  1461539150), with each maker's bands, gain, match and connector, and what
+  each means here. Every figure is the maker's or seller's, linked to its
+  page; none is measured here. It comes from the same data file.
 - It starts from the self-test runs of December 6 to 22: the C3, S3 and C5
   have results, the C6 and the three Heltec boards have none yet.
 

@@ -143,6 +143,17 @@ project builds on their work:
 - **Not tested**: nothing recorded for this board and band.
 - **No radio**: the board has no radio for this band.
 
+### Antennas
+
+| Antenna | Used with | Bands | Gain | Match | Connector and size | For this project |
+|---|---|---|---|---|---|---|
+| [Seeed FPC Antenna A-01](https://www.seeedstudio.com/FPC-Antenna-A-01-for-XIAO-ESP32C3-C5-p-6439.html) | XIAO ESP32-C3, XIAO ESP32-C5 | 2400 to 2500 MHz, 5100 to 5900 MHz | 2.16 dBi at 2450 MHz, 2.80 dBi at 5420 MHz | VSWR 3:1 at most | I-PEX 1, 80 mm cable, 40 × 20 mm | Covers 5 GHz, so it suits the C5 and a 2nd-harmonic test at 5 GHz. Nothing is stated above 5.9 GHz. |
+| [Seeed FPC Antenna A-02](https://www.seeedstudio.com/2-4GHz-FPC-Antenna-1-16dBi-for-XIAO-ESP32S3-p-6440.html) | XIAO ESP32-S3 | 2400 to 2500 MHz | 0.32 dBi at 2450 MHz, 1.16 dBi at 2500 MHz | VSWR 4.5:1 at most | I-PEX 1, 65 mm cable, 37.4 × 17.5 mm | 2.4 GHz only: for a harmonic test on the S3, fit one of the antennas below, or the result is mostly the antenna's. |
+| [YIC ATIF2458G-3010](https://www.digikey.com/en/products/detail/yic/ATIF2458G-3010/21804188) | Bought for tests, not run yet | 2400 to 2500 MHz, 5150 to 5850 MHz | 3 dBi (one figure for both bands) | VSWR 2 | I-PEX MHF1 (U.FL), 60 mm cable | A second 2.4 and 5 GHz antenna, to tell an antenna's effect from a board's. |
+| [Molex 1461539150](https://www.digikey.com/en/products/detail/molex/1461539150/17630204) | Bought for tests, not run yet | 2400 to 2500 MHz, 5150 to 5850 MHz, 5925 to 7125 MHz | 2.4 dBi (one figure for all bands) | Return loss -10 dB | MHF1, 150 mm cable, adhesive | The only one here specified for 6 GHz: the antenna for 3rd-harmonic tests (5925 to 7125 MHz). |
+
+Every figure is the maker's or the seller's, from the linked page; none has been measured here. Pages read December 31, 2026.
+
 Updated December 31, 2026, from the runs in [`hardware-log/`](hardware-log/README.md). The data is [`docs/band-chart.json`](docs/band-chart.json); `node tools/band_chart.mjs --write` redraws this chart from it.
 <!-- band-chart:end -->
 

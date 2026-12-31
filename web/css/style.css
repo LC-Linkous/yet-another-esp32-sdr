@@ -620,6 +620,8 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .band-none .bandstate, .band-not-received .bandstate, .bandstate.band-none, .bandstate.band-not-received { color: var(--text); }
 .band-harmonic .bandstate, .bandstate.band-harmonic { color: var(--yellow, var(--text)); }
 .band-untested .bandstate, .band-no-radio .bandstate, .bandstate.band-untested, .bandstate.band-no-radio { color: var(--faint); font-weight: 400; }
+.antchart th[scope="row"] { text-transform: none; letter-spacing: 0; font-family: inherit; font-size: 14px; padding-right: 16px; vertical-align: top; border-bottom: 1px solid var(--line); min-width: 9em; }
+.antchart td { font-size: 13.5px; min-width: 7em; }
 .bandkey { margin: 10px 0 4px; padding-left: 18px; font-size: 13.5px; color: var(--muted); }
 .linkgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 28px; }
 .linkgrid .subhead { margin-top: 0; }

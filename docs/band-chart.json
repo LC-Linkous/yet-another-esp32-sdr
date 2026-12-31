@@ -2,61 +2,332 @@
   "about": "What each board has been seen to do on each band. One cell per board and band; every 'decoded', 'none' and 'not-received' cell names the file in hardware-log/ it rests on. Edit this file, then run: node tools/band_chart.mjs --write   (it rewrites the charts in README.md and web/about.html).",
   "updated": "2026-12-31",
   "states": {
-    "decoded": { "label": "Decoded", "means": "packets with a good checksum (5 GHz Wi-Fi: frame headers whose announced airtime matches) on this board" },
-    "none": { "label": "Tried, none found", "means": "the decoder ran on this board and found nothing; often there was no such device nearby" },
-    "not-received": { "label": "Not received", "means": "tuned there and captured, nothing decoded; the chip is not known to receive there" },
-    "harmonic": { "label": "To test by harmonic", "means": "outside the chip's tuning range; a 2nd or 3rd harmonic response may reach it. Not tried yet" },
-    "untested": { "label": "Not tested", "means": "nothing recorded for this board and band" },
-    "no-radio": { "label": "No radio", "means": "the board has no radio for this band" }
+    "decoded": {
+      "label": "Decoded",
+      "means": "packets with a good checksum (5 GHz Wi-Fi: frame headers whose announced airtime matches) on this board"
+    },
+    "none": {
+      "label": "Tried, none found",
+      "means": "the decoder ran on this board and found nothing; often there was no such device nearby"
+    },
+    "not-received": {
+      "label": "Not received",
+      "means": "tuned there and captured, nothing decoded; the chip is not known to receive there"
+    },
+    "harmonic": {
+      "label": "To test by harmonic",
+      "means": "outside the chip's tuning range; a 2nd or 3rd harmonic response may reach it. Not tried yet"
+    },
+    "untested": {
+      "label": "Not tested",
+      "means": "nothing recorded for this board and band"
+    },
+    "no-radio": {
+      "label": "No radio",
+      "means": "the board has no radio for this band"
+    }
   },
   "bands": [
-    { "id": "ble", "title": "BLE", "range": "2402 to 2480 MHz" },
-    { "id": "wifi24", "title": "Wi-Fi 2.4 GHz", "range": "2412 to 2472 MHz" },
-    { "id": "ieee802154", "title": "Zigbee / Thread", "range": "2405 to 2480 MHz" },
-    { "id": "wifi5", "title": "Wi-Fi 5 GHz", "range": "5180 to 5825 MHz" },
-    { "id": "wifi6e", "title": "Wi-Fi 6 GHz", "range": "5955 to 7115 MHz" },
-    { "id": "subghz", "title": "Sub-GHz", "range": "433, 868, 915 MHz" }
+    {
+      "id": "ble",
+      "title": "BLE",
+      "range": "2402 to 2480 MHz"
+    },
+    {
+      "id": "wifi24",
+      "title": "Wi-Fi 2.4 GHz",
+      "range": "2412 to 2472 MHz"
+    },
+    {
+      "id": "ieee802154",
+      "title": "Zigbee / Thread",
+      "range": "2405 to 2480 MHz"
+    },
+    {
+      "id": "wifi5",
+      "title": "Wi-Fi 5 GHz",
+      "range": "5180 to 5825 MHz"
+    },
+    {
+      "id": "wifi6e",
+      "title": "Wi-Fi 6 GHz",
+      "range": "5955 to 7115 MHz"
+    },
+    {
+      "id": "subghz",
+      "title": "Sub-GHz",
+      "range": "433, 868, 915 MHz"
+    }
   ],
   "boards": [
-    { "id": "c3", "name": "ESP32-C3", "cells": {
-      "ble": { "state": "decoded", "note": "53 packets, 33 devices", "date": "2026-12-08", "evidence": "esp32-c3-selftest-20261208-044700.json" },
-      "wifi24": { "state": "none", "note": "802.11b, 4 runs", "date": "2026-12-22", "evidence": "esp32-c3-selftest-20261222-192437.json" },
-      "ieee802154": { "state": "none", "note": "4 runs", "date": "2026-12-22", "evidence": "esp32-c3-selftest-20261222-192437.json" },
-      "wifi5": { "state": "not-received", "note": "0 frames in 5 runs; 2nd harmonic to test", "date": "2026-12-22", "evidence": "esp32-c3-selftest-20261222-192437.json" },
-      "wifi6e": { "state": "harmonic", "note": "3rd" },
-      "subghz": { "state": "no-radio" } } },
-    { "id": "s3", "name": "Seeed XIAO ESP32-S3", "cells": {
-      "ble": { "state": "decoded", "note": "60 packets, 42 devices", "date": "2026-12-08", "evidence": "xiao-esp32-s3-selftest-20261208-045115.json" },
-      "wifi24": { "state": "decoded", "note": "802.11b, 6 frames", "date": "2026-12-06", "evidence": "xiao-esp32-s3-selftest-20261206-222835.json" },
-      "ieee802154": { "state": "none", "note": "4 runs", "date": "2026-12-22", "evidence": "xiao-esp32-s3-selftest-20261222-193400.json" },
-      "wifi5": { "state": "not-received", "note": "0 frames in 5 runs; 2nd harmonic to test", "date": "2026-12-22", "evidence": "xiao-esp32-s3-selftest-20261222-193400.json" },
-      "wifi6e": { "state": "harmonic", "note": "3rd" },
-      "subghz": { "state": "no-radio" } } },
-    { "id": "c5", "name": "Seeed XIAO ESP32-C5", "cells": {
-      "ble": { "state": "decoded", "note": "58 packets, 39 devices", "date": "2026-12-08", "evidence": "xiao-esp32-c5-selftest-20261208-043008.json" },
-      "wifi24": { "state": "decoded", "note": "802.11b, 1 frame", "date": "2026-12-22", "evidence": "xiao-esp32-c5-selftest-20261222-193050.json" },
-      "ieee802154": { "state": "none", "note": "3 runs", "date": "2026-12-22", "evidence": "xiao-esp32-c5-selftest-20261222-193050.json" },
-      "wifi5": { "state": "decoded", "note": "416 frame headers on channel 44", "date": "2026-12-08", "evidence": "xiao-esp32-c5-selftest-20261208-034040.json" },
-      "wifi6e": { "state": "harmonic", "note": "3rd" },
-      "subghz": { "state": "no-radio" } } },
-    { "id": "c6", "name": "Seeed XIAO ESP32-C6", "cells": {
-      "ble": { "state": "untested", "note": "connects; no decoder run recorded" },
-      "wifi24": { "state": "untested" },
-      "ieee802154": { "state": "untested" },
-      "wifi5": { "state": "harmonic", "note": "2nd" },
-      "wifi6e": { "state": "harmonic", "note": "3rd" },
-      "subghz": { "state": "no-radio" } } },
-    { "id": "heltec-v4", "name": "Heltec WiFi LoRa 32 V4", "cells": {
-      "ble": { "state": "untested", "note": "not run yet" }, "wifi24": { "state": "untested" }, "ieee802154": { "state": "untested" },
-      "wifi5": { "state": "harmonic", "note": "2nd" }, "wifi6e": { "state": "harmonic", "note": "3rd" },
-      "subghz": { "state": "untested", "note": "LoRa radio, not in the page yet" } } },
-    { "id": "heltec-v3", "name": "Heltec WiFi LoRa 32 V3", "cells": {
-      "ble": { "state": "untested", "note": "not run yet" }, "wifi24": { "state": "untested" }, "ieee802154": { "state": "untested" },
-      "wifi5": { "state": "harmonic", "note": "2nd" }, "wifi6e": { "state": "harmonic", "note": "3rd" },
-      "subghz": { "state": "untested", "note": "LoRa radio, not in the page yet" } } },
-    { "id": "heltec-v2", "name": "Heltec WiFi LoRa 32 V2", "cells": {
-      "ble": { "state": "untested", "note": "not run yet" }, "wifi24": { "state": "untested" }, "ieee802154": { "state": "untested" },
-      "wifi5": { "state": "harmonic", "note": "2nd" }, "wifi6e": { "state": "harmonic", "note": "3rd" },
-      "subghz": { "state": "untested", "note": "LoRa radio, not in the page yet" } } }
+    {
+      "id": "c3",
+      "name": "ESP32-C3",
+      "cells": {
+        "ble": {
+          "state": "decoded",
+          "note": "53 packets, 33 devices",
+          "date": "2026-12-08",
+          "evidence": "esp32-c3-selftest-20261208-044700.json"
+        },
+        "wifi24": {
+          "state": "none",
+          "note": "802.11b, 4 runs",
+          "date": "2026-12-22",
+          "evidence": "esp32-c3-selftest-20261222-192437.json"
+        },
+        "ieee802154": {
+          "state": "none",
+          "note": "4 runs",
+          "date": "2026-12-22",
+          "evidence": "esp32-c3-selftest-20261222-192437.json"
+        },
+        "wifi5": {
+          "state": "not-received",
+          "note": "0 frames in 5 runs; 2nd harmonic to test",
+          "date": "2026-12-22",
+          "evidence": "esp32-c3-selftest-20261222-192437.json"
+        },
+        "wifi6e": {
+          "state": "harmonic",
+          "note": "3rd"
+        },
+        "subghz": {
+          "state": "no-radio"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "name": "Seeed XIAO ESP32-S3",
+      "cells": {
+        "ble": {
+          "state": "decoded",
+          "note": "60 packets, 42 devices",
+          "date": "2026-12-08",
+          "evidence": "xiao-esp32-s3-selftest-20261208-045115.json"
+        },
+        "wifi24": {
+          "state": "decoded",
+          "note": "802.11b, 6 frames",
+          "date": "2026-12-06",
+          "evidence": "xiao-esp32-s3-selftest-20261206-222835.json"
+        },
+        "ieee802154": {
+          "state": "none",
+          "note": "4 runs",
+          "date": "2026-12-22",
+          "evidence": "xiao-esp32-s3-selftest-20261222-193400.json"
+        },
+        "wifi5": {
+          "state": "not-received",
+          "note": "0 frames in 5 runs; 2nd harmonic to test",
+          "date": "2026-12-22",
+          "evidence": "xiao-esp32-s3-selftest-20261222-193400.json"
+        },
+        "wifi6e": {
+          "state": "harmonic",
+          "note": "3rd"
+        },
+        "subghz": {
+          "state": "no-radio"
+        }
+      }
+    },
+    {
+      "id": "c5",
+      "name": "Seeed XIAO ESP32-C5",
+      "cells": {
+        "ble": {
+          "state": "decoded",
+          "note": "58 packets, 39 devices",
+          "date": "2026-12-08",
+          "evidence": "xiao-esp32-c5-selftest-20261208-043008.json"
+        },
+        "wifi24": {
+          "state": "decoded",
+          "note": "802.11b, 1 frame",
+          "date": "2026-12-22",
+          "evidence": "xiao-esp32-c5-selftest-20261222-193050.json"
+        },
+        "ieee802154": {
+          "state": "none",
+          "note": "3 runs",
+          "date": "2026-12-22",
+          "evidence": "xiao-esp32-c5-selftest-20261222-193050.json"
+        },
+        "wifi5": {
+          "state": "decoded",
+          "note": "416 frame headers on channel 44",
+          "date": "2026-12-08",
+          "evidence": "xiao-esp32-c5-selftest-20261208-034040.json"
+        },
+        "wifi6e": {
+          "state": "harmonic",
+          "note": "3rd"
+        },
+        "subghz": {
+          "state": "no-radio"
+        }
+      }
+    },
+    {
+      "id": "c6",
+      "name": "Seeed XIAO ESP32-C6",
+      "cells": {
+        "ble": {
+          "state": "untested",
+          "note": "connects; no decoder run recorded"
+        },
+        "wifi24": {
+          "state": "untested"
+        },
+        "ieee802154": {
+          "state": "untested"
+        },
+        "wifi5": {
+          "state": "harmonic",
+          "note": "2nd"
+        },
+        "wifi6e": {
+          "state": "harmonic",
+          "note": "3rd"
+        },
+        "subghz": {
+          "state": "no-radio"
+        }
+      }
+    },
+    {
+      "id": "heltec-v4",
+      "name": "Heltec WiFi LoRa 32 V4",
+      "cells": {
+        "ble": {
+          "state": "untested",
+          "note": "not run yet"
+        },
+        "wifi24": {
+          "state": "untested"
+        },
+        "ieee802154": {
+          "state": "untested"
+        },
+        "wifi5": {
+          "state": "harmonic",
+          "note": "2nd"
+        },
+        "wifi6e": {
+          "state": "harmonic",
+          "note": "3rd"
+        },
+        "subghz": {
+          "state": "untested",
+          "note": "LoRa radio, not in the page yet"
+        }
+      }
+    },
+    {
+      "id": "heltec-v3",
+      "name": "Heltec WiFi LoRa 32 V3",
+      "cells": {
+        "ble": {
+          "state": "untested",
+          "note": "not run yet"
+        },
+        "wifi24": {
+          "state": "untested"
+        },
+        "ieee802154": {
+          "state": "untested"
+        },
+        "wifi5": {
+          "state": "harmonic",
+          "note": "2nd"
+        },
+        "wifi6e": {
+          "state": "harmonic",
+          "note": "3rd"
+        },
+        "subghz": {
+          "state": "untested",
+          "note": "LoRa radio, not in the page yet"
+        }
+      }
+    },
+    {
+      "id": "heltec-v2",
+      "name": "Heltec WiFi LoRa 32 V2",
+      "cells": {
+        "ble": {
+          "state": "untested",
+          "note": "not run yet"
+        },
+        "wifi24": {
+          "state": "untested"
+        },
+        "ieee802154": {
+          "state": "untested"
+        },
+        "wifi5": {
+          "state": "harmonic",
+          "note": "2nd"
+        },
+        "wifi6e": {
+          "state": "harmonic",
+          "note": "3rd"
+        },
+        "subghz": {
+          "state": "untested",
+          "note": "LoRa radio, not in the page yet"
+        }
+      }
+    }
+  ],
+  "antennas_about": "Antennas used or bought for this project. Every figure is the maker's or the seller's, read from the page in 'source' on the date in 'read'; none has been measured here. 'here' is what it means for this project.",
+  "antennas": [
+    {
+      "name": "Seeed FPC Antenna A-01",
+      "used": "XIAO ESP32-C3, XIAO ESP32-C5",
+      "bands": "2400 to 2500 MHz, 5100 to 5900 MHz",
+      "gain": "2.16 dBi at 2450 MHz, 2.80 dBi at 5420 MHz",
+      "match": "VSWR 3:1 at most",
+      "fit": "I-PEX 1, 80 mm cable, 40 × 20 mm",
+      "here": "Covers 5 GHz, so it suits the C5 and a 2nd-harmonic test at 5 GHz. Nothing is stated above 5.9 GHz.",
+      "source": "https://www.seeedstudio.com/FPC-Antenna-A-01-for-XIAO-ESP32C3-C5-p-6439.html",
+      "read": "2026-12-31"
+    },
+    {
+      "name": "Seeed FPC Antenna A-02",
+      "used": "XIAO ESP32-S3",
+      "bands": "2400 to 2500 MHz",
+      "gain": "0.32 dBi at 2450 MHz, 1.16 dBi at 2500 MHz",
+      "match": "VSWR 4.5:1 at most",
+      "fit": "I-PEX 1, 65 mm cable, 37.4 × 17.5 mm",
+      "here": "2.4 GHz only: for a harmonic test on the S3, fit one of the antennas below, or the result is mostly the antenna's.",
+      "source": "https://www.seeedstudio.com/2-4GHz-FPC-Antenna-1-16dBi-for-XIAO-ESP32S3-p-6440.html",
+      "read": "2026-12-31"
+    },
+    {
+      "name": "YIC ATIF2458G-3010",
+      "used": "Bought for tests, not run yet",
+      "bands": "2400 to 2500 MHz, 5150 to 5850 MHz",
+      "gain": "3 dBi (one figure for both bands)",
+      "match": "VSWR 2",
+      "fit": "I-PEX MHF1 (U.FL), 60 mm cable",
+      "here": "A second 2.4 and 5 GHz antenna, to tell an antenna's effect from a board's.",
+      "source": "https://www.digikey.com/en/products/detail/yic/ATIF2458G-3010/21804188",
+      "read": "2026-12-31"
+    },
+    {
+      "name": "Molex 1461539150",
+      "used": "Bought for tests, not run yet",
+      "bands": "2400 to 2500 MHz, 5150 to 5850 MHz, 5925 to 7125 MHz",
+      "gain": "2.4 dBi (one figure for all bands)",
+      "match": "Return loss -10 dB",
+      "fit": "MHF1, 150 mm cable, adhesive",
+      "here": "The only one here specified for 6 GHz: the antenna for 3rd-harmonic tests (5925 to 7125 MHz).",
+      "source": "https://www.digikey.com/en/products/detail/molex/1461539150/17630204",
+      "read": "2026-12-31"
+    }
   ]
 }

@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.77.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.77.0">
+<script src="js/look.js?v=1.78.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.78.0">
 </head>
 <body>
 <div class="wrap">
@@ -143,6 +143,19 @@ node tools/serve.mjs</pre>
       <li><span class="bandstate band-untested">Not tested</span>: nothing recorded for this board and band.</li>
       <li><span class="bandstate band-no-radio">No radio</span>: the board has no radio for this band.</li>
   </ul>
+  <h3 class="subhead">Antennas</h3>
+  <div class="tablewrap">
+    <table class="facts-table antchart">
+      <thead><tr><th scope="col">Antenna</th><th scope="col">Used with</th><th scope="col">Bands</th><th scope="col">Gain</th><th scope="col">Match</th><th scope="col">Connector and size</th><th scope="col">For this project</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><a href="https://www.seeedstudio.com/FPC-Antenna-A-01-for-XIAO-ESP32C3-C5-p-6439.html" rel="noopener">Seeed FPC Antenna A-01</a></th><td>XIAO ESP32-C3, XIAO ESP32-C5</td><td>2400 to 2500 MHz, 5100 to 5900 MHz</td><td>2.16 dBi at 2450 MHz, 2.80 dBi at 5420 MHz</td><td>VSWR 3:1 at most</td><td>I-PEX 1, 80 mm cable, 40 × 20 mm</td><td>Covers 5 GHz, so it suits the C5 and a 2nd-harmonic test at 5 GHz. Nothing is stated above 5.9 GHz.</td></tr>
+        <tr><th scope="row"><a href="https://www.seeedstudio.com/2-4GHz-FPC-Antenna-1-16dBi-for-XIAO-ESP32S3-p-6440.html" rel="noopener">Seeed FPC Antenna A-02</a></th><td>XIAO ESP32-S3</td><td>2400 to 2500 MHz</td><td>0.32 dBi at 2450 MHz, 1.16 dBi at 2500 MHz</td><td>VSWR 4.5:1 at most</td><td>I-PEX 1, 65 mm cable, 37.4 × 17.5 mm</td><td>2.4 GHz only: for a harmonic test on the S3, fit one of the antennas below, or the result is mostly the antenna's.</td></tr>
+        <tr><th scope="row"><a href="https://www.digikey.com/en/products/detail/yic/ATIF2458G-3010/21804188" rel="noopener">YIC ATIF2458G-3010</a></th><td>Bought for tests, not run yet</td><td>2400 to 2500 MHz, 5150 to 5850 MHz</td><td>3 dBi (one figure for both bands)</td><td>VSWR 2</td><td>I-PEX MHF1 (U.FL), 60 mm cable</td><td>A second 2.4 and 5 GHz antenna, to tell an antenna's effect from a board's.</td></tr>
+        <tr><th scope="row"><a href="https://www.digikey.com/en/products/detail/molex/1461539150/17630204" rel="noopener">Molex 1461539150</a></th><td>Bought for tests, not run yet</td><td>2400 to 2500 MHz, 5150 to 5850 MHz, 5925 to 7125 MHz</td><td>2.4 dBi (one figure for all bands)</td><td>Return loss -10 dB</td><td>MHF1, 150 mm cable, adhesive</td><td>The only one here specified for 6 GHz: the antenna for 3rd-harmonic tests (5925 to 7125 MHz).</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">Every figure is the maker's or the seller's, from the linked page; none has been measured here. Pages read December 31, 2026.</p>
   <p class="hint">Updated December 31, 2026, from the runs in <code>hardware-log/</code>. The data is <code>docs/band-chart.json</code>.</p>
 <!-- band-chart:end -->
   <h3 class="subhead">The boards</h3>

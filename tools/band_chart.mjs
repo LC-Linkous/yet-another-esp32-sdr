@@ -34,22 +34,34 @@ export function problems(chart, has = () => true) {
       }
     }
   }
+  for (const a of chart.antennas || []) {
+    for (const k of ['name', 'used', 'bands', 'gain', 'match', 'fit', 'here']) if (!a[k]) out.push(`antenna ${a.name || '?'}: no "${k}"`);
+    if (!/^https:\/\//.test(a.source || '')) out.push(`antenna ${a.name || '?'}: no https source for its figures`);
+    if (!/^\d{4}-\d\d-\d\d$/.test(a.read || '')) out.push(`antenna ${a.name || '?'}: no date its source was read`);
+  }
   return out;
 }
+const ANT_COLS = [['Antenna', 'name'], ['Used with', 'used'], ['Bands', 'bands'], ['Gain', 'gain'], ['Match', 'match'], ['Connector and size', 'fit'], ['For this project', 'here']];
+const ANT_NOTE = 'Every figure is the maker\'s or the seller\'s, from the linked page; none has been measured here.';
 const cellText = (chart, c) => ({ label: chart.states[c.state].label, detail: [c.note, c.date ? monthFirst(c.date) : null].filter(Boolean).join(', ') });
 
 export function markdown(chart) {
   const head = `| Board | ${chart.bands.map(b => `${b.title}<br><sub>${b.range}</sub>`).join(' | ')} |`, rule = `|---|${chart.bands.map(() => '---').join('|')}|`;
   const rows = chart.boards.map(b => `| **${b.name}** | ${chart.bands.map(x => { const t = cellText(chart, b.cells[x.id]); return (b.cells[x.id].state === 'decoded' ? `**${t.label}**` : t.label) + (t.detail ? `<br><sub>${t.detail}</sub>` : ''); }).join(' | ')} |`);
   const key = Object.values(chart.states).map(s => `- **${s.label}**: ${s.means}.`);
-  return [head, rule, ...rows, '', ...key, '', `Updated ${monthFirst(chart.updated)}, from the runs in [\`hardware-log/\`](hardware-log/README.md). The data is [\`docs/band-chart.json\`](docs/band-chart.json); \`node tools/band_chart.mjs --write\` redraws this chart from it.`].join('\n');
+  const ants = (chart.antennas || []).length ? ['', '### Antennas', '', `| ${ANT_COLS.map(c => c[0]).join(' | ')} |`, `|${ANT_COLS.map(() => '---').join('|')}|`,
+    ...chart.antennas.map(a => `| ${ANT_COLS.map(([, k]) => (k === 'name' ? `[${a.name}](${a.source})` : a[k])).join(' | ')} |`), '', `${ANT_NOTE} Pages read ${monthFirst(chart.antennas.map(a => a.read).sort().at(-1))}.`] : [];
+  return [head, rule, ...rows, '', ...key, ...ants, '', `Updated ${monthFirst(chart.updated)}, from the runs in [\`hardware-log/\`](hardware-log/README.md). The data is [\`docs/band-chart.json\`](docs/band-chart.json); \`node tools/band_chart.mjs --write\` redraws this chart from it.`].join('\n');
 }
 export function html(chart) {
   const th = chart.bands.map(b => `<th>${esc(b.title)}<br><span class="bandrange">${esc(b.range)}</span></th>`).join('');
   const rows = chart.boards.map(b => `      <tr><th scope="row">${esc(b.name)}</th>${chart.bands.map(x => { const c = b.cells[x.id], t = cellText(chart, c); return `<td class="band-${c.state}"><span class="bandstate">${esc(t.label)}</span>${t.detail ? `<br><span class="banddetail">${esc(t.detail)}</span>` : ''}</td>`; }).join('')}</tr>`);
   const key = Object.entries(chart.states).map(([id, s]) => `      <li><span class="bandstate band-${id}">${esc(s.label)}</span>: ${esc(s.means)}.</li>`);
   return [`  <div class="tablewrap">`, `    <table class="facts-table bandchart">`, `      <thead><tr><th scope="col">Board</th>${th}</tr></thead>`, `      <tbody>`, ...rows.map(r => '  ' + r), `      </tbody>`, `    </table>`, `  </div>`,
-    `  <ul class="bandkey">`, ...key, `  </ul>`, `  <p class="hint">Updated ${monthFirst(chart.updated)}, from the runs in <code>hardware-log/</code>. The data is <code>docs/band-chart.json</code>.</p>`].join('\n');
+    `  <ul class="bandkey">`, ...key, `  </ul>`,
+    ...((chart.antennas || []).length ? [`  <h3 class="subhead">Antennas</h3>`, `  <div class="tablewrap">`, `    <table class="facts-table antchart">`, `      <thead><tr>${ANT_COLS.map(c => `<th scope="col">${c[0]}</th>`).join('')}</tr></thead>`, `      <tbody>`,
+      ...chart.antennas.map(a => `        <tr>${ANT_COLS.map(([, k]) => (k === 'name' ? `<th scope="row"><a href="${esc(a.source)}" rel="noopener">${esc(a.name)}</a></th>` : `<td>${esc(a[k])}</td>`)).join('')}</tr>`),
+      `      </tbody>`, `    </table>`, `  </div>`, `  <p class="hint">${esc(ANT_NOTE)} Pages read ${monthFirst(chart.antennas.map(a => a.read).sort().at(-1))}.</p>`] : []), `  <p class="hint">Updated ${monthFirst(chart.updated)}, from the runs in <code>hardware-log/</code>. The data is <code>docs/band-chart.json</code>.</p>`].join('\n');
 }
 /** The text with the chart between its markers replaced; throws when the markers are missing. */
 export function place(text, body) {
