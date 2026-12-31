@@ -2,6 +2,21 @@
 
 ## [Unreleased] — task-first layout
 
+### A chart of boards against bands
+
+- The README and the About page each start their *Boards* section with a
+  chart: boards down the side, bands across the top (BLE, Wi-Fi 2.4 GHz,
+  Zigbee / Thread, Wi-Fi 5 GHz, Wi-Fi 6 GHz, Sub-GHz).
+- Each cell is one of six states: Decoded, Tried and none found, Not
+  received, To test by harmonic, Not tested, No radio.
+- Every Decoded, none-found and Not-received cell names the file in
+  `hardware-log/` it rests on, with its date. A test checks the file exists
+  and that a Decoded cell's count is the one in the file.
+- The data is `docs/band-chart.json`. `node tools/band_chart.mjs --write`
+  redraws both charts from it; without `--write` it checks they match.
+- It starts from the self-test runs of December 6 to 22: the C3, S3 and C5
+  have results, the C6 and the three Heltec boards have none yet.
+
 ### The "I want to" row is one bar
 
 - The nine buttons sit in a bordered bar of their own, in three labeled

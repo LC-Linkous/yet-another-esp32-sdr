@@ -123,6 +123,31 @@ project builds on their work:
 
 ## Boards
 
+### What has been received, by board and band
+
+<!-- band-chart:start -->
+| Board | BLE<br><sub>2402 to 2480 MHz</sub> | Wi-Fi 2.4 GHz<br><sub>2412 to 2472 MHz</sub> | Zigbee / Thread<br><sub>2405 to 2480 MHz</sub> | Wi-Fi 5 GHz<br><sub>5180 to 5825 MHz</sub> | Wi-Fi 6 GHz<br><sub>5955 to 7115 MHz</sub> | Sub-GHz<br><sub>433, 868, 915 MHz</sub> |
+|---|---|---|---|---|---|---|
+| **ESP32-C3** | **Decoded**<br><sub>53 packets, 33 devices, December 8, 2026</sub> | Tried, none found<br><sub>802.11b, 4 runs, December 22, 2026</sub> | Tried, none found<br><sub>4 runs, December 22, 2026</sub> | Not received<br><sub>0 frames in 5 runs; 2nd harmonic to test, December 22, 2026</sub> | To test by harmonic<br><sub>3rd</sub> | No radio |
+| **Seeed XIAO ESP32-S3** | **Decoded**<br><sub>60 packets, 42 devices, December 8, 2026</sub> | **Decoded**<br><sub>802.11b, 6 frames, December 6, 2026</sub> | Tried, none found<br><sub>4 runs, December 22, 2026</sub> | Not received<br><sub>0 frames in 5 runs; 2nd harmonic to test, December 22, 2026</sub> | To test by harmonic<br><sub>3rd</sub> | No radio |
+| **Seeed XIAO ESP32-C5** | **Decoded**<br><sub>58 packets, 39 devices, December 8, 2026</sub> | **Decoded**<br><sub>802.11b, 1 frame, December 22, 2026</sub> | Tried, none found<br><sub>3 runs, December 22, 2026</sub> | **Decoded**<br><sub>416 frame headers on channel 44, December 8, 2026</sub> | To test by harmonic<br><sub>3rd</sub> | No radio |
+| **Seeed XIAO ESP32-C6** | Not tested<br><sub>connects; no decoder run recorded</sub> | Not tested | Not tested | To test by harmonic<br><sub>2nd</sub> | To test by harmonic<br><sub>3rd</sub> | No radio |
+| **Heltec WiFi LoRa 32 V4** | Not tested<br><sub>not run yet</sub> | Not tested | Not tested | To test by harmonic<br><sub>2nd</sub> | To test by harmonic<br><sub>3rd</sub> | Not tested<br><sub>LoRa radio, not in the page yet</sub> |
+| **Heltec WiFi LoRa 32 V3** | Not tested<br><sub>not run yet</sub> | Not tested | Not tested | To test by harmonic<br><sub>2nd</sub> | To test by harmonic<br><sub>3rd</sub> | Not tested<br><sub>LoRa radio, not in the page yet</sub> |
+| **Heltec WiFi LoRa 32 V2** | Not tested<br><sub>not run yet</sub> | Not tested | Not tested | To test by harmonic<br><sub>2nd</sub> | To test by harmonic<br><sub>3rd</sub> | Not tested<br><sub>LoRa radio, not in the page yet</sub> |
+
+- **Decoded**: packets with a good checksum (5 GHz Wi-Fi: frame headers whose announced airtime matches) on this board.
+- **Tried, none found**: the decoder ran on this board and found nothing; often there was no such device nearby.
+- **Not received**: tuned there and captured, nothing decoded; the chip is not known to receive there.
+- **To test by harmonic**: outside the chip's tuning range; a 2nd or 3rd harmonic response may reach it. Not tried yet.
+- **Not tested**: nothing recorded for this board and band.
+- **No radio**: the board has no radio for this band.
+
+Updated December 31, 2026, from the runs in [`hardware-log/`](hardware-log/README.md). The data is [`docs/band-chart.json`](docs/band-chart.json); `node tools/band_chart.mjs --write` redraws this chart from it.
+<!-- band-chart:end -->
+
+### The boards
+
 Any chip that speaks the ESP-SDR burst protocol connects. These four have
 been run with this project; the runs are in
 [`hardware-log/`](hardware-log/README.md).

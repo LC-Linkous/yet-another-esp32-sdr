@@ -4,6 +4,11 @@ The project was called espsdr-web until December 28, 2026. Files and rows from
 before then carry that name, in `tool`, in `page` and in "espsdr-web build"
 (now "ya-esp32-sdr build"); they are left as they were written.
 
+The chart of boards against bands in the top-level README is drawn from
+`docs/band-chart.json`, whose cells name files in this folder. After a run
+that changes a cell, edit that file and run `node tools/band_chart.mjs
+--write`.
+
 What was checked on a real board, when, and with which firmware. One file per
 run of `tools/hw_baseline.py`, saved here by the script:
 

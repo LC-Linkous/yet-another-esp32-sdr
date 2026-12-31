@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.76.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.76.0">
+<script src="js/look.js?v=1.77.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.77.0">
 </head>
 <body>
 <div class="wrap">
@@ -119,6 +119,33 @@ node tools/serve.mjs</pre>
 
 <section class="panel" id="boards">
   <h2>Boards</h2>
+  <h3 class="subhead">What has been received, by board and band</h3>
+  <!-- band-chart:start -->
+  <div class="tablewrap">
+    <table class="facts-table bandchart">
+      <thead><tr><th scope="col">Board</th><th>BLE<br><span class="bandrange">2402 to 2480 MHz</span></th><th>Wi-Fi 2.4 GHz<br><span class="bandrange">2412 to 2472 MHz</span></th><th>Zigbee / Thread<br><span class="bandrange">2405 to 2480 MHz</span></th><th>Wi-Fi 5 GHz<br><span class="bandrange">5180 to 5825 MHz</span></th><th>Wi-Fi 6 GHz<br><span class="bandrange">5955 to 7115 MHz</span></th><th>Sub-GHz<br><span class="bandrange">433, 868, 915 MHz</span></th></tr></thead>
+      <tbody>
+        <tr><th scope="row">ESP32-C3</th><td class="band-decoded"><span class="bandstate">Decoded</span><br><span class="banddetail">53 packets, 33 devices, December 8, 2026</span></td><td class="band-none"><span class="bandstate">Tried, none found</span><br><span class="banddetail">802.11b, 4 runs, December 22, 2026</span></td><td class="band-none"><span class="bandstate">Tried, none found</span><br><span class="banddetail">4 runs, December 22, 2026</span></td><td class="band-not-received"><span class="bandstate">Not received</span><br><span class="banddetail">0 frames in 5 runs; 2nd harmonic to test, December 22, 2026</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">3rd</span></td><td class="band-no-radio"><span class="bandstate">No radio</span></td></tr>
+        <tr><th scope="row">Seeed XIAO ESP32-S3</th><td class="band-decoded"><span class="bandstate">Decoded</span><br><span class="banddetail">60 packets, 42 devices, December 8, 2026</span></td><td class="band-decoded"><span class="bandstate">Decoded</span><br><span class="banddetail">802.11b, 6 frames, December 6, 2026</span></td><td class="band-none"><span class="bandstate">Tried, none found</span><br><span class="banddetail">4 runs, December 22, 2026</span></td><td class="band-not-received"><span class="bandstate">Not received</span><br><span class="banddetail">0 frames in 5 runs; 2nd harmonic to test, December 22, 2026</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">3rd</span></td><td class="band-no-radio"><span class="bandstate">No radio</span></td></tr>
+        <tr><th scope="row">Seeed XIAO ESP32-C5</th><td class="band-decoded"><span class="bandstate">Decoded</span><br><span class="banddetail">58 packets, 39 devices, December 8, 2026</span></td><td class="band-decoded"><span class="bandstate">Decoded</span><br><span class="banddetail">802.11b, 1 frame, December 22, 2026</span></td><td class="band-none"><span class="bandstate">Tried, none found</span><br><span class="banddetail">3 runs, December 22, 2026</span></td><td class="band-decoded"><span class="bandstate">Decoded</span><br><span class="banddetail">416 frame headers on channel 44, December 8, 2026</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">3rd</span></td><td class="band-no-radio"><span class="bandstate">No radio</span></td></tr>
+        <tr><th scope="row">Seeed XIAO ESP32-C6</th><td class="band-untested"><span class="bandstate">Not tested</span><br><span class="banddetail">connects; no decoder run recorded</span></td><td class="band-untested"><span class="bandstate">Not tested</span></td><td class="band-untested"><span class="bandstate">Not tested</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">2nd</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">3rd</span></td><td class="band-no-radio"><span class="bandstate">No radio</span></td></tr>
+        <tr><th scope="row">Heltec WiFi LoRa 32 V4</th><td class="band-untested"><span class="bandstate">Not tested</span><br><span class="banddetail">not run yet</span></td><td class="band-untested"><span class="bandstate">Not tested</span></td><td class="band-untested"><span class="bandstate">Not tested</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">2nd</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">3rd</span></td><td class="band-untested"><span class="bandstate">Not tested</span><br><span class="banddetail">LoRa radio, not in the page yet</span></td></tr>
+        <tr><th scope="row">Heltec WiFi LoRa 32 V3</th><td class="band-untested"><span class="bandstate">Not tested</span><br><span class="banddetail">not run yet</span></td><td class="band-untested"><span class="bandstate">Not tested</span></td><td class="band-untested"><span class="bandstate">Not tested</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">2nd</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">3rd</span></td><td class="band-untested"><span class="bandstate">Not tested</span><br><span class="banddetail">LoRa radio, not in the page yet</span></td></tr>
+        <tr><th scope="row">Heltec WiFi LoRa 32 V2</th><td class="band-untested"><span class="bandstate">Not tested</span><br><span class="banddetail">not run yet</span></td><td class="band-untested"><span class="bandstate">Not tested</span></td><td class="band-untested"><span class="bandstate">Not tested</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">2nd</span></td><td class="band-harmonic"><span class="bandstate">To test by harmonic</span><br><span class="banddetail">3rd</span></td><td class="band-untested"><span class="bandstate">Not tested</span><br><span class="banddetail">LoRa radio, not in the page yet</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul class="bandkey">
+      <li><span class="bandstate band-decoded">Decoded</span>: packets with a good checksum (5 GHz Wi-Fi: frame headers whose announced airtime matches) on this board.</li>
+      <li><span class="bandstate band-none">Tried, none found</span>: the decoder ran on this board and found nothing; often there was no such device nearby.</li>
+      <li><span class="bandstate band-not-received">Not received</span>: tuned there and captured, nothing decoded; the chip is not known to receive there.</li>
+      <li><span class="bandstate band-harmonic">To test by harmonic</span>: outside the chip's tuning range; a 2nd or 3rd harmonic response may reach it. Not tried yet.</li>
+      <li><span class="bandstate band-untested">Not tested</span>: nothing recorded for this board and band.</li>
+      <li><span class="bandstate band-no-radio">No radio</span>: the board has no radio for this band.</li>
+  </ul>
+  <p class="hint">Updated December 31, 2026, from the runs in <code>hardware-log/</code>. The data is <code>docs/band-chart.json</code>.</p>
+<!-- band-chart:end -->
+  <h3 class="subhead">The boards</h3>
   <p>Any chip that speaks the ESP-SDR burst protocol connects. These four have been run with this project.</p>
   <div class="tablewrap">
     <table class="facts-table">
