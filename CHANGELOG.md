@@ -2,6 +2,20 @@
 
 ## [Unreleased] — task-first layout
 
+### The manual lists everything the firmware controls
+
+- A new reference section in appendix B, *Everything the firmware controls
+  on the chip*: the receiver's settings by command with whether the page
+  uses each, what the firmware sets by itself (PLL, calibration, the
+  capture source and clock), this project's additions, and what the tone,
+  signal source and sniffer images can set.
+- *Reaching other bands* in the same section: the 5/6 LO divider that
+  ESP-SDR already has, harmonics of the LO, and a possible response at one
+  fifth of the tuned frequency. Only the first has been seen here; the
+  other two are marked as not tried.
+- A short list of controls the firmware has and the page does not use yet
+  (`FOFS`, `CAP20`, the raw capture word, `IQS`).
+
 ### A chart of boards against bands
 
 - The README and the About page each start their *Boards* section with a

@@ -1537,6 +1537,8 @@ Serial/JTAG). Later runs are listed in `hardware-log/README.md`.
 |---|---|
 | ESP32-C3, ESP32-S3 | 1850 to 2750 MHz. Nothing at 5 GHz: captures succeed and hold noise. |
 | ESP32-C5 | 2200 to 2650 MHz and 5180 to 5805 MHz. Frames were decoded on channel 161 (5805 MHz) on December 7. Channel 165 (5825 MHz) shows signal but no confirmed frame. |
+- How the chips reach below 2210 MHz, and what harmonics may add, is in
+  *Everything the firmware controls on the chip* (appendix B).
 
 ## B. How the firmware additions work
 
@@ -1667,6 +1669,112 @@ board (*Measuring with a board that transmits*, *Gain in dB*). It gives
 relative dB, not dBm, since nothing here knows the absolute power at the
 antenna. It has not been run on a real board yet.
 
+### Everything the firmware controls on the chip
+
+A reference for what can be set on a board, and whether the page uses it.
+It is drawn from the commands the firmware accepts and from ESP-SDR's own
+notes in `firmware/sdr-xw/docs/` (`protocol.md`, `rx-controls.md`,
+`how-it-works.md`, `iq-stream.md`), read on December 31, 2026. Where this
+project has not tried something, it says so.
+
+**The receiver, by command**
+
+| Part | What can be set | Command | The page |
+|---|---|---|---|
+| LO frequency | Whole MHz; 100 to 6000 is accepted, which is not the same as received | `FREQ` | uses it |
+| LO divider | 5/6 of the PLL below 2210 MHz, on the ESP32, C2, C3, C6, S2 and S3 | inside `FREQ` | uses it, unseen |
+| LO fine offset | ±1000 kHz in 1 kHz steps, from the next tune. ESP32-S3 only | `FOFS` | does not use it |
+| Gain | Hardware AGC, or a manual index into the chip's gain table | `GAIN` | uses it |
+| Analog bandwidth | About 11 to 69 MHz depending on the chip; 0 is the widest, not a bypass | `BANDWIDTH` | uses it |
+| Sample rate | 80, 40, 16 MS/s; the C5 has 80, 40, 20, 10, 8, 4 | the rate code in a capture | uses it |
+| Sample depth | 8 bits or 10 bits for each of I and Q | `CAP16`, `CAP20` | 8 bits only |
+| The raw capture word | I, Q and the gain index of every sample | `CAP` | does not use it |
+| Capture length | Up to 16380 samples | a capture's argument | uses it |
+| Continuous I/Q | A gapless, filtered, decimated stream (about 15 to 250 kS/s). ESP32-S3, native USB | `IQS` | does not use it |
+| Continuous spectrum | The board computes spectra from a ring that never stops. C6, C61, S3 and S31, over native USB | `SPEC` | does not use it |
+| Spare pins | Driven high, driven low, or released | `GPIO` | uses it |
+| Limits and range | Gain range, bandwidth range, rates, depths; the tuning range it accepts | `LIMITS?`, `RANGE?` | uses it |
+
+**What the firmware sets by itself**
+
+- **The PLL.** Most chips are calibrated on a Wi-Fi channel and the PLL is
+  then programmed directly, so a frequency off the channel grid is not
+  rounded. The C5 goes through the vendor's channel call for every
+  frequency.
+- **The lock window.** Two bits say whether the VCO's control voltage is
+  inside its window. ESP-SDR does not report them as "locked": some chips
+  received outside the window. So there is no lock indicator, here or in
+  the page.
+- **IQ calibration.** Once at startup, reused across retunes. The chip's
+  own library can still calibrate in the background, and that can
+  transmit: the receiver is not guaranteed RF-silent.
+- **DC offset calibration.** Redone at each new frequency and when it has
+  gone stale. This is the work that timed captures now do before their
+  wait (change 10).
+- **The C5's filter mode.** Two modes, chosen from the bandwidth asked for;
+  changing mode reruns the channel calibration.
+- **What the capture records** ("lane select"). A register picks which
+  internal signal goes to memory. The firmware uses the value that gives
+  I/Q from the ADC side. ESP-SDR's notes say what most other values record
+  is unknown.
+- **The capture clock.** Divider bits give the lower rates. The C6's can
+  also give 26.7 MS/s, which has no rate code. On the S2 and H2 the lower
+  rates skip samples with no filter, so they alias.
+
+**What this project added** (the `XW_` commands; appendix B above)
+
+| Part | What it gives |
+|---|---|
+| The board's clock | Microseconds since power-up, and a capture at a set time |
+| Pins as timing | A capture on an edge, the time of an edge, a pulse |
+| The gate | The board waits for a signal before sending a capture |
+| Capture details | Its time, the gain it was taken at, how many samples clipped |
+| Health | Temperature, the reason for the last reset, memory, send failures |
+| A label | A name for the board, kept in flash |
+
+**The other three images**
+
+| Image | What can be set |
+|---|---|
+| Test tone | A carrier at an even MHz from 2402 to 2480, by BLE channel or by Wi-Fi channel, with attenuation. Wi-Fi test packets at a chosen rate, length and gap; BLE test packets. How long an output holds, whether it repeats, and what starts at power-up |
+| Signal source | BLE, 802.15.4 and Wi-Fi packets, each on or off with its interval. Channels (2.4 GHz, and 5 GHz where the chip has it), Wi-Fi rate, transmit power from −24 to 20 dBm, a source ID |
+| Sniffer | The chip's own receiver on one Wi-Fi channel, BLE advertising, or one 802.15.4 channel (C5 and C6). How many bytes of each frame it reports, and a filter for signal-source packets only |
+
+**Reaching other bands**
+
+Three ways a board can hear outside its tuning range. Only the first has
+been seen here.
+
+- **The 5/6 divider** is already in the firmware, from ESP-SDR, which
+  credits the eSpDR project for it. It is how six of the chips receive
+  from 1850 or 1950 MHz up to 2210 MHz: `FREQ 2001` programs the PLL to
+  2401.2 MHz. The C5, C61, H2 and S31 have no equivalent.
+- **Harmonics of the LO.** A receiver tuned to F also responds, more
+  weakly, at 2 × F and 3 × F. With F from 1850 to 2950 MHz that is 3700 to
+  5900 MHz and 5550 to 8850 MHz, which take in 5 GHz Wi-Fi, 6 GHz Wi-Fi
+  and the 5 cm amateur band. How much weaker is not known: the antenna and
+  input stage are made for 2.4 GHz. A signal's order can be proven by
+  retuning 1 MHz: it moves 1 MHz if it is really at F, 2 MHz at the 2nd
+  harmonic, 3 MHz at the 3rd. Not tried here yet.
+- **A response at one fifth of the tuned frequency.** With the 5/6 divider
+  on, the LO is made from a clock at one sixth of the PLL, which is one
+  fifth of F. If the mixer responds there, tuning 2001 to 2209 MHz also
+  listens at about 400 to 442 MHz. This is an inference from ESP-SDR's
+  notes and from another project's report of a response at one sixth of
+  the PLL on a C6; it has not been tried here.
+- The antennas matter as much as the chip: see the antenna table in the
+  README. The S3's own antenna is specified for 2.4 GHz only.
+
+**Not used by the page yet, cheapest first**
+
+- `FOFS` on the S3: tuning in 1 kHz steps, to center a narrow signal and to
+  sharpen the harmonic test.
+- `CAP20`: 10-bit samples, for 12 dB more range at 25% more bytes.
+- The raw `CAP` word: the gain index of every sample, which would show the
+  AGC moving inside one capture exactly.
+- `IQS` on the S3: a continuous narrow stream, for signals that last longer
+  than one capture.
+
 ## C. What is checked automatically
 
 So that you know what a green run of the repository's checks means.
@@ -1784,6 +1892,7 @@ ten minutes after a green deploy wants a hard reload (Ctrl+F5).
   are here over time; a checkbox to leave the census out of the log.
 - Band presets taken from your own tuning surveys.
 - Compare boards' level column using gain-calibrated levels; decoding across the joins of windows in a row; a capture started on one board by a signal another board is hearing at that moment (it needs a firmware command that pulses a pin when the gate opens).
+- A harmonic check (prove a signal's order by retuning, measure the loss at 2 × and 3 × the tuned frequency); `FOFS`, `CAP20`, the raw capture word and the continuous I/Q stream, which the firmware has and the page does not use. See *Everything the firmware controls on the chip*.
 - The test tone on the ESP32-C6; faster
   sample rates on the C3 and S3; the board's own spectrum (`SPEC`) and the
   S3's continuous stream (`IQS`) in the page.
