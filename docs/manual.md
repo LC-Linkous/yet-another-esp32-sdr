@@ -572,8 +572,20 @@ tabs, on the right.
   the frequency, rate, gain, send mode and decoder. The sidebar hides by
   itself while a device is followed and comes back when the follow ends.
 - **Minimize** on a panel (spectrum, dock, console) folds it down to its
-  title; the small **–** on a window folds that window. Everything keeps
+  title; **Minimize** on a window folds that window. Everything keeps
   running while folded, and what is folded is remembered.
+- **Minimize waterfall**, under the spectrum, folds only the waterfall, to
+  a thin strip that still shows activity. The spectrum stays as it is and
+  the windows below move up. *Restore waterfall* brings back the size it
+  had. It is the *minimized* choice of the *Waterfall* size menu, so it is
+  remembered with the other controls when those are remembered.
+- **Each window is a card.** Its top row has the window's number, its views
+  in three labeled groups, and Minimize. *Signal*: Occupancy, Time domain,
+  I/Q scatter. *Devices*: Signal level, When heard, Track. *Bench*: Boards,
+  Survey, Measure. Under a rule comes the view's own bar of controls, then
+  the view. The Measure and Survey bars are grouped the same way (Tone,
+  Measure, Result; Where, Run, Save); in a narrow window each group takes a
+  row.
 
 ## Tuning, gain and what gets sent
 
@@ -635,7 +647,23 @@ dock under the views lists what was decoded: *Packets* one row each,
   packet's capture in the views or save its I/Q.
 - *Pause table* stops the list moving. *Hold next* freezes the views on the
   next packet that passes the filter.
-- *Export* writes JSON or a pcap file for Wireshark.
+- *Export* writes JSON or a **pcapng** file for Wireshark. Both hold every
+  packet in the list, whichever decoder made it.
+  - In the pcapng file, BLE, 802.15.4 and 802.11b packets, and Wi-Fi OFDM
+    frames that were read whole, are in their standard formats, so
+    Wireshark dissects them.
+  - Packets Wireshark has no format for (nRF24, ANT+, a Bluetooth Classic
+    access code) are written as plain bytes.
+  - Packets with no bytes (an LTE cell sighting, a Wi-Fi OFDM frame of
+    which only the header was read, a packet cut off before its end) are
+    an empty entry.
+  - Every packet carries a comment with what the page decoded: decoder,
+    type, address, channel, level, board, and a failed checksum. In
+    Wireshark, add the comment as a column (*frame.comment*) to read the
+    file as a log.
+  - Times are each packet's capture-timed moment, to the microsecond.
+  - Read back here by an independent pcapng reader; not yet opened in
+    Wireshark itself.
 
 **What the Wi-Fi OFDM decoder reads past the first header.** Every OFDM
 frame starts with a header saying its rate and length. Where that header
@@ -1420,7 +1448,7 @@ Other people's devices have addresses, and an address identifies a device.
 | Device report whose `addresses` says `stand-ins` | figures about one device, named device-1 | yes |
 | Device report whose `addresses` says `real` (file name has `real`) | the device's address and name | no |
 | Collection report (`hardware-log/…-collect-….json`, from `tools/hw_collect.py`) and the summary `tools/decode_recording.mjs` prints or saves | the board's replies; counts of packets and of different senders; LTE cells by number | yes |
-| Recordings (`.sigmf`, self-test `.tar`, recordings of several boards `…-boards-recording-….tar`, everything in `captures/`), packet exports (JSON, pcap), sniffer frame logs | whatever was on the air | no |
+| Recordings (`.sigmf`, self-test `.tar`, recordings of several boards `…-boards-recording-….tar`, everything in `captures/`), packet exports (JSON, pcapng), sniffer frame logs | whatever was on the air | no |
 
 "Yes" means it can go in the repository or be shown in a demo.
 

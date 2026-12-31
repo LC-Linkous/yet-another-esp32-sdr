@@ -2,6 +2,37 @@
 
 ## [Unreleased] — task-first layout
 
+### Packet export: pcapng in place of pcap
+
+- The export's second format is now **pcapng**. One file holds every packet
+  in the list, from every decoder, in time order.
+- BLE, 802.15.4 and 802.11b are written as before, so Wireshark dissects
+  them, and so are Wi-Fi OFDM frames that were read whole. Everything else goes on a private link type (USER0) as bytes, or as
+  an empty entry when there are none.
+- Every packet has a comment with what the page decoded, so the file works
+  as a log.
+- Before, choosing pcap with any other decoder on saved JSON and said so
+  only in the console.
+- The About page no longer says settings carry over from the old name.
+
+### Getting around the plots
+
+- **Minimize waterfall.** A button under the spectrum folds only the
+  waterfall, to a 22 px strip that still runs; the spectrum keeps its
+  height and the windows move up. The panel's own Minimize is unchanged.
+- **Windows are cards with grouped views.** Each window has a border, its
+  number, and its nine views in three labeled, joined groups (Signal,
+  Devices, Bench), with Minimize at the right of the first row and a rule
+  before the view's own controls. Those controls sit in one bar.
+- **The Measure and Survey bars are grouped** (Tone, Measure, Result;
+  Where, Run, Save), with each group on its own row in a narrow window.
+- **Fixed: a minimized window kept its row of view buttons.** The spelling
+  change of December 30 had turned the class name the style sheet looks
+  for into another word. The name is back, with a note beside it.
+- A new check, `tests/html_nesting_test.mjs`, fails when a tag on the page
+  is closed out of order: a browser repairs that silently and puts controls
+  in the wrong parent.
+
 ### Six things from the not-built list
 
 None of these has run on a real board. Each is checked against made-up

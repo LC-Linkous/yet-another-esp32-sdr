@@ -4,7 +4,7 @@
  * packets.js — the decoder and the dock's Packets tab: decoder choice, the
  * auto tune/hop control, the live counters, the packet table (text filter;
  * click a row to select it and see its fields and bytes), the selection the
- * "Selection" views follow, and export (JSON by default, pcap as a choice). Decoding itself runs in the Web Worker (js/decode/worker.js);
+ * "Selection" views follow, and export (JSON by default, pcapng as a choice). Decoding itself runs in the Web Worker (js/decode/worker.js);
  * this module owns the worker and never blocks the capture loop: if a frame
  * arrives while the worker is busy, only the newest waiting frame is kept.
  */
@@ -14,7 +14,7 @@ import { compile, conditionFor, combine, FIELDS, COLUMN_FIELDS } from './pktfilt
 import { Matcher, Coverage, PairStats, placeInTime } from './correlate.js';
 import { packetKind } from './sessionreport.js';
 import { Cal } from '../plot/cal.js';
-import { toJson, toPcap } from '../decode/export.js';
+import { toJson, toPcapng } from '../decode/export.js';
 import { ADV_CHANNELS } from '../decode/ble.js';
 import { Z154_CHANNELS } from '../decode/ieee802154.js';
 import { WIFI_CHANNELS } from '../decode/ieee80211.js';
@@ -540,18 +540,14 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (!state.packets.length) { log('⚠ nothing to export yet'); return; }
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
     let blob, name;
-    let pcap = ui.format.value === 'pcap';
-    if (pcap) {
-      // Some decoders (OFDM, which reads only the PHY header) have no MAC bytes
-      // to write — fall back to JSON rather than an empty or bogus pcap.
-      try { toPcap(state.packets.slice(0, 1), state.decoder); }
-      catch { pcap = false; log('[export] no MAC bytes for this decoder — exporting JSON instead of pcap'); }
-    }
-    if (pcap) {
-      const { bytes, skipped } = toPcap(state.packets, state.decoder);
-      blob = new Blob([bytes], { type: 'application/vnd.tcpdump.pcap' });
-      name = `ya-esp32-sdr-${stamp}.pcap`;
-      if (skipped) log(`[export] ${skipped} truncated packet(s) have no bytes and stay out of the pcap`);
+    let note = '';
+    if (ui.format.value === 'pcapng' || ui.format.value === 'pcap') {
+      // every packet in the list goes in, whichever decoder made it: dissected where Wireshark knows the format, as bytes
+      // with a comment where it does not (decode/export.js)
+      const made = toPcapng(state.packets);
+      blob = new Blob([made.bytes], { type: 'application/x-pcapng' });
+      name = `ya-esp32-sdr-${stamp}.pcapng`;
+      note = `: ${made.dissected} Wireshark dissects` + (made.asBytes ? `, ${made.asBytes} as plain bytes` : '') + (made.notes ? `, ${made.notes} with no bytes (a comment only)` : '') + '; each has a comment with what the page decoded';
     } else {
       blob = new Blob([toJson(state.packets)], { type: 'application/json' });
       name = `ya-esp32-sdr-${stamp}.json`;
@@ -560,7 +556,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     lastUrl = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = lastUrl; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
-    log(`[export] ${name} (${state.packets.length} packets)`);
+    log(`[export] ${name} (${state.packets.length} packets${note})`);
   });
 
   counters();

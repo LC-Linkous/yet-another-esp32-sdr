@@ -12,6 +12,12 @@
  * canvases have no size there, so drawing into them costs next to nothing.
  */
 const LAYOUTS = [1, 2, 4];
+/** Keys gathered into their groups, groups in the order each first appears: [{ name, keys }]. */
+export function groupsOf(keys, groupOf) {
+  const out = [];
+  for (const k of keys) { const name = groupOf(k) || ''; let g = out.find(x => x.name === name); if (!g) out.push(g = { name, keys: [] }); g.keys.push(k); }
+  return out;
+}
 
 /**
  * @param container  element that receives the windows
@@ -51,23 +57,34 @@ export function createPanes(container, store, { key = 'panes', defaults = [], la
     container.dataset.layout = st.layout;
     for (let i = 0; i < st.layout; i++) {
       const pane = document.createElement('section');
-      pane.className = 'pane' + (st.min[i] ? ' minimized' : ''); pane.dataset.view = st.views[i];
+      pane.className = 'pane' + (st.min[i] ? ' minimised' : '');      // the class name is spelled as in style.css pane.dataset.view = st.views[i];
       const head = document.createElement('div');
       head.className = 'pane-head'; head.setAttribute('role', 'group'); head.setAttribute('aria-label', `Window ${i + 1} view`);
-      for (const k of keys) {
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'small paneview'; b.textContent = blocks.get(k).dataset.label || k;
-        b.setAttribute('aria-pressed', String(st.views[i] === k));
-        b.addEventListener('click', () => setView(i, k));
-        head.appendChild(b);
+      // the window's number, then its views in their groups (data-group on each view's block): each group is a labeled
+      // run of joined buttons, so nine views read as three kinds of thing
+      const num = document.createElement('span'); num.className = 'panenum'; num.textContent = String(i + 1); num.title = `Window ${i + 1}`; num.setAttribute('aria-hidden', 'true');
+      const views = document.createElement('div'); views.className = 'paneviews';
+      for (const g of groupsOf(keys, k => blocks.get(k).dataset.group || '')) {
+        const box = document.createElement('span'); box.className = 'panegroup';
+        if (g.name) { box.setAttribute('role', 'group'); box.setAttribute('aria-label', g.name); const l = document.createElement('span'); l.className = 'grouplabel'; l.textContent = g.name; box.appendChild(l); }
+        const seg = document.createElement('span'); seg.className = 'seg';
+        for (const k of g.keys) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'small paneview'; b.textContent = blocks.get(k).dataset.label || k;
+          b.setAttribute('aria-pressed', String(st.views[i] === k));
+          b.addEventListener('click', () => setView(i, k));
+          seg.appendChild(b);
+        }
+        box.appendChild(seg); views.appendChild(box);
       }
+      head.append(num, views);
       // a window not in use folds down to its row of buttons; its view keeps running and is only not shown
       const fold = document.createElement('button');
-      fold.type = 'button'; fold.className = 'small panemin'; fold.textContent = st.min[i] ? 'Restore' : '–'; fold.setAttribute('aria-label', st.min[i] ? `Restore window ${i + 1}` : `Minimize window ${i + 1}`); fold.setAttribute('aria-expanded', String(!st.min[i]));
+      fold.type = 'button'; fold.className = 'small panemin'; fold.textContent = st.min[i] ? 'Restore' : 'Minimize'; fold.setAttribute('aria-label', st.min[i] ? `Restore window ${i + 1}` : `Minimize window ${i + 1}`); fold.setAttribute('aria-expanded', String(!st.min[i]));
       fold.title = st.min[i] ? `Show window ${i + 1} again` : `Fold window ${i + 1} down to this row`;
       fold.addEventListener('click', () => { st.min[i] = !st.min[i]; build(); });
       head.appendChild(fold);
-      if (st.min[i]) { const note = document.createElement('span'); note.className = 'hint panenote'; note.textContent = `${blocks.get(st.views[i]).dataset.label || st.views[i]}, minimized`; head.insertBefore(note, head.firstChild); pane.append(head); }
+      if (st.min[i]) { const note = document.createElement('span'); note.className = 'hint panenote'; note.textContent = `${blocks.get(st.views[i]).dataset.label || st.views[i]}, minimized`; views.replaceWith(note); pane.append(head); }
       else pane.append(head, blocks.get(st.views[i]));
       container.appendChild(pane);
     }

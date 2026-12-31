@@ -407,9 +407,32 @@ header nav a { padding: 4px 2px; }
 .panes { display: grid; gap: 14px; grid-template-columns: 1fr; --pane-h: clamp(400px, 50vh, 720px); }
 .panes[data-layout="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); --pane-h: clamp(340px, 44vh, 640px); }
 .panes[data-layout="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); --pane-h: clamp(220px, 25vh, 400px); }
-.pane { min-width: 0; }
-.pane-head { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 6px; }
-.paneview { padding: 3px 10px; font-size: 12px; font-weight: 400; }
+/* A window is a card of its own: its number, its views in labeled groups, Minimize at the right, a rule, then the view. */
+.pane { min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; background: var(--bg-2); }
+.pane-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px 12px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.panenum { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--faint); border: 1px solid var(--line); border-radius: 6px; min-width: 1.9em; line-height: 26px; text-align: center; }
+.paneviews { display: flex; flex-wrap: wrap; gap: 8px 18px; min-width: 0; }
+.panegroup { display: inline-flex; align-items: center; gap: 8px; }
+.panegroup > .grouplabel { min-width: 5.2em; text-align: right; }      /* so the groups' buttons start in one column where they wrap */
+.grouplabel { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+/* the buttons of one group are joined into one strip */
+.seg { display: inline-flex; flex-wrap: wrap; }
+.seg .paneview { border-radius: 0; margin-left: -1px; position: relative; }
+.seg .paneview:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+.seg .paneview:last-child { border-radius: 0 7px 7px 0; }
+.seg .paneview:only-child { border-radius: 7px; }
+.seg .paneview[aria-pressed="true"] { z-index: 1; font-weight: 600; }
+.seg .paneview:hover, .seg .paneview:focus-visible { z-index: 2; }
+.paneview { padding: 4px 11px; font-size: 13px; font-weight: 400; }
+.pane-head .panemin { padding: 4px 10px; font-size: 12px; color: var(--muted); }
+/* a view's own controls: one quiet bar, apart from the row that chooses the view */
+.pane .viewblock > .viewtools { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; gap: 6px 16px; margin-bottom: 8px; }
+.toolgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.toolgroup > .grouplabel, .viewtools > .grouplabel { min-width: 4.8em; }
+.viewtools > .toolgroup + .toolgroup { border-left: 1px solid var(--line); padding-left: 16px; }
+/* in a narrow window the groups stack, a row each, their labels in one column */
+.pane { container-type: inline-size; }
+@container (max-width: 900px) { .viewtools > .toolgroup { flex: 1 1 100%; } .viewtools > .toolgroup + .toolgroup { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 6px; } }
 .viewblock { min-width: 0; }
 .viewblock .viewtools { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 6px; min-height: 28px; align-items: center; }
 .viewblock .viewtools select { padding: 3px 8px; font-family: var(--mono); font-size: 12px; }
@@ -631,6 +654,10 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .specwrap[data-wf="tall"] #waterfall { height: calc(var(--spec-h) * .7); }
 .specwrap[data-wf="only"] #spectrum { display: none; }
 .specwrap[data-wf="only"] #waterfall { height: var(--spec-h); }
+/* minimized: a strip that still shows activity; the spectrum keeps its height and what is below moves up */
+.specwrap[data-wf="min"] #waterfall { height: 22px; }
+.specwrap[data-wf="min"] #wfreadout { display: none; }
+.pane .viewblock[data-wf="min"] #waterfall { height: 22px; }
 .specpanel { margin-top: 14px; }   /* the same gap as between every other pair of panels */
 .specpanel .stats { margin-top: 8px; }
 .specpanel .paneltools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
@@ -885,8 +912,8 @@ tr.hwhit td:first-child { font-weight: 600; }
 .panelhead .minbtn { margin-left: auto; }
 .panelhead .paneltools + .minbtn { margin-left: 0; }
 .pane-head .panemin { margin-left: auto; }
-.pane.minimised { align-self: start; border: 1px dashed var(--line); border-radius: 8px; padding: 6px 8px; }
-.pane.minimised .pane-head { margin-bottom: 0; align-items: center; }
+.pane.minimised { align-self: start; border-style: dashed; padding: 6px 10px; background: transparent; }
+.pane.minimised .pane-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; align-items: center; }
 .pane.minimised .paneview { display: none; }
 .pane.minimised .panenote { margin: 0; }
 /* the control strip, folded to one line */

@@ -1995,13 +1995,18 @@ function renderWaterfallInfo() {
   const secs = rows * cadence;
   el.textContent = `waterfall: ${rows} captures on screen, about ${secs >= 90 ? (secs / 60).toFixed(1) + ' min' : Math.round(secs) + ' s'} of history at ${(1 / cadence).toFixed(1)} captures/s`;
 }
+let wfBeforeMin = 'normal';        // the waterfall's size to go back to from minimized
 function applyWaterfall() {
   const wrap = $('#waterfall').closest('.specwrap');
   wrap.dataset.wf = $('#wfSize').value; wrap.dataset.size = $('#specSize').value;
+  const min = $('#wfSize').value === 'min'; if (!min) wfBeforeMin = $('#wfSize').value;
+  $('#wfMin').textContent = min ? 'Restore waterfall' : 'Minimize waterfall'; $('#wfMin').setAttribute('aria-pressed', String(min));
   waterfall.rowPx = Number($('#wfRow').value) || 1;
   renderWaterfallInfo(); redrawHeld();
 }
 $('#wfSize').addEventListener('change', applyWaterfall);
+// minimized: the waterfall is a thin strip under the spectrum, still running; the select remembers it like any other size
+$('#wfMin').addEventListener('click', () => { $('#wfSize').value = $('#wfSize').value === 'min' ? wfBeforeMin : 'min'; $('#wfSize').dispatchEvent(new Event('change', { bubbles: true })); });
 $('#wfRow').addEventListener('change', applyWaterfall);
 $('#specSize').addEventListener('change', applyWaterfall);
 applyWaterfall();

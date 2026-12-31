@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="js/moved.js"></script>
-<script src="js/look.js?v=1.73.0"></script>
-<link rel="stylesheet" href="css/style.css?v=1.73.0">
+<script src="js/look.js?v=1.75.0"></script>
+<link rel="stylesheet" href="css/style.css?v=1.75.0">
 </head>
 <body>
 <div class="wrap">
@@ -228,7 +228,8 @@
     <div class="spechint viewfoot">
       <span>click to tune · shift-click for a marker · <span id="specreadout"></span><br><span id="markerreadout" class="markermath"></span></span>
       <span class="paneltools">
-        <label class="inline" title="How the window is shared between the spectrum and the waterfall">Waterfall <select id="wfSize"><option value="normal" selected>normal</option><option value="tall">tall</option><option value="only">only</option></select></label>
+        <label class="inline" title="How the window is shared between the spectrum and the waterfall">Waterfall <select id="wfSize"><option value="normal" selected>normal</option><option value="tall">tall</option><option value="only">only</option><option value="min">minimized</option></select></label>
+        <button id="wfMin" class="small" aria-pressed="false" title="Fold the waterfall down to a thin strip under the spectrum. It keeps running, and the strip still shows activity; the spectrum stays as it is and everything below moves up.">Minimize waterfall</button>
         <label class="inline" title="Height of one capture in the waterfall. Thicker rows are easier to see; thinner rows keep more history on screen.">Row <select id="wfRow"><option value="1" selected>1 px</option><option value="2">2 px</option><option value="4">4 px</option></select></label>
         <button id="specCsv" class="small" title="Download the current averaged trace (and hold, if on) as CSV">CSV</button>
         <button id="specPng" class="small" title="Download the spectrum plot as a PNG">PNG</button>
@@ -305,7 +306,7 @@
 
 <!-- The views. Each block is moved into whichever window (or the Trace workspace) shows it; the rest wait here. -->
 <div id="viewStore" hidden>
-  <div class="viewblock" data-view="occ" data-label="Occupancy">
+  <div class="viewblock" data-view="occ" data-group="Signal" data-label="Occupancy">
     <div class="viewtools">
       <label class="inline">Band <select id="occband"><option value="wifi" selected>Wi‑Fi</option><option value="ble">BLE</option><option value="z154">802.15.4</option><option value="wifi5">Wi‑Fi 5 GHz</option></select></label>
       <label class="inline" title="A channel counts as busy in a capture when its average power is this far above the noise floor">Busy above floor <select id="occthr"><option value="6">+6 dB</option><option value="10" selected>+10 dB</option><option value="15">+15 dB</option></select></label>
@@ -314,7 +315,7 @@
     <canvas id="occupancy" title="Share of recent captures in which each channel was busy. Neighboring Wi-Fi channels overlap, so 1, 6 and 11 are the fair comparison."></canvas>
     <div class="spechint" id="occreadout"></div>
   </div>
-  <div class="viewblock" data-view="time" data-label="Time domain">
+  <div class="viewblock" data-view="time" data-group="Signal" data-label="Time domain">
     <div class="viewtools">
       <label class="inline" title="Live: every capture as it arrives. Selection: the capture the selected packet was decoded from.">Shows <select id="tdSource"><option value="live" selected>Live</option><option value="selected">Selection</option></select></label>
       <label class="inline">Trace <select id="tdmode"><option value="env" selected>Envelope |I+jQ|</option><option value="iq">I and Q</option></select></label>
@@ -323,7 +324,7 @@
     <canvas id="timedomain" title="The capture's samples in time order. Packets show up as the envelope stepping up and back down."></canvas>
     <div class="spechint" id="tdreadout"></div>
   </div>
-  <div class="viewblock" data-view="iq" data-label="I/Q scatter">
+  <div class="viewblock" data-view="iq" data-group="Signal" data-label="I/Q scatter">
     <div class="viewtools">
       <label class="inline" title="Live: every sample of each capture, across the whole span. Selection: only the samples of the selected packet, on its own channel, while it was on the air. Per subcarrier: for a Wi‑Fi OFDM frame, its data subcarriers after equalizing, where BPSK, QPSK and QAM show as separate points.">Shows <select id="iqMode"><option value="raw" selected>Live</option><option value="packet">Selection</option><option value="ofdm">Selection, per subcarrier (Wi‑Fi OFDM)</option></select></label>
       <label class="inline" title="While a device is followed and this view is on Selection: the last 30 packets from it stay faintly behind the current one, so drift and spread show."><input type="checkbox" id="iqTrail" checked> Trail</label>
@@ -332,18 +333,18 @@
     <canvas id="iq" width="300" height="300"></canvas>
     <div class="spechint" id="iqreadout">Raw samples, one dot each. The scatter stays uncorrected even with image reject on.</div>
   </div>
-  <div class="viewblock" data-view="level" data-label="Signal level">
+  <div class="viewblock" data-view="level" data-group="Devices" data-label="Signal level">
     <div class="viewtools">
       <label class="inline" title="How far back the two comparison plots look">Last <select id="cmpWindow"><option value="30">30 s</option><option value="120" selected>2 min</option><option value="600">10 min</option></select></label>
     </div>
     <canvas id="levelView" title="Signal level of each traced device, one point per decoded packet"></canvas>
     <div class="spechint" id="levelreadout"></div>
   </div>
-  <div class="viewblock" data-view="heard" data-label="When heard">
+  <div class="viewblock" data-view="heard" data-group="Devices" data-label="When heard">
     <canvas id="heardView" title="A check for each decoded packet of each traced device, and how long ago it was last heard"></canvas>
     <div class="spechint" id="heardreadout"></div>
   </div>
-  <div class="viewblock" data-view="boards" data-label="Boards">
+  <div class="viewblock" data-view="boards" data-group="Bench" data-label="Boards">
     <div class="viewtools">
       <span role="group" aria-label="How the boards are drawn">
         <button id="bdRows" class="small" aria-pressed="true" title="A row per board, each on its own frequency axis">One row each</button>
@@ -354,14 +355,20 @@
     <canvas id="boardsView" role="img" aria-label="The spectrum of every connected board" title="Click a board to put the views and controls on it"></canvas>
     <div class="spechint" id="boardsReadout">With one board this shows that board. Connect another with + Board to see them together.</div>
   </div>
-  <div class="viewblock" data-view="survey" data-label="Survey">
+  <div class="viewblock" data-view="survey" data-group="Bench" data-label="Survey">
     <div class="viewtools">
+      <span class="toolgroup" role="group" aria-label="Where to survey"><span class="grouplabel">Where</span>
       <label class="inline" title="The range to cover. With several boards connected, they share it.">Range <select id="svRange"></select></label>
       <span id="svCustom" hidden><label class="inline">from <input id="svLo" type="number" min="100" max="6000" step="1" value="2400" style="width:5.5em"> MHz</label> <label class="inline">to <input id="svHi" type="number" min="100" max="6000" step="1" value="2484" style="width:5.5em"> MHz</label></span>
+      </span>
+      <span class="toolgroup" role="group" aria-label="Run the survey"><span class="grouplabel">Run</span>
       <button id="svStart" class="small" aria-pressed="false" title="Step every connected board across the range and build one spectrum from what they see. Runs until stopped; the longer it runs, the more it has seen.">Start survey</button>
       <button id="svClear" class="small" title="Forget what the survey has gathered and begin again">Start again</button>
+      </span>
+      <span class="toolgroup" role="group" aria-label="Save the survey"><span class="grouplabel">Save</span>
       <button id="svCsv" class="small" disabled title="The stitched spectrum as a file: frequency, mean, max hold and how many looks, per quarter MHz">Spectrum (.csv)</button>
       <button id="svLog" class="small" disabled title="How busy each channel was, one row per minute of the survey. For runs of hours.">Busy by minute (.csv)</button>
+      </span>
     </div>
     <canvas id="surveyView" role="img" aria-label="The stitched spectrum of the survey: mean and max hold against frequency" title="Filled: the mean over every look. Line: the highest seen. Click to tune the selected board there (when no survey is running)."></canvas>
     <div class="spechint" id="surveyReadout">A survey steps the boards across a range much wider than one capture and stitches what they see. It works with one board; with several it covers the range faster.</div>
@@ -371,24 +378,31 @@
       <div class="pktwrap"><table class="pkttable cmptable"><thead><tr><th>channel</th><th>MHz</th><th title="How many captures looked at this channel">looks</th><th title="Share of those looks in which the channel was more than 10 dB above the floor">busy</th><th>mean</th><th>max</th></tr></thead><tbody id="svChannels"></tbody></table></div>
     </details>
   </div>
-  <div class="viewblock" data-view="bench" data-label="Measure">
+  <div class="viewblock" data-view="bench" data-group="Bench" data-label="Measure">
     <div class="viewtools">
+      <span class="grouplabel">Transmitters</span>
       <button id="bnAdd" class="small" title="Connect a board running the Test tone or the Signal source image, beside the receivers. It takes no captures: the page tells it what to send while the receivers measure.">+ Transmitter</button>
       <span id="bnTx" class="bntx"></span>
       <span id="bnTxNone" class="hint">No transmitting board connected. Flash the Test tone or Signal source image from the Firmware tab, then connect it here.</span>
     </div>
     <div class="viewtools" id="bnToneTools">
+      <span class="toolgroup" role="group" aria-label="The tone"><span class="grouplabel">Tone</span>
       <label class="inline" title="The tone board makes even frequencies from 2402 to 2480 MHz">Tone at <input id="bnMhz" type="number" min="2402" max="2480" step="2" value="2440" style="width:5.5em"> MHz</label>
       <label class="inline" title="How far the tone board turns its output down, 0 to 40 dB. Start high when the boards are close together: a tone that overloads the receiver measures nothing.">attenuation <input id="bnAtten" type="number" min="0" max="40" step="1" value="20" style="width:4.5em"> dB</label>
+      </span>
+      <span class="toolgroup" role="group" aria-label="Measurements"><span class="grouplabel">Measure</span>
       <button id="bnLevel" class="small bnrun" data-run="level" disabled title="Every receiver measures the tone once: its level, how far over the floor, and how far off frequency. With several receivers, this is their difference on the same signal at the same moment.">Level and frequency</button>
       <button id="bnGain" class="small bnrun" data-run="gain" disabled title="The tone stays put while each receiver steps through its gain indices: how many dB one index really is, and where the receiver stops following.">Gain steps</button>
       <button id="bnGainCal" class="small bnrun" data-run="gaincal" disabled title="Each receiver walks every gain index while the tone is sent at five levels, 40 dB apart in all. The result is a table for that board: every gain index in dB against one reference index. It is kept in this browser and used to give levels as at the reference index. About two minutes.">Calibrate gain</button>
       <button id="bnGainForget" class="small" disabled title="Forget the selected board's gain table.">Forget</button>
       <button id="bnPass" class="small bnrun" data-run="passband" disabled title="The tone stays put while each receiver is tuned so the tone lands across its span: the shape of the receiver's own response.">Passband</button>
       <button id="bnSweep" class="small bnrun" data-run="sweep" disabled title="The tone steps from 2402 to 2480 MHz and the receivers follow it: the level against frequency of whatever is between the two boards (antennas, a cable, a filter).">Sweep the band</button>
+      </span>
+      <span class="toolgroup" role="group" aria-label="The last measurement"><span class="grouplabel">Result</span>
       <button id="bnRef" class="small" disabled title="Keep the last sweep as the reference. Later sweeps are then also shown against it: connect the boards directly (through an attenuator) for the reference, then put the part to measure between them.">Keep as reference</button>
       <button id="bnStop" class="small" disabled>Stop</button>
       <button id="bnSave" class="small" disabled title="The last measurement as a file. It holds levels and settings and no device address, so it is safe to keep with the project.">Results (.json)</button>
+      </span>
     </div>
     <canvas id="benchView" role="img" aria-label="The last measurement, one line per receiver"></canvas>
     <div class="spechint" id="benchReadout">Measurements here use a board that transmits. The tone board is this project's Test tone image; its output level is not calibrated, so every result is a difference: between gain settings, frequencies, boards, or before and after.</div>
@@ -397,7 +411,7 @@
     <p class="hint" id="bnCatchNone">None decoded yet. A board running the Signal source image sends numbered packets; with a decoder on, each receiver's share of them and their level appear here. The source does not need to be connected to this page.</p>
     <div class="pktwrap"><table class="pkttable cmptable" id="bnCatchTable" hidden><thead><tr><th>source</th><th>kind</th><th>board</th><th title="Distinct packets this board decoded">caught</th><th title="How many the source sent between the first and the last caught (from their numbers)">sent meanwhile</th><th title="A burst receiver listens a few percent of the time, so this is mostly that. Compare boards with each other.">share</th><th>level</th><th title="This board's level against the board that hears this source best">against best</th></tr></thead><tbody id="bnCatch"></tbody></table></div>
   </div>
-  <div class="viewblock" data-view="track" data-label="Track">
+  <div class="viewblock" data-view="track" data-group="Devices" data-label="Track">
     <div class="viewtools">
       <label class="inline" title="How far back the track looks">Last <select id="trackWindow"><option value="60">60 s</option><option value="300" selected>5 min</option><option value="1800">30 min</option><option value="0">everything</option></select></label>
       <button id="trackPrev" class="small" title="The packet before the selected one (left arrow, with the track focused)">← earlier</button>
@@ -454,7 +468,7 @@
       <button id="pktPause" class="small">Pause table</button>
       <button id="pktHoldNext" class="small" aria-pressed="false" title="Freeze the views and the table on the next packet that arrives (and passes the filter), so you can look at the burst it came from">Hold next packet</button>
       <button id="pktClear" class="small">Clear</button>
-      <select id="pktFormat" aria-label="Export format"><option value="json" selected>JSON</option><option value="pcap">pcap (Wireshark)</option></select>
+      <select id="pktFormat" aria-label="Export format"><option value="json" selected>JSON</option><option value="pcapng">pcapng (Wireshark)</option></select>
       <button id="pktExport" class="small">Export</button>
       <button id="dockCollapse" class="small" aria-expanded="true" aria-controls="dockBody">Collapse</button>
     </span>
@@ -1029,7 +1043,7 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.73.0"></script>
-<script type="module" src="js/firmware-page.js?v=1.73.0"></script>
+<script type="module" src="js/app.js?v=1.75.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.75.0"></script>
 </body>
 </html>

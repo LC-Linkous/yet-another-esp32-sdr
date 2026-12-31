@@ -74,7 +74,7 @@ you press Ctrl+C. A board connects exactly as on the live site. More in
   test-tone board, including each gain index in dB.
 - **Recordings**: SigMF files, written straight into a folder you choose,
   that replay in the page and open in GNU Radio and inspectrum. Packets
-  export as JSON or pcap.
+  export as JSON or pcapng.
 - **Firmware**: flash a board from the browser and check it afterwards.
 
 It is **receive-only**, and it samples the air in short captures; see
@@ -178,7 +178,7 @@ control:
    keep **only bursts that decode** for a dense file, or **all bursts** for a
    faithful one. **Stop** writes the `.sigmf` archive to your recordings
    folder, or keeps it in the tab to download.
-5. **Export** the decoded packets as JSON, or as **pcap** to open in Wireshark
+5. **Export** the decoded packets as JSON, or as **pcapng** to open in Wireshark
    (link type `IEEE802_15_4_WITHFCS`, so Wireshark dissects Zigbee/Thread too).
 
 A recorded `.sigmf` reloads via **Open recording…** (or *Replay* on the
@@ -204,7 +204,8 @@ It decodes each frame's L-SIG header and reports the airtime used per rate in
 the counter line. It tunes the channel dead-centre (the OFDM DC subcarrier is
 null) and prefers a 20/40 MS/s capture; the L-SIG is only ~20 µs in, so unlike
 the DSSS frames the window never truncates it. It reads the header, not the
-payload, so there is nothing to export as pcap — use JSON.
+payload, unless the frame was sent at a rate it can read whole; in a pcapng
+export a header-only packet is a comment with no bytes. JSON has every field.
 
 ## One packet's burst
 
@@ -248,15 +249,15 @@ keep the totals of detections, valid packets and failures.
 
 | Decoder | What it reads | Export |
 |---|---|---|
-| BLE advertising | LE 1M on channels 37, 38, 39; every advertising channel inside the span is checked. Extended advertising on the data channels is optional | JSON, pcap |
-| 802.15.4 / Zigbee / Thread | O-QPSK on channels 11 to 26. Frames with a good checksum go on to the Zigbee and Thread dissectors; encrypted payloads give headers and addresses only | JSON, pcap |
-| Wi-Fi 802.11b / ESP-NOW | 1 Mbit/s DSSS. Beacons show their SSID; Espressif action frames are read as ESP-NOW with the payload | JSON, pcap |
-| Wi-Fi OFDM airtime | The header every OFDM frame sends in the clear: rate, length, and so airtime, at 2.4 and 5 GHz. Payloads of the legacy rates where the capture holds them | JSON |
-| nRF24 | Enhanced ShockBurst packets with a 16-bit checksum | JSON |
-| ANT+ sensors | Heart-rate straps, power meters and the like on 2457 MHz: the sensor's number and kind, and heart rate or power | JSON |
-| Bluetooth Classic (presence) | The access code that starts every packet, on every channel in the span: the lower half of one device's address. Nothing after it | JSON |
-| BLE long range | A checkbox on the BLE decoder: the Coded PHY at 8 and at 2 symbols a bit. A packet at 8 lasts 1.2 to 1.6 ms, so it is read whole only on an ESP32-C5 at 8 MS/s or less | JSON, pcap |
-| LTE cell search | A cell's identity (0 to 503), FDD or TDD, and how far the board's tuning is from the cell's frequency | JSON |
+| BLE advertising | LE 1M on channels 37, 38, 39; every advertising channel inside the span is checked. Extended advertising on the data channels is optional | JSON, pcapng (dissected) |
+| 802.15.4 / Zigbee / Thread | O-QPSK on channels 11 to 26. Frames with a good checksum go on to the Zigbee and Thread dissectors; encrypted payloads give headers and addresses only | JSON, pcapng (dissected) |
+| Wi-Fi 802.11b / ESP-NOW | 1 Mbit/s DSSS. Beacons show their SSID; Espressif action frames are read as ESP-NOW with the payload | JSON, pcapng (dissected) |
+| Wi-Fi OFDM airtime | The header every OFDM frame sends in the clear: rate, length, and so airtime, at 2.4 and 5 GHz. Payloads of the legacy rates where the capture holds them | JSON, pcapng (dissected where the frame was read whole) |
+| nRF24 | Enhanced ShockBurst packets with a 16-bit checksum | JSON, pcapng (bytes and comment) |
+| ANT+ sensors | Heart-rate straps, power meters and the like on 2457 MHz: the sensor's number and kind, and heart rate or power | JSON, pcapng (bytes and comment) |
+| Bluetooth Classic (presence) | The access code that starts every packet, on every channel in the span: the lower half of one device's address. Nothing after it | JSON, pcapng (bytes and comment) |
+| BLE long range | A checkbox on the BLE decoder: the Coded PHY at 8 and at 2 symbols a bit. A packet at 8 lasts 1.2 to 1.6 ms, so it is read whole only on an ESP32-C5 at 8 MS/s or less | JSON, pcapng (dissected) |
+| LTE cell search | A cell's identity (0 to 503), FDD or TDD, and how far the board's tuning is from the cell's frequency | JSON, pcapng (comment only) |
 
 The last four were added on December 30, 2026, and have been checked against
 made-up signals only. `tools/hw_collect.py` records what is needed to check
