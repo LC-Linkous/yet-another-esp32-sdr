@@ -60,7 +60,7 @@ ESP32-C3, C5, C6 or S3 on a USB cable.
 3. Press the board's reset button, or unplug and replug it.
 4. Click **Connect board** in the top bar and pick the port named *USB
    JTAG/serial* (on Windows, *USB Serial Device*).
-5. Press **Scan 2.4 GHz** or one of the *Decode* buttons in the *I want to*
+5. Press **2.4 GHz** under *Scan*, or one of the *Decode* buttons, in the *I want to*
    row.
 
 If the board cannot be reached to flash, hold its BOOT button while plugging

@@ -2,6 +2,18 @@
 
 ## [Unreleased] — task-first layout
 
+### The "I want to" row is one bar
+
+- The nine buttons sit in a bordered bar of their own, in three labeled
+  groups: **Scan** (2.4 GHz, 5 GHz), **Decode** (BLE advertising, Zigbee /
+  Thread, Wi-Fi / ESP-NOW, 5 GHz Wi-Fi) and **Tasks** (Follow a device,
+  Survey a band, Compare boards).
+- The buttons dropped the word their group label now says, so *Scan
+  2.4 GHz* is the *2.4 GHz* button under *Scan*. Screen readers still hear
+  the full name.
+- The sidebar button stays at the left of the bar, and the summary line
+  shown while the sidebar is hidden sits under the bar at the right.
+
 ### Packet export: pcapng in place of pcap
 
 - The export's second format is now **pcapng**. One file holds every packet

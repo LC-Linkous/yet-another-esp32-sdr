@@ -1074,6 +1074,17 @@ tr.hwhit td:first-child { font-weight: 600; }
 @media (max-width: 600px) { .lookgrid { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 /* the sidebar button, beside "I want to" */
 .presets .sidetoggle { padding: 6px 8px; line-height: 0; border-radius: var(--radius-sm); margin-right: 4px; }
+/* "I want to": one bar of its own under the title bar. The lead, then three labeled groups with a rule between:
+   what to scan, what to decode (one of these six is on at a time), and the guided tasks (dashed: they walk you through). */
+.wantbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; min-width: 0; padding: 8px 14px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; }
+.wantbar .presetlead { color: var(--text); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.wantgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+/* groups are set apart by space and their labels, not by rules: a rule would hang at the start of a wrapped row */
+/* the sidebar button stays at the left of the bar; the summary line (sidebar hidden) goes under it, at the right */
+.presets { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px 10px; }
+.presets > .sidetoggle { margin-top: 9px; }
+.presets > .stripsummary { grid-column: 1 / -1; justify-self: end; margin-left: 0; max-width: 100%; }
+@media (max-width: 1100px) { .wantgroup { flex: 1 1 100%; } .wantgroup > .grouplabel { min-width: 5em; } }
 .sidetoggle[aria-expanded="false"] .sidefill { display: none; }
 .sidetoggle[aria-expanded="false"] { color: var(--muted); }
 /* the Firmware tab: what was the Firmware page */
